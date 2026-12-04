@@ -6,8 +6,13 @@ export let cloudSync;
 
 export function initCloudSync(options) {
   const chrome = globalThis.chrome;
-  if (!browserDetect().chrome || !chrome?.runtime?.id || !chrome.storage?.sync
-    || !navigator.locks || !globalThis.CompressionStream || !globalThis.DecompressionStream) return;
+  const supported = browserDetect().chrome
+    && chrome?.runtime?.id
+    && chrome.storage?.sync
+    && navigator.locks
+    && globalThis.CompressionStream
+    && globalThis.DecompressionStream;
+  if (!supported) return;
   cloudSync = createCloudSync({
     ...options,
     local: window.localStorage,

@@ -12,6 +12,7 @@ import { DropFile } from '../../dropFile';
 import { Link } from '../../link';
 
 import { Control_checkbox } from '../../control/checkbox';
+import { Control_select } from '../../control/select';
 import { Control_helperText } from '../../control/helperText';
 import { Control_inputButton } from '../../control/inputButton';
 
@@ -205,6 +206,12 @@ dataSetting.sync = parent => {
   const status = node('p|role:status,class:small');
   const errors = node('p|class:small');
   const recovery = node('div');
+  const choices = node('div');
+  choices.append(...['cloud', 'device'].map(choice => new Button({
+    text: message.get(choice === 'cloud' ? 'cloudSyncUseCloud' : 'cloudSyncUseDevice'),
+    style: ['line'],
+    func: () => cloudSync.chooseInitial(choice)
+  }).button));
   const helper = new Control_helperText({ text: [message.get('cloudSyncHelp')] });
   const checkbox = new Control_checkbox({
     object: model,
@@ -229,32 +236,45 @@ dataSetting.sync = parent => {
     const code = current.code[0].toUpperCase() + current.code.slice(1);
     status.textContent = message.get('cloudSyncStatus' + code);
     errors.textContent = current.detail ?? '';
+    choices.hidden = current.code !== 'choose';
     const files = cloudSync.conflictFiles();
     if (JSON.stringify(files) === displayedFiles) return;
     displayedFiles = JSON.stringify(files);
     recovery.replaceChildren();
     if (files.length) {
-      const button = new Button({
+      const select = new Control_select({
+        id: 'cloud-sync-backup',
+        labelText: message.get('cloudSyncBackup'),
+        option: files.map((key, index) => key.endsWith('.previous')
+          ? message.get('cloudSyncPrevious') : String(index + 1))
+      });
+      const download = new Button({
         text: message.get('cloudSyncDownload'),
         style: ['line'],
         func: () => {
-          const key = files[Number(select.value)];
+          const key = files[select.selected()];
           const url = URL.createObjectURL(new Blob([cloudSync.conflict(key)], { type: 'application/json' }));
           const link = document.createElement('a');
           link.href = url;
-          link.download = 'nightTab-cloud-sync-conflict-' + (Number(select.value) + 1) + '.json';
+          link.download = 'nightTab-cloud-sync-backup-' + (select.selected() + 1) + '.json';
           link.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
       });
-      const select = document.createElement('select');
-      select.setAttribute('aria-label', message.get('cloudSyncDownload'));
-      files.forEach((_, index) => select.add(new Option(String(index + 1), String(index))));
-      recovery.append(select, button.button);
+      const remove = new Button({
+        text: message.get('cloudSyncRemoveBackup'),
+        style: ['line'],
+        func: () => {
+          if (window.confirm(message.get('cloudSyncConfirmRemoveBackup'))) {
+            cloudSync.removeBackup(files[select.selected()]);
+          }
+        }
+      });
+      recovery.append(select.wrap(), download.button, remove.button);
     }
   };
 
-  parent.append(checkbox.wrap(), helper.wrap(), status, errors, recovery);
+  parent.append(checkbox.wrap(), helper.wrap(), status, errors, choices, recovery);
   updateSyncStatus();
 };
 

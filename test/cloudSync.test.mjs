@@ -116,6 +116,25 @@ test('storage splits UTF-8 payloads, validates revisions and rejects oversized w
   await assert.rejects(pack(deviceA, writer(base, settings), {}), { code: 'quota' });
 });
 
+test('partial and incompatible records do not block healthy devices', async () => {
+  const settings = project(copy(), defaults);
+  settings.state.layout.title = 'healthy';
+  const record = writer(base, settings);
+  const healthy = await pack(deviceA, record, {}, defaults.version);
+  const incompatible = await pack(deviceB, record, {}, 'different');
+  const problems = new Map();
+  const options = {
+    version: defaults.version,
+    onError: (device, error) => problems.set(device, error.message)
+  };
+  assert.deepEqual(await unpack({ ...healthy, ...incompatible }, options), { [deviceA]: record });
+  assert.match(problems.get(deviceB), /different nightTab version/);
+  incompatible[prefix + deviceB + '/manifest'].version = defaults.version;
+  delete incompatible[prefix + deviceB + '/0'];
+  assert.deepEqual(await unpack({ ...healthy, ...incompatible }, options), { [deviceA]: record });
+  assert.match(problems.get(deviceB), /incomplete/);
+});
+
 test('two controllers pull, push and recover after a failed write without resetting disabled data', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: 100000 });
   const jobs = new Map();
@@ -138,13 +157,17 @@ test('two controllers pull, push and recover after a failed write without resett
     }
   };
 
-  function device(initial = copy()) {
+  function device(initial = copy(), { rejectBackup = () => false } = {}) {
     let snapshot = initial;
     let controller;
     const values = new Map();
     const local = {
       getItem: key => values.get(key) ?? null,
-      setItem: (key, value) => values.set(key, value),
+      setItem: (key, value) => {
+        if (rejectBackup(key)) throw new DOMException('Device storage full', 'QuotaExceededError');
+        values.set(key, value);
+      },
+      removeItem: key => values.delete(key),
       get length() { return values.size; },
       key: index => [...values.keys()][index]
     };
@@ -160,6 +183,11 @@ test('two controllers pull, push and recover after a failed write without resett
     return {
       get sync() { return controller; },
       get snapshot() { return snapshot; },
+      reset: () => {
+        controller.reset();
+        snapshot = copy();
+        start();
+      },
       change: (key, value) => {
         const next = structuredClone(snapshot);
         next.state.layout[key] = value;
@@ -183,7 +211,7 @@ test('two controllers pull, push and recover after a failed write without resett
   await step();
   assert.equal(Object.keys(await unpack(cloud)).length, 1);
   const secondInitial = copy();
-  secondInitial.state.layout.favicon = 'data:image/png;base64,local';
+  secondInitial.state.layout.favicon = 'data:image/png;base64,' + 'a'.repeat(600000);
   const second = device(secondInitial);
   second.sync.enable(true);
   await step();
@@ -219,13 +247,76 @@ test('two controllers pull, push and recover after a failed write without resett
   assert.equal(first.snapshot.state.layout.title, 'local only');
 
   first.change('title', 'from first');
+  first.change('width', 60);
   second.change('title', 'from second');
+  second.change('width', 70);
   for (let round = 0; round < 5; round++) await step();
   const winner = first.snapshot.state.layout.title;
   assert.equal(second.snapshot.state.layout.title, winner);
-  const recovery = first.sync.conflictFiles();
-  assert.ok(recovery.length > 0);
+  const recovery = first.sync.conflictFiles().filter(key => !key.endsWith('.previous'));
+  assert.equal(recovery.length, 1);
+  const secondBackups = second.sync.conflictFiles().filter(key => !key.endsWith('.previous'));
+  assert.equal(secondBackups.length, 1);
+  assert.ok(second.sync.conflict(secondBackups[0]).length < 10000);
   const restored = JSON.parse(first.sync.conflict(recovery.at(-1)));
   assert.equal(restored.nightTab, true);
   assert.equal(restored.state.layout.title, winner === 'from first' ? 'from second' : 'from first');
+  const backup = recovery.at(-1);
+  first.sync.removeBackup(backup);
+  await step();
+  assert.ok(!first.sync.conflictFiles().includes(backup));
+
+  first.change('title', 'resolved');
+  first.change('width', 75);
+  for (let round = 0; round < 4; round++) await step();
+  assert.equal(second.sync.status().code, 'synced');
+  assert.ok(second.sync.conflictFiles().some(key => key.endsWith('.previous')));
+
+  const savedCloud = structuredClone(cloud);
+  for (const enabled of [true, false]) {
+    second.sync.enable(enabled);
+    second.reset();
+    assert.equal(second.sync.status().enabled, false);
+    assert.equal(second.snapshot.state.layout.title, '');
+    await step();
+    assert.deepEqual(cloud, savedCloud);
+    second.sync.enable(true);
+    await step();
+    await step();
+    assert.equal(second.snapshot.state.layout.title, 'resolved');
+    assert.deepEqual(cloud, savedCloud);
+  }
+
+  const customized = copy();
+  customized.state.layout.title = 'customized';
+  const third = device(customized);
+  third.sync.enable(true);
+  await step();
+  assert.equal(third.sync.status().code, 'choose');
+  assert.deepEqual(cloud, savedCloud);
+  third.sync.chooseInitial('cloud');
+  await step();
+  await step();
+  assert.equal(third.snapshot.state.layout.title, 'resolved');
+  assert.equal(JSON.parse(third.sync.conflict(third.sync.conflictFiles()[0])).state.layout.title, 'customized');
+
+  const fourth = device(customized);
+  fourth.sync.enable(true);
+  await step();
+  assert.equal(fourth.sync.status().code, 'choose');
+  fourth.sync.chooseInitial('device');
+  for (let round = 0; round < 4; round++) await step();
+  assert.equal(first.snapshot.state.layout.title, 'customized');
+  assert.equal(fourth.snapshot.state.layout.padding, 23);
+
+  let full = true;
+  const fifth = device(copy(), { rejectBackup: key => full && key.endsWith('.previous') });
+  fifth.sync.enable(true);
+  await step();
+  assert.equal(fifth.sync.status().code, 'localQuota');
+  assert.equal(fifth.snapshot.state.layout.title, '');
+  full = false;
+  await step(35000);
+  await step();
+  assert.equal(fifth.snapshot.state.layout.title, 'customized');
 });

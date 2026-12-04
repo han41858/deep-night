@@ -15,7 +15,7 @@ async function transform(bytes, stream) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 }
 
-export async function pack(writer, record, storage) {
+export async function pack(writer, record, storage, version) {
   const bytes = await transform(encoder.encode(JSON.stringify(record)), new CompressionStream('gzip'));
   let base64 = '';
   for (const byte of bytes) base64 += String.fromCharCode(byte);
@@ -23,10 +23,12 @@ export async function pack(writer, record, storage) {
   const chunks = base64.match(new RegExp('.{1,' + chunkSize + '}', 'g'));
   const key = prefix + writer + '/';
   const previous = storage[key + 'manifest'];
-  const items = { [key + 'manifest']: { count: chunks.length, hash: await digest(bytes) } };
+  const items = { [key + 'manifest']: { count: chunks.length, hash: await digest(bytes), ...(version ? { version } : {}) } };
   chunks.forEach((chunk, index) => { items[key + index] = chunk; });
   // Clear obsolete pieces in the same write as the manifest.
-  for (let index = chunks.length; index < (previous?.count ?? 0); index++) items[key + index] = '';
+  for (let index = chunks.length; index < Math.min(previous?.count ?? 0, 15); index++) {
+    items[key + index] = '';
+  }
   const combined = { ...storage, ...items };
   const entries = Object.entries(combined);
   const size = entries.reduce((total, [name, value]) =>
@@ -39,12 +41,20 @@ export async function pack(writer, record, storage) {
   return items;
 }
 
-export async function unpack(storage) {
+export async function unpack(storage, { version, onError } = {}) {
   const records = {};
   for (const [key, manifest] of Object.entries(storage)) {
     const writer = key.slice(prefix.length, -'/manifest'.length);
     if (!key.startsWith(prefix) || !key.endsWith('/manifest') || !/^[a-f0-9-]{36}$/.test(writer)) continue;
-    records[writer] = await readRecord(key, manifest, storage);
+    try {
+      if (manifest?.version && version && manifest.version !== version) {
+        throw new Error('A Cloud Sync device uses a different nightTab version');
+      }
+      records[writer] = await readRecord(key, manifest, storage);
+    } catch (error) {
+      if (!onError) throw error;
+      onError(writer, error);
+    }
   }
   return records;
 }

@@ -1,0 +1,32 @@
+name: Cloud Sync 검증
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  cloud-sync:
+    name: 동기화 테스트 및 빌드
+    runs-on: ubuntu-latest
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Node.js 설정
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: 의존성 설치
+        run: npm ci
+      - name: 동기화 코드 린트
+        run: npm run lint -- src/component/cloudSync test/cloudSync.test.mjs
+      - name: 동기화 테스트
+        run: npm test
+      - name: 프로덕션 빌드
+        run: npm run build

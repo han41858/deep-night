@@ -2,6 +2,7 @@ import { apply, diff, equal, hydrate, project, resolve } from './model.mjs';
 import { pack, prefix, unpack } from './storage.mjs';
 
 const metaKey = 'nightTab.cloudSync.v1';
+const backupLimit = 5;
 const archivePrefix = metaKey + '.conflict.';
 const debounce = 1500;
 // Leave headroom below Chrome's sustained hourly limit, including after reload.
@@ -40,10 +41,9 @@ export function createCloudSync({
     if (meta().enabled) timer = setTimer(run, Math.max(delay, retryAfter - Date.now()));
   }
 
-  function capture(settings, before, seen) {
-    const current = meta();
+  function capture(settings, before, seen, current = meta()) {
     const edits = diff(before, settings);
-    if (!current.enabled || edits.length === 0) return;
+    if (!current.enabled || current.joining || edits.length === 0) return false;
     const record = current.record ?? { clock: 0, fields: {} };
     // Use a Lamport clock for deterministic ordering, with the observed
     // vector retained separately to detect genuinely concurrent edits.
@@ -54,6 +54,7 @@ export function createCloudSync({
     persist(current);
     report('pending');
     schedule();
+    return true;
   }
 
   function save(snapshot) {
@@ -72,41 +73,118 @@ export function createCloudSync({
     try {
       capture(settings, rendered, observed);
     } catch (error) {
-      report('error', error.message);
+      report(error.name === 'QuotaExceededError' ? 'localQuota' : 'error', error.message);
       schedule(retryInterval);
     }
     rendered = settings;
     return result;
   }
 
-  function archive(snapshot, winners, conflicts) {
-    for (const [path, alternative] of conflicts) {
-      const key = archivePrefix + alternative.writer + '.' + alternative.clock + '.' + path;
-      if (local.getItem(key) === null) {
-        const variant = apply(base, [...winners, [path, alternative]]);
-        local.setItem(key, JSON.stringify(hydrate(snapshot, variant)));
-      }
-    }
+  function compactBackup(settings) {
+    return JSON.stringify(hydrate(defaults, settings));
   }
 
   function conflictFiles() {
     const files = [];
     for (let index = 0; index < local.length; index++) {
       const key = local.key(index);
-      if (key.startsWith(archivePrefix)) files.push(key);
+      if (key?.startsWith(archivePrefix)) files.push(key);
     }
     return files.sort();
+  }
+
+  function keepBackup(key, snapshot) {
+    if (local.getItem(key) !== null) return;
+    const files = conflictFiles().filter(file => file !== archivePrefix + 'previous');
+    try {
+      local.setItem(key, snapshot);
+    } catch (error) {
+      if (error.name !== 'QuotaExceededError') throw error;
+      throw Object.assign(new Error('Device storage is full. Download and remove an older Cloud Sync backup.'), {
+        code: 'localQuota'
+      });
+    }
+    if (files.length >= backupLimit) local.removeItem(files[0]);
+  }
+
+  function archive(winners, conflicts) {
+    if (!conflicts.length) return;
+    const identity = conflicts.map(([path, field]) => [path, field.writer, field.clock]).sort();
+    const signature = JSON.stringify(identity);
+    const current = meta();
+    if (current.conflictSignature === signature) return;
+    const variants = new Map();
+    for (const [path, field] of conflicts) {
+      if (!variants.has(field.writer)) variants.set(field.writer, []);
+      variants.get(field.writer).push([path, field]);
+    }
+    for (const [writer, fields] of variants) {
+      const key = archivePrefix + Date.now() + '.' + writer + '.' + crypto.randomUUID();
+      keepBackup(key, compactBackup(apply(base, [...winners, ...fields])));
+    }
+    current.conflictSignature = signature;
+    persist(current);
+  }
+
+  function reset() {
+    const current = meta();
+    current.enabled = false;
+    current.joining = false;
+    current.joinChoice = undefined;
+    current.pullAfterReset = true;
+    persist(current);
+    clearTimer(timer);
+    report('off');
+  }
+
+  function chooseInitial(choice) {
+    const current = meta();
+    if (!current.enabled || !current.joining) return;
+    if (choice !== 'cloud' && choice !== 'device') return;
+    current.joinChoice = choice;
+    persist(current);
+    refresh();
   }
 
   async function reconcile() {
     if (!meta().enabled) return;
     const storage = await area.get(null);
-    const incoming = await unpack(storage);
+    const unavailable = new Map();
+    const incoming = await unpack(storage, {
+      version: defaults.version,
+      onError: (writer, error) => unavailable.set(writer, error.message)
+    });
     const current = meta();
     if (!current.enabled) return;
 
     const snapshot = read();
     const settings = project(snapshot, defaults);
+    if (current.joining) {
+      const cloud = resolve(incoming);
+      const hasLocalEdits = !equal(settings, base);
+      if (hasLocalEdits && unavailable.size && !cloud.winners.length) {
+        report('degraded', [...new Set(unavailable.values())].join('. '));
+        schedule(retryInterval);
+        return;
+      }
+      if (hasLocalEdits && cloud.winners.length && !current.joinChoice) {
+        report('choose');
+        return;
+      }
+      if (hasLocalEdits && current.joinChoice === 'cloud') {
+        keepBackup(archivePrefix + Date.now() + '.initial', compactBackup(settings));
+      }
+      const upload = current.joinChoice === 'device' || !cloud.winners.length;
+      current.joining = false;
+      current.baseline = settings;
+      current.joinChoice = undefined;
+      if (!upload || !capture(settings, base, cloud.seen, current)) persist(current);
+    }
+    if (current.pullAfterReset) {
+      current.pullAfterReset = false;
+      current.baseline = settings;
+      persist(current);
+    }
     if (current.baseline && !equal(settings, current.baseline)) {
       // Recover local writes that survived a reload or a failed journal save.
       capture(settings, current.baseline, current.seen ?? {});
@@ -125,7 +203,12 @@ export function createCloudSync({
     const refreshView = !equal(rendered, settings);
     const canApply = !busy();
 
-    archive(snapshot, winners, conflicts);
+    archive(winners, conflicts);
+    journal.conflictSignature = meta().conflictSignature;
+    if (changed && canApply) {
+      const key = archivePrefix + 'previous';
+      local.setItem(key, compactBackup(settings));
+    }
     if (!changed || canApply) {
       journal.baseline = projected;
       journal.seen = seen;
@@ -147,12 +230,19 @@ export function createCloudSync({
         waitingToWrite = true;
         schedule(wait);
       } else {
-        const items = await pack(journal.writer, journal.record, storage);
+        const items = await pack(journal.writer, journal.record, storage, defaults.version);
         const latest = meta();
         if (!latest.enabled || latest.writer !== journal.writer) return;
         latest.lastWrite = Date.now();
         persist(latest);
-        await area.set(items);
+        try {
+          await area.set(items);
+        } catch (error) {
+          if (/quota|write operations/i.test(error.message)) {
+            throw Object.assign(new Error(error.message), { code: 'quota' });
+          }
+          throw error;
+        }
       }
     }
     if (!meta().enabled) return;
@@ -165,7 +255,12 @@ export function createCloudSync({
         report('pending');
         schedule();
       } else {
-        report(conflictFiles().length ? 'conflict' : 'synced');
+        if (unavailable.size) {
+          report('degraded', [...new Set(unavailable.values())].join('. '));
+          schedule(retryInterval);
+        } else {
+          report(conflicts.length ? 'conflict' : 'synced');
+        }
       }
     }
   }
@@ -182,7 +277,9 @@ export function createCloudSync({
       retryAfter = 0;
     } catch (error) {
       if (meta().enabled) {
-        report(error.code === 'quota' || /quota/i.test(error.message) ? 'quota' : 'error', error.message);
+        const code = error.code === 'quota' ? 'quota'
+          : error.code === 'localQuota' || error.name === 'QuotaExceededError' ? 'localQuota' : 'error';
+        report(code, error.message);
         retryAfter = Date.now() + retryInterval;
         schedule(retryInterval);
       }
@@ -208,11 +305,14 @@ export function createCloudSync({
     const current = meta();
     if (current.enabled === enabled) return;
     current.enabled = enabled;
+    if (enabled && !current.writer && !current.pullAfterReset) current.joining = true;
     current.writer ??= crypto.randomUUID();
     persist(current);
     if (enabled) {
       const settings = project(read(), defaults);
-      capture(settings, current.baseline ?? base, current.seen ?? {});
+      if (!current.pullAfterReset) {
+        capture(settings, current.baseline ?? base, current.seen ?? {});
+      }
       report('pending');
       schedule(0);
     } else {
@@ -231,7 +331,13 @@ export function createCloudSync({
   }
 
   return {
-    save, enable, schedule, refresh, conflictFiles,
+    save, enable, schedule, refresh, reset, chooseInitial, conflictFiles,
+    removeBackup: key => {
+      if (!conflictFiles().includes(key)) return;
+      local.removeItem(key);
+      report(status.code, status.detail);
+      schedule(0);
+    },
     conflict: key => local.getItem(key),
     status: () => ({ ...status, enabled: Boolean(meta().enabled) }),
     events

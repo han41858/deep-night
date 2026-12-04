@@ -328,20 +328,21 @@ data.load = () => {
 
 data.wipe = {
   all: () => {
-    if (cloudSync?.status().enabled) saveSnapshot(defaultSnapshot());
-    else data.remove(APP_NAME);
+    cloudSync?.reset();
+    data.remove(APP_NAME);
 
     data.reload.render();
   },
   partial: () => {
+    cloudSync?.reset();
     bookmark.reset();
 
-    saveSnapshot({
+    data.set(APP_NAME, JSON.stringify({
       [APP_NAME]: true,
       version: version.number,
       state: state.get.default(),
       bookmark: bookmark.all
-    });
+    }));
 
     data.reload.render();
   }
@@ -360,7 +361,8 @@ data.clear = {
         heading: message.get('dataClearAllHeading'),
         content: node('div', [
           node(`p:${message.get('dataClearAllContentPara1')}`),
-          node(`p:${message.get('dataClearAllContentPara2')}`)
+          node(`p:${message.get('dataClearAllContentPara2')}`),
+          ...(cloudSync ? [node(`p:${message.get('cloudSyncClearWarning')}`)] : [])
         ]),
         successText: message.get('dataClearAllSuccessText'),
         cancelText: message.get('dataClearAllCancelText'),
@@ -379,7 +381,8 @@ data.clear = {
         heading: message.get('dataClearPartialHeading'),
         content: node('div', [
           node(`p:${message.get('dataClearPartialContentPara1')}`),
-          node(`p:${message.get('dataClearPartialContentPara2')}`)
+          node(`p:${message.get('dataClearPartialContentPara2')}`),
+          ...(cloudSync ? [node(`p:${message.get('cloudSyncClearWarning')}`)] : [])
         ]),
         successText: message.get('dataClearPartialSuccessText'),
         cancelText: message.get('dataClearPartialCancelText'),

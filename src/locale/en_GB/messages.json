@@ -233,8 +233,38 @@
   "cloudSyncStatusError": {
     "message": "Cloud Sync could not finish. Your changes are saved locally and will be retried."
   },
+  "cloudSyncStatusChoose": {
+    "message": "This device and Chrome Sync both have settings. Choose which settings to use."
+  },
+  "cloudSyncUseCloud": {
+    "message": "Use cloud settings"
+  },
+  "cloudSyncUseDevice": {
+    "message": "Upload changes from this device"
+  },
+  "cloudSyncStatusDegraded": {
+    "message": "Some Cloud Sync records are unavailable. Compatible records can still sync."
+  },
+  "cloudSyncStatusLocalQuota": {
+    "message": "Device storage is full. Download and remove an older Cloud Sync backup, then try again."
+  },
+  "cloudSyncClearWarning": {
+    "message": "This only resets this device and turns Cloud Sync off. You can turn it back on to retrieve the cloud settings."
+  },
+  "cloudSyncBackup": {
+    "message": "Recovery backup"
+  },
+  "cloudSyncPrevious": {
+    "message": "Before last incoming change"
+  },
+  "cloudSyncRemoveBackup": {
+    "message": "Remove backup"
+  },
+  "cloudSyncConfirmRemoveBackup": {
+    "message": "Remove the selected recovery backup from this device?"
+  },
   "cloudSyncDownload": {
-    "message": "Download conflict backup"
+    "message": "Download backup"
   },
   "menuNavDataSubNavRestore": {
     "message": "Restore",
