@@ -203,6 +203,39 @@
     "message": "Data",
     "description": "Label for the settings menu navigation."
   },
+  "menuNavDataSubNavSync": {
+    "message": "Cloud Sync"
+  },
+  "cloudSyncEnable": {
+    "message": "Enable Cloud Sync"
+  },
+  "cloudSyncHelp": {
+    "message": "Use the same Chrome account with Chrome extension sync enabled on each device. Local images and temporary settings stay on this device."
+  },
+  "cloudSyncStatusOff": {
+    "message": "Cloud Sync is off. Your local and cloud data are kept."
+  },
+  "cloudSyncStatusPending": {
+    "message": "Cloud Sync has changes to check."
+  },
+  "cloudSyncStatusWaiting": {
+    "message": "Close settings, dialogs or search to apply incoming changes."
+  },
+  "cloudSyncStatusSynced": {
+    "message": "Changes are saved in Chrome storage. Chrome delivers them to your other devices."
+  },
+  "cloudSyncStatusConflict": {
+    "message": "Conflicting changes were saved as recovery backups."
+  },
+  "cloudSyncStatusQuota": {
+    "message": "Chrome Sync storage or write limit reached. Your changes are saved locally and will be retried."
+  },
+  "cloudSyncStatusError": {
+    "message": "Cloud Sync could not finish. Your changes are saved locally and will be retried."
+  },
+  "cloudSyncDownload": {
+    "message": "Download conflict backup"
+  },
   "menuNavDataSubNavRestore": {
     "message": "Restore",
     "description": "Label for the settings menu navigation."

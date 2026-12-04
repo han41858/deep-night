@@ -1,0 +1,231 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { test } from 'node:test';
+import { createCloudSync } from '../src/component/cloudSync/controller.mjs';
+import { apply, diff, hydrate, project, resolve } from '../src/component/cloudSync/model.mjs';
+import { pack, prefix, unpack } from '../src/component/cloudSync/storage.mjs';
+
+const deviceA = '00000000-0000-4000-8000-000000000001';
+const deviceB = '00000000-0000-4000-8000-000000000002';
+const defaults = {
+  nightTab: true,
+  version: '7.6.0',
+  state: {
+    language: 'system', layout: { title: '', favicon: '', width: 80, padding: 40 },
+    header: { edit: false, order: [] }, bookmark: { add: false }, group: { edit: false }, toolbar: { size: 100 },
+    theme: {
+      accent: { hsl: { h: 221 }, rgb: { r: 0 }, cycle: { active: false }, random: { active: false } },
+      custom: { all: [], edit: false }
+    },
+    search: false, modal: false, menu: false
+  },
+  bookmark: [{ name: { text: 'Links' }, collapse: false, items: [
+    { timestamp: 101, url: 'https://example.com/' },
+    { timestamp: 102, url: 'https://example.org/' }
+  ] }]
+};
+
+const base = project(defaults, defaults);
+const copy = () => structuredClone(defaults);
+
+function writer(before, after, clock = 1, seen = {}) {
+  const changes = diff(before, after);
+  return { clock, fields: Object.fromEntries(changes.map(([path, change]) => [path, { ...change, clock, seen }])) };
+}
+
+test('new devices have no defaults to upload; independent settings resolve in either arrival order', () => {
+  const renderedDefaults = copy();
+  renderedDefaults.state.header.order = ['clock', 'date', 'search', 'toolbar'];
+  renderedDefaults.state.layout.breakpoint = 'sm';
+  renderedDefaults.state.bookmark.item = {};
+  assert.deepEqual(diff(base, project(renderedDefaults, defaults)), []);
+  const first = copy();
+  const second = copy();
+  first.state.layout.width = 90;
+  second.state.layout.padding = 25;
+  const a = writer(base, project(first, defaults));
+  const b = writer(base, project(second, defaults));
+  for (const records of [{ [deviceA]: a, [deviceB]: b }, { [deviceB]: b, [deviceA]: a }]) {
+    const { winners, conflicts } = resolve(records);
+    assert.deepEqual(apply(base, winners).state.layout, { ...base.state.layout, width: 90, padding: 25 });
+    assert.deepEqual(conflicts, []);
+  }
+});
+
+test('independent bookmark additions and edits merge while an observed deletion stays deleted', () => {
+  const first = copy();
+  const second = copy();
+  first.bookmark[0].items.splice(0, 1);
+  second.bookmark[0].items[1].url = 'https://edited.example.org/';
+  second.bookmark[0].items.push({ timestamp: 103, url: 'https://new.example.org/' });
+  const a = writer(base, project(first, defaults));
+  const b = writer(base, project(second, defaults));
+  const { winners, conflicts } = resolve({ [deviceA]: a, [deviceB]: b });
+  assert.deepEqual(apply(base, winners).bookmark[0].items, second.bookmark[0].items.slice(1));
+  assert.deepEqual(conflicts, []);
+});
+
+test('concurrent edits of the same field remain recoverable until a causally later edit', () => {
+  const first = copy();
+  const second = copy();
+  first.state.layout.title = 'first';
+  second.state.layout.title = 'second';
+  const a = writer(base, project(first, defaults));
+  const b = writer(base, project(second, defaults));
+  const resolved = resolve({ [deviceA]: a, [deviceB]: b });
+  assert.equal(apply(base, resolved.winners).state.layout.title, 'second');
+  assert.equal(resolved.conflicts[0][1].value, 'first');
+  const edit = project(second, defaults);
+  edit.state.layout.title = '';
+  const later = writer(project(second, defaults), edit, 2, resolved.seen);
+  const updated = resolve({ [deviceA]: later, [deviceB]: b });
+  assert.equal(apply(base, updated.winners).state.layout.title, '');
+  assert.deepEqual(updated.conflicts, []);
+});
+
+test('local files and transient fields stay local, including across bookmark reordering', () => {
+  const local = copy();
+  local.state.layout.favicon = 'data:image/png;base64,aabbcc';
+  local.state.menu = true;
+  local.state.header.edit = true;
+  local.bookmark[0].collapse = true;
+  local.bookmark[0].items[0].image = { url: 'blob:local-image' };
+  const remote = project(local, defaults);
+  assert.doesNotMatch(JSON.stringify(remote), /aabbcc|local-image|"collapse"|"edit"|"menu"/);
+  remote.bookmark[0].items.reverse();
+  const result = hydrate(local, remote);
+  assert.equal(result.state.layout.favicon, local.state.layout.favicon);
+  assert.equal(result.state.header.edit, true);
+  assert.equal(result.bookmark[0].collapse, true);
+  assert.equal(result.bookmark[0].items[1].image.url, 'blob:local-image');
+  assert.equal(result.version, defaults.version);
+  assert.equal(result.nightTab, true);
+});
+
+test('storage splits UTF-8 payloads, validates revisions and rejects oversized writes', async () => {
+  const settings = project(copy(), defaults);
+  settings.state.layout.title = '북마크 ' + randomBytes(16000).toString('base64');
+  const record = writer(base, settings);
+  const items = await pack(deviceA, record, {});
+  assert.ok(Object.keys(items).length > 2);
+  assert.ok(Object.entries(items).every(([key, value]) => Buffer.byteLength(key + JSON.stringify(value)) < 8192));
+  assert.deepEqual(await unpack(items), { [deviceA]: record });
+  delete items[prefix + deviceA + '/0'];
+  await assert.rejects(unpack(items), /incomplete/);
+  settings.state.layout.title = randomBytes(100000).toString('base64');
+  await assert.rejects(pack(deviceA, writer(base, settings), {}), { code: 'quota' });
+});
+
+test('two controllers pull, push and recover after a failed write without resetting disabled data', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 100000 });
+  const jobs = new Map();
+  const setTimer = (callback, delay) => {
+    const id = Symbol();
+    jobs.set(id, { callback, time: Date.now() + delay });
+    return id;
+  };
+  const clearTimer = id => jobs.delete(id);
+  const cloud = {};
+  const locks = { request: async (_, action) => action() };
+  const listeners = [];
+  let rejectWrites = false;
+  const areas = {
+    get: async () => structuredClone(cloud),
+    set: async items => {
+      if (rejectWrites) throw new Error('offline');
+      Object.assign(cloud, structuredClone(items));
+      for (const listener of listeners) listener(items, 'sync');
+    }
+  };
+
+  function device(initial = copy()) {
+    let snapshot = initial;
+    let controller;
+    const values = new Map();
+    const local = {
+      getItem: key => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+      get length() { return values.size; },
+      key: index => [...values.keys()][index]
+    };
+    const start = () => {
+      controller = createCloudSync({
+        local, area: areas, changes: { addListener: listener => listeners.push(listener) },
+        locks, defaults, setTimer, clearTimer, busy: () => false,
+        read: () => snapshot, write: next => { snapshot = next; },
+        reload: start
+      });
+    };
+    start();
+    return {
+      get sync() { return controller; },
+      get snapshot() { return snapshot; },
+      change: (key, value) => {
+        const next = structuredClone(snapshot);
+        next.state.layout[key] = value;
+        snapshot = controller.save(next);
+      }
+    };
+  }
+
+  async function step(milliseconds = 5000) {
+    t.mock.timers.tick(milliseconds);
+    for (const [id, job] of [...jobs]) {
+      if (job.time <= Date.now() && jobs.delete(id)) await job.callback();
+    }
+  }
+
+  const initial = copy();
+  initial.state.layout.title = 'existing';
+  initial.state.layout.favicon = 'https://example.com/icon.png';
+  const first = device(initial);
+  first.sync.enable(true);
+  await step();
+  assert.equal(Object.keys(await unpack(cloud)).length, 1);
+  const secondInitial = copy();
+  secondInitial.state.layout.favicon = 'data:image/png;base64,local';
+  const second = device(secondInitial);
+  second.sync.enable(true);
+  await step();
+  assert.equal(second.snapshot.state.layout.title, 'existing');
+  await step();
+  assert.equal(second.sync.status().code, 'synced');
+  assert.equal(second.snapshot.state.layout.favicon, secondInitial.state.layout.favicon);
+  assert.equal(Object.keys(await unpack(cloud)).length, 1);
+
+  rejectWrites = true;
+  second.change('padding', 23);
+  await step();
+  assert.equal(second.snapshot.state.layout.padding, 23);
+  assert.equal(second.sync.status().code, 'error');
+  first.change('width', 65);
+  rejectWrites = false;
+  await step(35000);
+  await step();
+  await step();
+  await step();
+  assert.equal(first.snapshot.state.layout.padding, 23);
+  assert.equal(second.snapshot.state.layout.width, 65);
+
+  second.sync.enable(false);
+  const before = structuredClone(cloud);
+  second.change('title', 'local only');
+  await step(35000);
+  assert.deepEqual(cloud, before);
+  assert.equal(second.snapshot.state.layout.title, 'local only');
+  second.sync.enable(true);
+  await step();
+  await step();
+  assert.equal(first.snapshot.state.layout.title, 'local only');
+
+  first.change('title', 'from first');
+  second.change('title', 'from second');
+  for (let round = 0; round < 5; round++) await step();
+  const winner = first.snapshot.state.layout.title;
+  assert.equal(second.snapshot.state.layout.title, winner);
+  const recovery = first.sync.conflictFiles();
+  assert.ok(recovery.length > 0);
+  const restored = JSON.parse(first.sync.conflict(recovery.at(-1)));
+  assert.equal(restored.nightTab, true);
+  assert.equal(restored.state.layout.title, winner === 'from first' ? 'from second' : 'from first');
+});

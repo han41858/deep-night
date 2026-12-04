@@ -1,3 +1,4 @@
+import { cloudSync } from '../cloudSync';
 import { state } from '../state';
 
 import { MenuFrame } from '../menuFrame';
@@ -26,6 +27,9 @@ menu.element = {
 };
 
 menu.open = (name) => {
+
+  const dataNav = menu.navData.find(item => item.name === 'data');
+  if (cloudSync && !dataNav.sub.includes('sync')) dataNav.sub.unshift('sync');
 
   menu.element.frame = new MenuFrame({
     navData: menu.navData

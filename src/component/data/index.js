@@ -1,4 +1,6 @@
 import { message } from '../message';
+import { cloudSync, initCloudSync } from '../cloudSync';
+import { bookmarkPreset } from '../bookmarkPreset';
 
 import { state } from '../state';
 import { bookmark } from '../bookmark';
@@ -288,13 +290,24 @@ data.restore = (dataToRestore) => {
   }
 };
 
+const defaultSnapshot = () => ({
+  [APP_NAME]: true,
+  version: version.number,
+  state: state.get.default(),
+  bookmark: bookmarkPreset.get()
+});
+
+const saveSnapshot = snapshot => {
+  data.set(APP_NAME, JSON.stringify(cloudSync ? cloudSync.save(snapshot) : snapshot));
+};
+
 data.save = () => {
-  data.set(APP_NAME, JSON.stringify({
+  saveSnapshot({
     [APP_NAME]: true,
     version: version.number,
     state: state.get.current(),
     bookmark: bookmark.all
-  }));
+  });
 };
 
 data.load = () => {
@@ -315,19 +328,20 @@ data.load = () => {
 
 data.wipe = {
   all: () => {
-    data.remove(APP_NAME);
+    if (cloudSync?.status().enabled) saveSnapshot(defaultSnapshot());
+    else data.remove(APP_NAME);
 
     data.reload.render();
   },
   partial: () => {
     bookmark.reset();
 
-    data.set(APP_NAME, JSON.stringify({
+    saveSnapshot({
       [APP_NAME]: true,
       version: version.number,
       state: state.get.default(),
       bookmark: bookmark.all
-    }));
+    });
 
     data.reload.render();
   }
@@ -457,6 +471,13 @@ data.feedback.animation = {
 
 data.init = () => {
   data.restore(data.load());
+  initCloudSync({
+    defaults: defaultSnapshot(),
+    read: () => data.load() || defaultSnapshot(),
+    write: snapshot => data.set(APP_NAME, JSON.stringify(snapshot)),
+    busy: () => state.get.current().modal || state.get.current().menu || state.get.current().search,
+    reload: data.reload.render
+  });
 };
 
 export { data };

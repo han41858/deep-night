@@ -35,6 +35,18 @@ To build the project use:
 A web ready folder will be created in `/dist/web/`.
 A browser addon/extension ready zip will be created in `/dist/extension/`.
 
+# Cloud Sync on Chrome
+
+Install the same build of the extension on each device, sign in to the same Chrome account, enable Chrome's extension sync, and turn on **Settings → Data → Cloud Sync** on each device. Chrome only shares extension storage between installations with the same extension ID. The web app and Firefox continue to use local storage.
+
+New devices receive synced settings without publishing their default values. Bookmarks, groups, saved themes, and layout settings sync automatically. Embedded or local media and temporary UI state stay on the device. Incoming updates are applied after you leave settings, dialogs, or search.
+
+Independent settings changes merge automatically. Bookmark and saved-theme changes can also merge when the devices share a common version and the affected items can be identified. If changes conflict, Cloud Sync applies a consistent version and keeps the other version as a downloadable JSON backup under **Data → Cloud Sync**. Use the existing **Data → Restore** controls to recover the data you want to keep.
+
+Offline edits still save locally. If Chrome rejects a write, Cloud Sync shows the error and retries; Chrome's quota is shared by the devices and can prevent a large collection from syncing. Turning Cloud Sync off preserves both local and cloud data. Existing JSON backups continue to work.
+
+Run the automated checks with `node --test test/cloudSync.test.mjs` and build with `npm run build`. To verify Chrome account sync, check both directions on two Chrome installations with the same extension ID. Test an offline edit followed by reconnection and edit the same setting on both devices before reconnecting to verify conflict recovery.
+
 # Screenshots
 
 [![nightTab Demo](asset/screenshot/screenshot-001.png)](https://zombiefox.github.io/nightTab/)
