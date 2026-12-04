@@ -33,7 +33,11 @@
 
 ## AI 개발 자동화
 
-- 자동 개발 도입 자체를 강제하지 않습니다. 도입 요청이 있을 때 [ai-native 자동화 지침](https://github.com/han41858/ai-native/blob/main/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/main/docs/ai-automation-checklist.md)를 참고하여 기존 워크플로와 중복되지 않도록 별도로 구성합니다.
+- 공통 기준은 [ai-native 자동화 지침](https://github.com/han41858/ai-native/blob/799edd4163d0667fe59b2daa90229ef1fdafdc7f/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/799edd4163d0667fe59b2daa90229ef1fdafdc7f/docs/ai-automation-checklist.md)를 참고합니다. 이 저장소에서는 기존 PR에서 개발자와 독립 리뷰어가 교차 검토하고 GitHub Actions로 검증합니다.
+- 리뷰는 대상 HEAD, 근거와 위치, 사용자 영향을 기록합니다. 완료 조건 위반, 재현된 회귀, 보안이나 데이터 유실 위험은 머지를 막는 지적으로 다룹니다. 개발자는 같은 PR에서 보완하고 재현 가능한 결함에는 회귀 테스트를 붙입니다.
+- 보완한 HEAD에서 린트·테스트·빌드와 독립 리뷰 결과를 다시 확인합니다. 이전 HEAD의 리뷰나 CI 성공은 현재 HEAD의 결과로 처리하지 않습니다. 확인하지 못한 항목은 PR에 남깁니다.
+- 같은 차단 지적이 반복되거나 자동 보완을 두 차례 해도 해결되지 않으면 근거와 남은 판단을 사용자에게 전달합니다. Cloud Sync의 실제 두 기기 검증 여부를 별도로 기록합니다.
+- PR CI는 읽기 권한으로 실행하고 새 GitHub Actions는 검증한 커밋 SHA로 고정합니다. Issue 실행 큐, 모델 호출 봇, 자동 머지는 각각 명시적으로 위임 받은 범위에서 도입합니다.
 
 ## 검증과 보고
 
