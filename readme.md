@@ -1,56 +1,16 @@
-# [![nightTab](asset/banner/banner-1400-560.png)](https://zombiefox.github.io/nightTab/)
+# nightTab-sync
 
-A neutral new tab page accented with a chosen colour. Customise the layout, style, background and bookmarks in nightTab -- a custom start page.
+A fork of **nightTab**, the customizable new tab page created by **zombieFox** and its contributors. This fork adds optional Chrome account sync for bookmarks, groups, themes, and layout. [Original project](https://github.com/zombieFox/nightTab) · [Demo and screenshots](https://zombiefox.github.io/nightTab/) · [Support zombieFox](https://www.buymeacoffee.com/zombieFox/)
 
-| [See the demo in action](https://zombiefox.github.io/nightTab/) | [Install nightTab Extension](https://chrome.google.com/webstore/detail/nighttab/hdpcadigjkbcpnlcpbcohpafiaefanki) | [Install nightTab Add On](https://addons.mozilla.org/en-GB/firefox/addon/nighttab/) | [Buy me a coffee](https://www.buymeacoffee.com/zombieFox/) | [Join the community](https://www.reddit.com/r/nighttab/) |
-|:-------------:|:-------------:|:-------------:|:-------------:|:-------------:|
-| [<img src="./src/icon/icon-48.png" width="48px" height="48px">](https://zombiefox.github.io/nightTab/) | [![Chrome](asset/logo/chrome-48.png)](https://chrome.google.com/webstore/detail/nighttab/hdpcadigjkbcpnlcpbcohpafiaefanki) | [![Firefox](asset/logo/firefox-48.png)](https://addons.mozilla.org/en-GB/firefox/addon/nighttab/) | [![coffee](asset/logo/bymeacoffee-48.png)](https://www.buymeacoffee.com/zombieFox/) | [![Reddit](asset/logo/reddit-48.png)](https://www.reddit.com/r/nighttab/) |
+## Cloud Sync
 
-# Support
+1. Run `npm ci` and `npm run build`, then load `dist/web` as an unpacked extension in Chrome.
+2. Use the same extension ID and Chrome account on each device. Enable Chrome's extension sync, then turn on **Settings → Data → Cloud Sync**.
 
-- [Project goals](https://github.com/zombieFox/nightTab/wiki/Project-goals)
-- [Applying bookmark settings to all](https://github.com/zombieFox/nightTab/wiki/Applying-bookmark-settings-to-all)
-- [Browser support](https://github.com/zombieFox/nightTab/wiki/Browser-support)
-- [Cookies and cache](https://github.com/zombieFox/nightTab/wiki/Cookies-and-cache)
-- [Data backup and restore](https://github.com/zombieFox/nightTab/wiki/Data-backup-and-restore)
-- [Local background image](https://github.com/zombieFox/nightTab/wiki/Local-background-image)
-- [Protected URLs](https://github.com/zombieFox/nightTab/wiki/Protected-URLs)
-- [Recovering settings and bookmarks](https://github.com/zombieFox/nightTab/wiki/Recovering-settings-and-bookmarks)
-- [Resetting when opening the browser](https://github.com/zombieFox/nightTab/wiki/Resetting-when-opening-the-browser)
-- [Respecting your privacy](https://github.com/zombieFox/nightTab/wiki/Respecting-your-privacy)
-- [Setting a background video or image](https://github.com/zombieFox/nightTab/wiki/Setting-a-background-video-or-image)
-- [Setting nightTab as your Firefox homepage](https://github.com/zombieFox/nightTab/wiki/Setting-nightTab-as-your-Firefox-homepage)
+Local images and file URLs stay on the device. On first connection, a customized device can use the existing cloud settings or upload its local changes. Resetting settings turns sync off on that device and preserves the cloud copy. Use the same app version on each device. **Data → Cloud Sync** keeps one backup from before the last incoming update and up to five recent recovery backups. Download any of these and open it with **Data → Restore**. The web app and Firefox use local storage. [Original nightTab help](https://github.com/zombieFox/nightTab/wiki)
 
-# Development
+## Development
 
-When developing use:
-- `npm start`
+Run `npm start` for the development server and `npm test` for the sync tests. The production build also creates an extension ZIP in `dist/extension`.
 
-A development server will automatically open the project in your browser. Normally here: `http://localhost:8080`.
-
-
-To build the project use:
-- `npm run build`
-
-A web ready folder will be created in `/dist/web/`.
-A browser addon/extension ready zip will be created in `/dist/extension/`.
-
-# Screenshots
-
-[![nightTab Demo](asset/screenshot/screenshot-001.png)](https://zombiefox.github.io/nightTab/)
-[![nightTab Demo](asset/screenshot/screenshot-002.png)](https://zombiefox.github.io/nightTab/)
-
-## Example nightTab setups:
-
-- [Where to find these setups](https://github.com/zombieFox/nightTab/tree/main/asset/screenshot)
-- [How to import these setups](https://github.com/zombieFox/nightTab/wiki/Data-backup-and-restore#restore-data)
-
-[![nightTab Demo](asset/screenshot/screenshot-003.png)](https://zombiefox.github.io/nightTab/)
-[![nightTab Demo](asset/screenshot/screenshot-004.png)](https://zombiefox.github.io/nightTab/)
-[![nightTab Demo](asset/screenshot/screenshot-005.png)](https://zombiefox.github.io/nightTab/)
-[![nightTab Demo](asset/screenshot/screenshot-006.png)](https://zombiefox.github.io/nightTab/)
-[![nightTab Demo](asset/screenshot/screenshot-007.png)](https://zombiefox.github.io/nightTab/)
-[![nightTab Demo](asset/screenshot/screenshot-008.png)](https://zombiefox.github.io/nightTab/)
-[![nightTab Demo](asset/screenshot/screenshot-009.gif)](https://zombiefox.github.io/nightTab/)
-[![nightTab Demo](asset/screenshot/screenshot-010.png)](https://zombiefox.github.io/nightTab/)
-[![nightTab Demo](asset/screenshot/screenshot-011.png)](https://zombiefox.github.io/nightTab/)
+[GPL-3.0 license](license)
