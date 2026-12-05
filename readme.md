@@ -2,6 +2,8 @@
 
 Your night. On every device.
 
+Based on nightTab 7.6.0.
+
 A fork of **nightTab**, the customizable new tab page created by **zombieFox** and its contributors. deepNight adds optional Chrome account sync for bookmarks, groups, themes, and layout. [Original project](https://github.com/zombieFox/nightTab) · [Demo and screenshots](https://zombiefox.github.io/nightTab/) · [Support zombieFox](https://www.buymeacoffee.com/zombieFox/)
 
 ## Cloud Sync

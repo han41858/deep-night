@@ -17,7 +17,8 @@ export const Splash = function() {
     description: {
       description: node('div|class:splash-description'),
       name: node('h1:' + message.get('appName') + '|class:splash-name'),
-      versionNumber: node('p:Version ' + version.name + '|class:splash-version-number')
+      versionNumber: node('p:Version ' + version.name + '|class:splash-version-number'),
+      upstreamVersion: node('p:Based on nightTab ' + version.upstream + '|class:splash-version-name small')
     }
   };
 
@@ -30,6 +31,8 @@ export const Splash = function() {
     this.element.description.description.appendChild(this.element.description.name);
 
     this.element.description.description.appendChild(this.element.description.versionNumber);
+
+    this.element.description.description.appendChild(this.element.description.upstreamVersion);
 
     this.element.splash.appendChild(this.element.description.description);
 
