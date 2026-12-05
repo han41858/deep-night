@@ -1,14 +1,14 @@
 {
   "appName": {
-    "message": "nightTab",
+    "message": "deepNight",
     "description": "The name of the extension, displayed in the web store."
   },
   "appShortName": {
-    "message": "nightTab",
+    "message": "deepNight",
     "description": "The name of the extension, displayed in the web store."
   },
   "appDescription": {
-    "message": "Personalize a cor de destaque, layout, estilo, plano de fundo e marcadores no nightTab.",
+    "message": "Personalize a cor de destaque, layout, estilo, plano de fundo e marcadores no deepNight.",
     "description": "The description of the extension, displayed in the web store."
   },
   "menuNavDebugLabel": {
@@ -1888,7 +1888,7 @@
     "description": "Paragraph on where to share with the community."
   },
   "menuContentAppLink1": {
-    "message": "Encontrado no Reddit/r/{appName}.",
+    "message": "Encontrado no Reddit/r/nightTab.",
     "description": "Link to the community on Reddit."
   },
   "menuContentAppPara2": {
