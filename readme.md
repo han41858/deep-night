@@ -1,21 +1,31 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="asset/logo/deep-night.svg">
-  <img src="asset/logo/deep-night-light.svg" alt="deepNight logo" width="96" height="96">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="asset/logo/deep-night.svg">
+    <img src="asset/logo/deep-night-light.svg" alt="deepNight logo" width="112" height="112">
+  </picture>
+</p>
 
-# deepNight
+<h1 align="center">deepNight</h1>
 
-A customizable new tab with optional Chrome sync for bookmarks, groups, themes, and layout. Built on nightTab 7.6.0 by **zombieFox and contributors**. [Original project](https://github.com/zombieFox/nightTab) · [Demo](https://zombiefox.github.io/nightTab/) · [Support zombieFox](https://www.buymeacoffee.com/zombieFox/)
+<p align="center"><em>A new tab after dark.</em></p>
 
-## Install and sync
+Built on [nightTab 7.6.0](https://github.com/zombieFox/nightTab) by **zombieFox and contributors**. [Original demo](https://zombiefox.github.io/nightTab/) · [Support zombieFox](https://www.buymeacoffee.com/zombieFox/)
 
-1. Run `npm ci` and `npm run build`. In Chrome, open `chrome://extensions` and load `dist/web` as an unpacked extension.
-2. On each device, use the same extension ID, app version, and Chrome account. Enable Chrome extension sync, then turn on **Settings → Data → Cloud Sync**.
+## What's new in deepNight
 
-Cloud Sync is off by default. Local images and file links stay on the device. Export or restore a JSON backup from **Settings → Data**.
+- **Chrome Cloud Sync** — Sync bookmarks, groups, themes, and layout across devices.
+- **First sync choice** — Bring in your cloud settings or upload changes from this device.
+- **Sync recovery** — Download a JSON backup of previous settings or conflicting edits from **Data → Cloud Sync**.
+
+## Get started
+
+1. Run `npm ci` and `npm run build`, then load `dist/web` at `chrome://extensions` as an unpacked extension.
+2. Use the same extension ID, app version, and Chrome account on each device. Enable Chrome extension sync, then turn on **Settings → Data → Cloud Sync**.
+
+Cloud Sync is off by default. Local images and file links stay on the device.
 
 ## Development
 
-Run `npm start` to develop locally or `npm test` to check Cloud Sync. The production build also creates a ZIP in `dist/extension/`.
+Use `npm start` to run locally and `npm test` to test Cloud Sync. Builds create a ZIP in `dist/extension/`.
 
 [Sync storage benchmark](docs/cloud-sync-storage.md) · [Privacy policy](PRIVACY.md) · [GPL-3.0 license](license)
