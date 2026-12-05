@@ -76,11 +76,103 @@ class PilotTests(unittest.TestCase):
                 pilot.attest(state)
 
     def test_stop_label_precedes_dependencies(self):
-        issue = {"state": "open", "labels": [{"name": pilot.APPROVED}, {"name": pilot.STOP}]}
+        issue = {"state": "open", "labels": [{"name": pilot.DEVELOP}, {"name": pilot.STOP}]}
         with patch.object(pilot, "api", return_value=issue) as api:
-            with self.assertRaisesRegex(pilot.PilotError, "stop label"):
+            with self.assertRaisesRegex(pilot.PilotError, "stop or sequential label"):
                 pilot.issue_body("1")
             api.assert_called_once()
+
+
+    def test_label_selects_independent_provider_and_stop_wins(self):
+        self.assertEqual(pilot.developer_for({pilot.DEVELOP}), "codex")
+        self.assertEqual(pilot.developer_for({pilot.CLAUDE_DEVELOP}), "claude")
+        self.assertEqual(pilot.developer_for({pilot.DEVELOP, pilot.CLAUDE_DEVELOP}), "claude")
+        self.assertIsNone(pilot.developer_for({pilot.DEVELOP, pilot.STOP}))
+        self.assertIsNone(pilot.developer_for({pilot.CLAUDE_DEVELOP, pilot.SEQUENTIAL}))
+        with self.assertRaises(pilot.PilotError):
+            pilot.issue_paths("AI paths: `src/a.js`\nAI paths: `src/b.js`")
+        self.assertEqual(pilot.issue_paths("text\nAI paths: `src/a.js`"), "src/a.js")
+
+    def test_approval_and_true_merge_gate_the_next_child(self):
+        plan = {"order": [41, 42], "proofs": {}, "active": None}
+        current = {"41": {"state": "open", "labels": []},
+                   "42": {"state": "open", "labels": [{"name": pilot.CLAUDE_DEVELOP}]}}
+        with self.assertRaisesRegex(pilot.Waiting, "#41"):
+            pilot.next_in_order(plan, current, lambda *_: True)
+        current["41"]["state"] = "closed"
+        with self.assertRaisesRegex(pilot.PilotError, "#41"):
+            pilot.next_in_order(plan, current, lambda *_: True)
+        current["41"]["state"] = "open"
+        plan["proofs"]["41"] = {"head": "sha", "pr": 1}
+        with self.assertRaisesRegex(pilot.Waiting, "#41"):
+            pilot.next_in_order(plan, current, lambda *_: False)
+        self.assertEqual(pilot.next_in_order(plan, current, lambda *_: True), "42")
+        current["41"]["labels"] = [{"name": pilot.STOP}]
+        with self.assertRaisesRegex(pilot.Waiting, "중단"):
+            pilot.next_in_order(plan, current, lambda *_: True)
+
+    def test_predecessor_requires_reviewed_head_main_merge_and_current_ci(self):
+        proof = {"head": "reviewed", "pr": 8}
+        pr = {"base": {"ref": "main"}, "head": {"ref": "ai/issue-41", "repo": {"id": 1483678334},
+              "sha": "reviewed"}, "merged": True, "state": "closed"}
+        ci = {"workflow_runs": [{"status": "completed", "head_sha": "reviewed", "conclusion": "success",
+              "pull_requests": [{"number": 8, "base": {"ref": "main"}}]}]}
+        with patch.object(pilot, "api", side_effect=[pr, ci]):
+            self.assertTrue(pilot.predecessor_complete(41, proof))
+        with patch.object(pilot, "api", side_effect=[pr, {"workflow_runs": []}]):
+            with self.assertRaisesRegex(pilot.PilotError, "필수 CI"):
+                pilot.predecessor_complete(41, proof)
+        other_pr = {"workflow_runs": [{**ci["workflow_runs"][0],
+                    "pull_requests": [{"number": 9, "base": {"ref": "main"}}]}]}
+        with patch.object(pilot, "api", side_effect=[pr, other_pr]):
+            with self.assertRaisesRegex(pilot.PilotError, "필수 CI"):
+                pilot.predecessor_complete(41, proof)
+        with patch.object(pilot, "api", return_value={**pr, "head": {**pr["head"], "sha": "edited"}}):
+            with self.assertRaisesRegex(pilot.PilotError, "HEAD"):
+                pilot.predecessor_complete(41, proof)
+
+    def test_plan_rejects_nested_and_out_of_order_dependencies(self):
+        items = [{"number": number, "repository_url": "https://api.github.com/repos/han41858/deep-night"}
+                 for number in (41, 42)]
+        with patch.object(pilot, "api", side_effect=[items, [{"number": 43}]]):
+            with self.assertRaisesRegex(pilot.PilotError, "Nested"):
+                pilot.sequence_topology(40)
+        with patch.object(pilot, "api", side_effect=[items, []]), patch.object(pilot, "blocked_by", return_value=[42]):
+            with self.assertRaisesRegex(pilot.PilotError, "predecessor"):
+                pilot.sequence_topology(40)
+
+    def test_sequence_rechecks_predecessor_plan_after_preparation(self):
+        context = {"parent": 40, "comment": 99, "bot": 100,
+                   "order": [41, 42], "dependencies": {"41": [], "42": [41]}}
+        state = {"issue": "42", "sequence": context}
+        plan = {"active": "42", "order": context["order"], "dependencies": context["dependencies"]}
+        with patch.object(pilot, "sequence_parent"), patch.object(pilot, "read_plan", return_value=(99, plan)):
+            with patch.object(pilot, "sequence_topology", return_value=([41, 42], context["dependencies"], {})):
+                self.assertEqual(pilot.check_sequence(state), plan)
+            with patch.object(pilot, "sequence_topology", return_value=([41, 42], {"41": [], "42": []}, {})):
+                with self.assertRaisesRegex(pilot.PilotError, "plan changed"):
+                    pilot.check_sequence(state)
+
+    def test_child_routes_to_the_parent_concurrency_key(self):
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "issues", "ISSUE_NUMBER": "42"}):
+            with patch.object(pilot, "issue_parent", return_value=40), patch.object(pilot, "issue_metadata",
+                    side_effect=[{"labels": [{"name": pilot.DEVELOP}]}, {"labels": [{"name": pilot.SEQUENTIAL}]}]):
+                with patch.object(pilot, "outputs") as outputs:
+                    pilot.route()
+                    outputs.assert_called_once_with(run="true", issue="42", parent=40, key=40)
+
+    def test_provider_response_directions(self):
+        codex = {"status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": '{"decision":"approve"}'},
+        ]}]}
+        claude = {"stop_reason": "end_turn", "content": [{"type": "text", "text": '{"status":"completed"}'}]}
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "mock", "OPENAI_MODEL": "codex",
+                                     "ANTHROPIC_API_KEY": "mock", "ANTHROPIC_MODEL": "claude"}):
+            with patch.object(pilot, "invoke", side_effect=[claude, codex]) as invoke:
+                self.assertEqual(pilot.ask_model("claude", "development", "request", {}, 100)["status"], "completed")
+                self.assertEqual(pilot.ask_model("codex", "review", "request", {}, 100)["decision"], "approve")
+                self.assertIn("anthropic.com", invoke.call_args_list[0].args[0])
+                self.assertIn("openai.com", invoke.call_args_list[1].args[0])
 
 
 if __name__ == "__main__":
