@@ -1,0 +1,215 @@
+import importlib.util
+import os
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+path = Path(__file__).with_name("ai-development.py")
+spec = importlib.util.spec_from_file_location("pilot", path)
+pilot = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pilot)
+
+
+class PilotTests(unittest.TestCase):
+    def setUp(self):
+        context = patch.dict(os.environ, {
+            "GITHUB_REPOSITORY": "han41858/deep-night",
+            "GITHUB_REPOSITORY_ID": pilot.REPOSITORY_ID,
+        })
+        context.start()
+        self.addCleanup(context.stop)
+
+    def test_repository_rename_preserves_identity(self):
+        for name in ("han41858/nightTab-sync", "han41858/deep-night"):
+            with self.subTest(name=name), patch.dict(os.environ, {"GITHUB_REPOSITORY": name}):
+                self.assertEqual(pilot.repository(), name)
+                with patch.object(pilot, "api") as api:
+                    pilot.remote_prs("ai/issue-42")
+                    api.assert_called_once_with(f"repos/{name}/pulls?state=all&head=han41858:ai/issue-42&base=main")
+
+    def test_different_repository_id_stops_execution(self):
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY_ID": "1"}):
+            with self.assertRaisesRegex(pilot.PilotError, "deepNight"):
+                pilot.repository()
+
+    def test_protected_paths(self):
+        for path in ("../src/foo.js", "src/../docs/foo.md", "/src/foo.js", ".github/workflows/a.yml",
+                     "src/.hidden/keys.js", "package.json", "test/support/cloudSyncHistory.mjs",
+                     "src/x.js\n", "src//x.js"):
+            with self.subTest(path=path):
+                self.assertFalse(pilot.allowed(path))
+        for path in ("src/foo.js", "docs/foo.md", "test/cloudSync.test.mjs"):
+            self.assertTrue(pilot.allowed(path))
+
+    def test_edits_require_complete_status_and_approved_paths(self):
+        valid = {"status": "completed", "files": {"src/a.js": "text"}}
+        self.assertEqual(pilot.file_edits(valid, ["src/a.js"]), valid["files"])
+        for candidate in (
+            {**valid, "status": "needs_human"},
+            {**valid, "files": {"src/b.js": "text"}},
+            {**valid, "files": {"src/a.js": "\0"}},
+            {**valid, "files": {"src/a.js": "a" * (pilot.MAX_SOURCE + 1)}},
+        ):
+            with self.assertRaises(pilot.PilotError):
+                pilot.file_edits(candidate, ["src/a.js"])
+
+    def test_changed_issue_and_base_stop_publication(self):
+        request = {"title": "Title", "body": "Original"}
+        state = {"issue": "1", "sha": "old", "issue_hash": pilot.fingerprint(request)}
+        with patch.object(pilot, "current_base", return_value="new"):
+            with self.assertRaisesRegex(pilot.PilotError, "changed"):
+                pilot.check_request(state)
+        with patch.object(pilot, "current_base", return_value="old"):
+            with patch.object(pilot, "issue_body", return_value={**request, "body": "Edited"}):
+                with self.assertRaisesRegex(pilot.PilotError, "changed"):
+                    pilot.check_request(state)
+
+    def test_unreviewed_or_tampered_candidate_stops_publication(self):
+        state = {"candidate_hash": "a", "validated": "a", "reviewed": "b", "edits": []}
+        with patch.object(pilot, "load_state", return_value=state):
+            with patch.object(pilot, "attest"), patch.object(pilot, "current_base") as base:
+                with self.assertRaisesRegex(pilot.PilotError, "independent review"):
+                    pilot.publish()
+                base.assert_not_called()
+        with patch.object(pilot, "candidate_hash", return_value="b"):
+            with self.assertRaisesRegex(pilot.PilotError, "modified"):
+                pilot.attest(state)
+
+    def test_stop_label_precedes_dependencies(self):
+        issue = {"state": "open", "labels": [{"name": pilot.DEVELOP}, {"name": pilot.STOP}]}
+        with patch.object(pilot, "api", return_value=issue) as api:
+            with self.assertRaisesRegex(pilot.PilotError, "stop or sequential label"):
+                pilot.issue_body("1")
+            api.assert_called_once()
+
+
+    def test_label_selects_independent_provider_and_stop_wins(self):
+        self.assertEqual(pilot.developer_for({pilot.DEVELOP}), "codex")
+        self.assertEqual(pilot.developer_for({pilot.CLAUDE_DEVELOP}), "claude")
+        self.assertEqual(pilot.developer_for({pilot.DEVELOP, pilot.CLAUDE_DEVELOP}), "claude")
+        self.assertIsNone(pilot.developer_for({pilot.DEVELOP, pilot.STOP}))
+        self.assertIsNone(pilot.developer_for({pilot.CLAUDE_DEVELOP, pilot.SEQUENTIAL}))
+        with self.assertRaises(pilot.PilotError):
+            pilot.issue_paths("AI paths: `src/a.js`\nAI paths: `src/b.js`")
+        self.assertEqual(pilot.issue_paths("text\nAI paths: `src/a.js`"), "src/a.js")
+
+    def test_approval_and_true_merge_gate_the_next_child(self):
+        plan = {"order": [41, 42], "proofs": {}, "active": None}
+        current = {"41": {"state": "open", "labels": []},
+                   "42": {"state": "open", "labels": [{"name": pilot.CLAUDE_DEVELOP}]}}
+        with self.assertRaisesRegex(pilot.Waiting, "#41"):
+            pilot.next_in_order(plan, current, lambda *_: True)
+        current["41"]["state"] = "closed"
+        with self.assertRaisesRegex(pilot.PilotError, "#41"):
+            pilot.next_in_order(plan, current, lambda *_: True)
+        current["41"]["state"] = "open"
+        plan["proofs"]["41"] = {"head": "sha", "pr": 1}
+        with self.assertRaisesRegex(pilot.Waiting, "#41"):
+            pilot.next_in_order(plan, current, lambda *_: False)
+        self.assertEqual(pilot.next_in_order(plan, current, lambda *_: True), "42")
+        current["41"]["labels"] = [{"name": pilot.STOP}]
+        with self.assertRaisesRegex(pilot.Waiting, "중단"):
+            pilot.next_in_order(plan, current, lambda *_: True)
+
+    @staticmethod
+    def predecessor_fixture():
+        proof = {"head": "reviewed", "pr": 8}
+        pr = {"base": {"ref": "main"}, "head": {"ref": "ai/issue-41", "repo": {"id": 1483678334},
+              "sha": "reviewed"}, "merged": True, "state": "closed", "created_at": "2026-12-05T15:00:00Z"}
+        run = {"status": "completed", "head_sha": "reviewed", "conclusion": "success",
+               "head_branch": "ai/issue-41", "head_repository": {"id": 1483678334},
+               "event": "pull_request", "created_at": "2026-12-05T15:01:00Z", "pull_requests": []}
+        return proof, pr, run
+
+    def test_merged_predecessor_can_advance_after_github_clears_pr_associations(self):
+        proof, pr, run = self.predecessor_fixture()
+        plan = {"order": [41, 42], "proofs": {"41": proof}, "active": None}
+        items = {"41": {"state": "closed", "labels": []},
+                 "42": {"state": "open", "labels": [{"name": pilot.DEVELOP}]}}
+        with patch.object(pilot, "api", side_effect=[pr, {"workflow_runs": [run]}]):
+            self.assertEqual(pilot.next_in_order(plan, items, pilot.predecessor_complete), "42")
+
+    def test_predecessor_rejects_unrelated_pending_or_failed_runs(self):
+        proof, pr, run = self.predecessor_fixture()
+        changes = (
+            {"head_sha": "old"},
+            {"head_branch": "unrelated"},
+            {"head_repository": {"id": 1}},
+            {"head_repository": None},
+            {"event": "push"},
+            {"created_at": "2026-12-05T14:59:59Z"},
+            {"pull_requests": [{"number": 9, "base": {"ref": "main"}}]},
+            {"pull_requests": [{"number": 8, "base": {"ref": "dev"}}]},
+            {"status": "in_progress", "conclusion": None},
+            {"conclusion": "failure"},
+        )
+        for change in changes:
+            with self.subTest(change=change), patch.object(pilot, "api",
+                    side_effect=[pr, {"workflow_runs": [{**run, **change}]}]):
+                with self.assertRaisesRegex(pilot.PilotError, "필수 CI"):
+                    pilot.predecessor_complete(41, proof)
+        with patch.object(pilot, "api", return_value={**pr, "head": {**pr["head"], "sha": "edited"}}):
+            with self.assertRaisesRegex(pilot.PilotError, "HEAD"):
+                pilot.predecessor_complete(41, proof)
+
+    def test_open_predecessor_needs_explicit_pr_association_and_still_waits_to_merge(self):
+        proof, pr, run = self.predecessor_fixture()
+        pr.update(merged=False, state="open")
+        self.assertFalse(pilot.ci_matches_predecessor(run, pr, proof))
+        run["pull_requests"] = [{"number": 8, "base": {"ref": "main"}}]
+        self.assertTrue(pilot.ci_matches_predecessor(run, pr, proof))
+        with patch.object(pilot, "api", side_effect=[pr, {"workflow_runs": [run]}]):
+            self.assertFalse(pilot.predecessor_complete(41, proof))
+
+    def test_publishing_author_uses_the_authenticated_account(self):
+        self.assertEqual(pilot.publishing_author({"id": 25, "login": "deepnight-bot"}),
+                         "25+deepnight-bot@users.noreply.github.com")
+        with self.assertRaisesRegex(pilot.PilotError, "publishing account"):
+            pilot.publishing_author({"id": None, "login": "deepnight-bot"})
+
+    def test_plan_rejects_nested_and_out_of_order_dependencies(self):
+        items = [{"number": number, "repository_url": "https://api.github.com/repos/han41858/deep-night"}
+                 for number in (41, 42)]
+        with patch.object(pilot, "api", side_effect=[items, [{"number": 43}]]):
+            with self.assertRaisesRegex(pilot.PilotError, "Nested"):
+                pilot.sequence_topology(40)
+        with patch.object(pilot, "api", side_effect=[items, []]), patch.object(pilot, "blocked_by", return_value=[42]):
+            with self.assertRaisesRegex(pilot.PilotError, "predecessor"):
+                pilot.sequence_topology(40)
+
+    def test_sequence_rechecks_predecessor_plan_after_preparation(self):
+        context = {"parent": 40, "comment": 99, "bot": 100,
+                   "order": [41, 42], "dependencies": {"41": [], "42": [41]}}
+        state = {"issue": "42", "sequence": context}
+        plan = {"active": "42", "order": context["order"], "dependencies": context["dependencies"]}
+        with patch.object(pilot, "sequence_parent"), patch.object(pilot, "read_plan", return_value=(99, plan)):
+            with patch.object(pilot, "sequence_topology", return_value=([41, 42], context["dependencies"], {})):
+                self.assertEqual(pilot.check_sequence(state), plan)
+            with patch.object(pilot, "sequence_topology", return_value=([41, 42], {"41": [], "42": []}, {})):
+                with self.assertRaisesRegex(pilot.PilotError, "plan changed"):
+                    pilot.check_sequence(state)
+
+    def test_child_routes_to_the_parent_concurrency_key(self):
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "issues", "ISSUE_NUMBER": "42"}):
+            with patch.object(pilot, "issue_parent", return_value=40), patch.object(pilot, "issue_metadata",
+                    side_effect=[{"labels": [{"name": pilot.DEVELOP}]}, {"labels": [{"name": pilot.SEQUENTIAL}]}]):
+                with patch.object(pilot, "outputs") as outputs:
+                    pilot.route()
+                    outputs.assert_called_once_with(run="true", issue="42", parent=40, key=40)
+
+    def test_provider_response_directions(self):
+        codex = {"status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": '{"decision":"approve"}'},
+        ]}]}
+        claude = {"stop_reason": "end_turn", "content": [{"type": "text", "text": '{"status":"completed"}'}]}
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "mock", "OPENAI_MODEL": "codex",
+                                     "ANTHROPIC_API_KEY": "mock", "ANTHROPIC_MODEL": "claude"}):
+            with patch.object(pilot, "invoke", side_effect=[claude, codex]) as invoke:
+                self.assertEqual(pilot.ask_model("claude", "development", "request", {}, 100)["status"], "completed")
+                self.assertEqual(pilot.ask_model("codex", "review", "request", {}, 100)["decision"], "approve")
+                self.assertIn("anthropic.com", invoke.call_args_list[0].args[0])
+                self.assertIn("openai.com", invoke.call_args_list[1].args[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
