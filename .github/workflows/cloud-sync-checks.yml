@@ -22,6 +22,8 @@ jobs:
         with:
           node-version: '20'
           cache: npm
+      - name: AI 개발 승인 및 게시 경계 테스트
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - name: 의존성 설치
         run: npm ci
       - name: 동기화 코드 린트
