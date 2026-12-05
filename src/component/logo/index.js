@@ -1,5 +1,3 @@
-import { easterEgg } from '../easterEgg';
-
 import { node } from '../../utility/node';
 
 import './index.css';
@@ -21,18 +19,10 @@ export const Logo = function() {
 
   };
 
-  this.bind = () => {
-
-    this.element.logo.addEventListener('dblclick', () => { easterEgg.toaster.bind.add(); });
-
-  };
-
   this.logo = () => {
     return this.element.logo;
   };
 
   this.assemble();
-
-  this.bind();
 
 };
