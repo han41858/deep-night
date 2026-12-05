@@ -10,8 +10,10 @@ export const Logo = function() {
     logo: node('div|class:logo'),
     svg: '<svg class="logo-shapes" viewBox="0 0 512 512" version="1.1" xmlns="http://www.w3.org/2000/svg">' +
       '<circle cx="256" cy="256" r="256" class="logo-circle"/>' +
-      '<path d="M374 224H138C132.477 224 128 228.477 128 234V278C128 283.523 132.477 288 138 288H374C379.523 288 384 283.523 384 278V234C384 228.477 379.523 224 374 224Z" class="logo-cross-x"/>' +
-      '<path d="M278 128H234C228.477 128 224 132.477 224 138V374C224 379.523 228.477 384 234 384H278C283.523 384 288 379.523 288 374V138C288 132.477 283.523 128 278 128Z" class="logo-cross-y"/>' +
+      '<g transform="translate(256 256) scale(2.88) translate(-64 -64)">' +
+      '<path d="M52.44 18.31A50 50 0 1 0 105.6 83.29A42 42 0 0 1 52.44 18.31Z" class="logo-moon"/>' +
+      '<path d="M96 16Q99.5 30.5 114 34Q99.5 37.5 96 52Q92.5 37.5 78 34Q92.5 30.5 96 16Z" class="logo-star"/>' +
+      '</g>' +
       '</svg>'
   };
 

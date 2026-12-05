@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="asset/logo/deep-night.svg">
+  <img src="asset/logo/deep-night-light.svg" alt="" width="96" height="96">
+</picture>
+
 # deepNight
 
 Your night. On every device.
