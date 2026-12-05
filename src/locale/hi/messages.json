@@ -1,14 +1,14 @@
 {
   "appName": {
-    "message": "nightTab",
+    "message": "deepNight",
     "description": "The name of the extension, displayed in the web store."
   },
   "appShortName": {
-    "message": "nightTab",
+    "message": "deepNight",
     "description": "The name of the extension, displayed in the web store."
   },
   "appDescription": {
-    "message": "नाइटटैब में उच्चारण रंग, लेआउट, शैली, पृष्ठभूमि और बुकमार्क को अनुकूलित करें।",
+    "message": "deepNight में उच्चारण रंग, लेआउट, शैली, पृष्ठभूमि और बुकमार्क को अनुकूलित करें।",
     "description": "The description of the extension, displayed in the web store."
   },
   "menuNavDebugLabel": {
@@ -1888,7 +1888,7 @@
     "description": "Paragraph on where to share with the community."
   },
   "menuContentAppLink1": {
-    "message": "Reddit/r/{appName} पर मिला।",
+    "message": "Reddit/r/nightTab पर मिला।",
     "description": "Link to the community on Reddit."
   },
   "menuContentAppPara2": {

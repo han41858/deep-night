@@ -1,16 +1,22 @@
-# nightTab-sync
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="asset/logo/deep-night.svg">
+    <img src="asset/logo/deep-night-light.svg" alt="deepNight logo" width="112" height="112">
+  </picture>
+</p>
 
-A fork of **nightTab**, the customizable new tab page created by **zombieFox** and its contributors. This fork adds optional Chrome account sync for bookmarks, groups, themes, and layout. [Original project](https://github.com/zombieFox/nightTab) · [Demo and screenshots](https://zombiefox.github.io/nightTab/) · [Support zombieFox](https://www.buymeacoffee.com/zombieFox/)
+<h1 align="center">deepNight</h1>
 
-## Cloud Sync
+<p align="center"><em>A new tab after dark.</em></p>
 
-1. Run `npm ci` and `npm run build`, then load `dist/web` as an unpacked extension in Chrome.
-2. Use the same extension ID and Chrome account on each device. Enable Chrome's extension sync, then turn on **Settings → Data → Cloud Sync**.
+Built on [nightTab 7.6.0](https://github.com/zombieFox/nightTab) by **zombieFox and contributors**. [Original demo](https://zombiefox.github.io/nightTab/) · [Support zombieFox](https://www.buymeacoffee.com/zombieFox/)
 
-Local images and file URLs stay on the device. On first connection, a customized device can use the existing cloud settings or upload its local changes. Resetting settings turns sync off on that device and preserves the cloud copy. Use the same app version on each device. **Data → Cloud Sync** keeps one backup from before the last incoming update and up to five recent recovery backups. Download any of these and open it with **Data → Restore**. The web app and Firefox use local storage. [Original nightTab help](https://github.com/zombieFox/nightTab/wiki)
+## What's new in deepNight
 
-## Development
+- **Chrome Cloud Sync** — Sync bookmarks, groups, themes, and layout across devices.
+- **First sync choice** — Bring in your cloud settings or upload changes from this device.
+- **Sync recovery** — Download a JSON backup of previous settings or conflicting edits from **Data → Cloud Sync**.
 
-Run `npm start` for the development server and `npm test` for the sync tests. The production build also creates an extension ZIP in `dist/extension`.
+Cloud Sync is off by default. Local images and file links stay on the device.
 
-[Cloud Sync storage benchmark](docs/cloud-sync-storage.md) · [GPL-3.0 license](license)
+[Privacy policy](PRIVACY.md) · [GPL-3.0 license](license)

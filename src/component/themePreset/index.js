@@ -1,6 +1,7 @@
 import { acrid } from './acrid';
 import { aerial } from './aerial';
 import { app } from './app';
+import { nightTab } from './nighttab';
 import { azure } from './azure';
 import { bean } from './bean';
 import { black } from './black';
@@ -49,6 +50,7 @@ const themePreset = {};
 themePreset.get = () => {
   return [
     app,
+    nightTab,
     black,
     white,
     acrid,

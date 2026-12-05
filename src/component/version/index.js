@@ -1,8 +1,14 @@
+import manifest from '../../manifest.json';
+
 export const version = {};
 
+// The data schema version stays compatible with upstream nightTab.
 version.number = '7.6.0';
 
-version.name = 'Nebulous Lobster';
+// Upstream release baseline, independent of the data schema and product release.
+version.upstream = '7.6.0';
+
+version.name = manifest.version_name;
 
 version.compare = (a, b) => {
 

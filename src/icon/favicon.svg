@@ -1,31 +1,33 @@
-<svg width="16" height="16" viewBox="0 0 16 16" version="1.1" xmlns="http://www.w3.org/2000/svg">
+<svg width="16" height="16" viewBox="0 0 128 128" version="1.1" xmlns="http://www.w3.org/2000/svg">
   <style>
-    .cross {
-      fill: #ffffff;
+    .moon-start {
+      stop-color: #6366f1;
     }
-    .circle {
-      fill: #000000;
+    .moon-end {
+      stop-color: #312e81;
     }
-
-    @media (prefers-color-scheme: light) {
-      .cross {
-        fill: #ffffff;
-      }
-      .circle {
-        fill: #000000;
-      }
+    .star {
+      fill: #4f46e5;
     }
 
     @media (prefers-color-scheme: dark) {
-      .cross {
-        fill: #000000;
+      .moon-start {
+        stop-color: #e0e7ff;
       }
-      .circle {
-        fill: #ffffff;
+      .moon-end {
+        stop-color: #6366f1;
+      }
+      .star {
+        fill: #e0e7ff;
       }
     }
   </style>
-  <circle cx="8" cy="8" r="8" class="circle"/>
-  <path d="M11.6875 7H4.3125C4.13991 7 4 7.13991 4 7.3125V8.6875C4 8.86009 4.13991 9 4.3125 9H11.6875C11.8601 9 12 8.86009 12 8.6875V7.3125C12 7.13991 11.8601 7 11.6875 7Z" class="cross"/>
-  <path d="M8.6875 4H7.3125C7.13991 4 7 4.13991 7 4.3125V11.6875C7 11.8601 7.13991 12 7.3125 12H8.6875C8.86009 12 9 11.8601 9 11.6875V4.3125C9 4.13991 8.86009 4 8.6875 4Z" class="cross"/>
+  <defs>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" class="moon-start"/>
+      <stop offset="100%" class="moon-end"/>
+    </linearGradient>
+  </defs>
+  <path d="M52.44 18.31A50 50 0 1 0 105.6 83.29A42 42 0 0 1 52.44 18.31Z" fill="url(#moon)"/>
+  <path d="M96 16Q99.5 30.5 114 34Q99.5 37.5 96 52Q92.5 37.5 78 34Q92.5 30.5 96 16Z" class="star"/>
 </svg>

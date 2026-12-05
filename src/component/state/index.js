@@ -81,15 +81,15 @@ state.default = {
   },
   toolbar: { location: 'header', position: 'bottom-right', size: 100, accent: { show: true }, add: { show: true }, edit: { show: true }, newLine: false },
   theme: {
-    color: { range: { primary: { h: 222, s: 14 } }, contrast: { start: 17, end: 83 }, shades: 14 },
-    accent: { hsl: { h: 221, s: 100, l: 50 }, rgb: { r: 0, g: 80, b: 255 }, random: { active: false, style: 'any' }, cycle: { active: false, speed: 300, step: 10 } },
+    color: { range: { primary: { h: 243, s: 30 } }, contrast: { start: 17, end: 83 }, shades: 14 },
+    accent: { hsl: { h: 239, s: 84, l: 67 }, rgb: { r: 99, g: 102, b: 241 }, random: { active: false, style: 'any' }, cycle: { active: false, speed: 300, step: 10 } },
     font: {
       display: { name: '', weight: 400, style: 'normal' },
       ui: { name: '', weight: 400, style: 'normal' }
     },
     background: {
       type: 'theme',
-      color: { hsl: { h: 221, s: 47, l: 17 }, rgb: { r: 23, g: 36, b: 64 } },
+      color: { hsl: { h: 244, s: 47, l: 20 }, rgb: { r: 30, g: 27, b: 75 } },
       gradient: {
         angle: 160,
         start: { hsl: { h: 206, s: 16, l: 40 }, rgb: { r: 86, g: 104, b: 118 } },

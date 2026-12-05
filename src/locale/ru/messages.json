@@ -1,14 +1,14 @@
 {
   "appName": {
-    "message": "nightTab",
+    "message": "deepNight",
     "description": "The name of the extension, displayed in the web store."
   },
   "appShortName": {
-    "message": "nightTab",
+    "message": "deepNight",
     "description": "The name of the extension, displayed in the web store."
   },
   "appDescription": {
-    "message": "Настройте цвет акцента, макет, стиль, фон и закладки в nightTab.",
+    "message": "Настройте цвет акцента, макет, стиль, фон и закладки в deepNight.",
     "description": "The description of the extension, displayed in the web store."
   },
   "menuNavDebugLabel": {
@@ -1888,7 +1888,7 @@
     "description": "Paragraph on where to share with the community."
   },
   "menuContentAppLink1": {
-    "message": "Найдено на Reddit/r/{appName}.",
+    "message": "Найдено на Reddit/r/nightTab.",
     "description": "Link to the community on Reddit."
   },
   "menuContentAppPara2": {

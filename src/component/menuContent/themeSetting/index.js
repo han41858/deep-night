@@ -14,8 +14,6 @@ import { accentPreset } from '../../accentPreset';
 import { customTheme } from '../../customTheme';
 import { groupAndBookmark } from '../../groupAndBookmark';
 
-import { supportSetting } from '../../menuContent/supportSetting';
-
 import * as form from '../../form';
 
 import { Button } from '../../button';
@@ -37,7 +35,6 @@ import { Control_textReset } from '../../control/textReset';
 import { Control_textarea } from '../../control/textarea';
 
 import { node } from '../../../utility/node';
-import { complexNode } from '../../../utility/complexNode';
 import { applyCSSVar } from '../../../utility/applyCSSVar';
 import { applyCSSClass } from '../../../utility/applyCSSClass';
 import { applyCSSState } from '../../../utility/applyCSSState';
@@ -1227,8 +1224,6 @@ themeSetting.opacity = (parent) => {
 
 themeSetting.background = (parent) => {
 
-  const supportLink = supportSetting.supportPage.get();
-
   const updateVideoPlayState = () => {
 
     if (theme.background.element.video) {
@@ -1347,8 +1342,7 @@ themeSetting.background = (parent) => {
       alert: new Alert({
         iconName: 'info',
         children: [
-          node(`p:${message.get('menuContentThemeBackgroundImageAlertPara1')}|class:small`),
-          complexNode({ tag: 'p', attr: [{ key: 'class', value: 'small' }], node: [(new Link({ text: message.get('menuContentThemeBackgroundImageAlertPara2'), href: supportLink.baseUrl + supportLink.page.localBackgroundImage.url, openNew: true })).link()] })
+          node(`p:${message.get('menuContentThemeBackgroundImageAlertPara1')}|class:small`)
         ]
       }),
       url: new Control_textarea({
@@ -1494,8 +1488,7 @@ themeSetting.background = (parent) => {
       alert: new Alert({
         iconName: 'info',
         children: [
-          node(`p:${message.get('menuContentThemeBackgroundVideoAlertPara1')}.|class:small`),
-          complexNode({ tag: 'p', attr: [{ key: 'class', value: 'small' }], node: [(new Link({ text: message.get('menuContentThemeBackgroundVideoAlertPara2'), href: supportLink.baseUrl + supportLink.page.backgroundImageVideo.url, openNew: true })).link()] })
+          node(`p:${message.get('menuContentThemeBackgroundVideoAlertPara1')}.|class:small`)
         ]
       }),
       url: new Control_textarea({

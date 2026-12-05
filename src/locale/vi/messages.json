@@ -1,14 +1,14 @@
 {
   "appName": {
-    "message": "nightTab",
+    "message": "deepNight",
     "description": "The name of the extension, displayed in the web store."
   },
   "appShortName": {
-    "message": "nightTab",
+    "message": "deepNight",
     "description": "The name of the extension, displayed in the web store."
   },
   "appDescription": {
-    "message": "Tùy chỉnh màu nhấn, bố cục, kiểu, nền và dấu trang trong nightTab.",
+    "message": "Tùy chỉnh màu nhấn, bố cục, kiểu, nền và dấu trang trong deepNight.",
     "description": "The description of the extension, displayed in the web store."
   },
   "menuNavDebugLabel": {
@@ -1888,7 +1888,7 @@
     "description": "Paragraph on where to share with the community."
   },
   "menuContentAppLink1": {
-    "message": "Tìm thấy trên Reddit/r/{appName}.",
+    "message": "Tìm thấy trên Reddit/r/nightTab.",
     "description": "Link to the community on Reddit."
   },
   "menuContentAppPara2": {

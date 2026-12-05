@@ -3,7 +3,7 @@ import { node } from '../../utility/node';
 
 import { Logo } from '../logo';
 
-import { APP_NAME } from '../../constant';
+import { message } from '../message';
 
 import './index.css';
 
@@ -16,9 +16,9 @@ export const Splash = function() {
     logo: node('div|class:splash-logo'),
     description: {
       description: node('div|class:splash-description'),
-      name: node('h1:' + APP_NAME + '|class:splash-name'),
-      versionName: node('p:' + version.name + '|class:splash-version-name small'),
-      versionNumber: node('p:Version ' + version.number + '|class:splash-version-number')
+      name: node('h1:' + message.get('appName') + '|class:splash-name'),
+      versionNumber: node('p:Version ' + version.name + '|class:splash-version-number'),
+      upstreamVersion: node('p:Based on nightTab ' + version.upstream + '|class:splash-version-name small')
     }
   };
 
@@ -32,7 +32,7 @@ export const Splash = function() {
 
     this.element.description.description.appendChild(this.element.description.versionNumber);
 
-    this.element.description.description.appendChild(this.element.description.versionName);
+    this.element.description.description.appendChild(this.element.description.upstreamVersion);
 
     this.element.splash.appendChild(this.element.description.description);
 

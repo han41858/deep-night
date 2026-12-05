@@ -1,8 +1,8 @@
 import { state } from '../../state';
-import { APP_NAME } from '../../../constant';
+import { message } from '../../message';
 
 export const app = {
-  name: APP_NAME + ' (default)',
+  name: message.get('appName') + ' (default)',
   color: state.get.default().theme.color,
   accent: { hsl: state.get.default().theme.accent.hsl, rgb: state.get.default().theme.accent.rgb },
   font: state.get.default().theme.font,
