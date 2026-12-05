@@ -1,0 +1,71 @@
+name: AI 개발 시범 운영
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 승인 라벨이 있는 Issue 번호
+        required: true
+        type: number
+      paths:
+        description: 수정 승인 파일 경로 (쉼표로 구분)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: ai-development-${{ inputs.issue }}
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    name: 이슈 구현 및 독립 리뷰
+    if: github.ref == 'refs/heads/main' && github.repository == 'han41858/nightTab-sync'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: ai-development
+    env:
+      AI_NODE_IMAGE: node:20.20.2-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+    steps:
+      - name: 기준 코드 체크아웃
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Node.js 설정
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+      - name: Issue 승인 및 게시 자격 확인
+        env:
+          GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ inputs.issue }}
+          APPROVED_PATHS: ${{ inputs.paths }}
+        run: python3 .github/scripts/ai-development.py prepare
+      - name: 검증 의존성 준비
+        run: |
+          npm ci --ignore-scripts
+          docker pull "$AI_NODE_IMAGE"
+      - name: Codex 수정안 생성
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ secrets.AI_OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
+        run: python3 .github/scripts/ai-development.py develop
+      - name: 자격 증명과 네트워크를 분리한 검증
+        run: python3 .github/scripts/ai-development.py validate
+      - name: Claude 독립 리뷰
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.AI_ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
+        run: python3 .github/scripts/ai-development.py review
+      - name: 승인과 기준을 다시 확인하고 Draft PR 게시
+        env:
+          GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
+        run: python3 .github/scripts/ai-development.py publish
