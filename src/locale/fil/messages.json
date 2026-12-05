@@ -1,14 +1,14 @@
 {
   "appName": {
-    "message": "nightTab",
+    "message": "deepNight",
     "description": "The name of the extension, displayed in the web store."
   },
   "appShortName": {
-    "message": "nightTab",
+    "message": "deepNight",
     "description": "The name of the extension, displayed in the web store."
   },
   "appDescription": {
-    "message": "I-customize ang kulay ng accent, layout, istilo, background at mga bookmark sa nightTab.",
+    "message": "I-customize ang kulay ng accent, layout, istilo, background at mga bookmark sa deepNight.",
     "description": "The description of the extension, displayed in the web store."
   },
   "menuNavDebugLabel": {
@@ -1888,7 +1888,7 @@
     "description": "Paragraph on where to share with the community."
   },
   "menuContentAppLink1": {
-    "message": "Natagpuan sa Reddit/r/{appName}.",
+    "message": "Natagpuan sa Reddit/r/nightTab.",
     "description": "Link to the community on Reddit."
   },
   "menuContentAppPara2": {
