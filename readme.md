@@ -13,6 +13,6 @@ Local images and file URLs stay on the device. On first connection, a customized
 
 ## Development
 
-Run `npm start` for the development server and `npm test` for the sync tests. The production build also creates an extension ZIP in `dist/extension`.
+Run `npm start` for the development server and `npm test` for the sync tests. The production build also creates `deepNight_YYYYMMdd_HHmmss.zip` in `dist/extension`, using the release timestamp (KST) in `src/manifest.json`. The Chrome update version is its numeric counterpart (`YYYY.MMDD.HHmm.ss`, without leading zeros). The release version is independent of the upstream data schema.
 
 [Cloud Sync storage benchmark](docs/cloud-sync-storage.md) · [GPL-3.0 license](license) · [Privacy policy](PRIVACY.md)
