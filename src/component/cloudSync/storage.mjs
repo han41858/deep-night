@@ -15,7 +15,7 @@ async function transform(bytes, stream) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 }
 
-export async function pack(writer, record, storage, version) {
+export async function encodeStorageItems(writer, record, storage, version) {
   const bytes = await transform(encoder.encode(JSON.stringify(record)), new CompressionStream('gzip'));
   let base64 = '';
   for (const byte of bytes) base64 += String.fromCharCode(byte);
@@ -29,11 +29,19 @@ export async function pack(writer, record, storage, version) {
   for (let index = chunks.length; index < Math.min(previous?.count ?? 0, 15); index++) {
     items[key + index] = '';
   }
-  const combined = { ...storage, ...items };
-  const entries = Object.entries(combined);
-  const size = entries.reduce((total, [name, value]) =>
+  return items;
+}
+
+export function storageBytes(items) {
+  return Object.entries(items).reduce((total, [name, value]) =>
     total + encoder.encode(name + JSON.stringify(value)).length, 0);
-  if (size > maxBytes || entries.length > maxItems) {
+}
+
+export async function pack(writer, record, storage, version) {
+  const items = await encodeStorageItems(writer, record, storage, version);
+  const combined = { ...storage, ...items };
+  const size = storageBytes(combined);
+  if (size > maxBytes || Object.keys(combined).length > maxItems) {
     const error = new Error('Chrome Sync storage quota exceeded');
     error.code = 'quota';
     throw error;

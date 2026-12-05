@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { createCloudSync } from '../src/component/cloudSync/controller.mjs';
 import { apply, diff, hydrate, project, resolve } from '../src/component/cloudSync/model.mjs';
 import { pack, prefix, unpack } from '../src/component/cloudSync/storage.mjs';
+import { compareHistory, decodeHistory, encodeHistory, restorePrevious } from './support/cloudSyncHistory.mjs';
+import { bookmarkRecord, bookmarks, editBookmarks, version } from './support/cloudSyncStorageFixture.mjs';
 
 const deviceA = '00000000-0000-4000-8000-000000000001';
 const deviceB = '00000000-0000-4000-8000-000000000002';
@@ -319,4 +321,83 @@ test('two controllers pull, push and recover after a failed write without resett
   await step(35000);
   await step();
   assert.equal(fifth.snapshot.state.layout.title, 'customized');
+});
+
+test('bookmark reverse history retains order and restores the inputs for existing merges', () => {
+  const previous = bookmarks(100);
+  const current = editBookmarks(previous, 1);
+  const record = bookmarkRecord(previous, current);
+  const edited = structuredClone(previous);
+  edited[6].items[0].display.name.text = 'Independent edit';
+  const concurrent = bookmarkRecord(previous, edited);
+  const compact = JSON.parse(JSON.stringify(encodeHistory(record)));
+
+  assert.deepEqual(decodeHistory(compact), record);
+  assert.deepEqual(decodeHistory(encodeHistory(bookmarkRecord(previous, editBookmarks(previous, 1, true)))),
+    bookmarkRecord(previous, editBookmarks(previous, 1, true)));
+  const expected = resolve({ [deviceA]: record, [deviceB]: concurrent });
+  const restored = resolve({ [deviceA]: decodeHistory(compact), [deviceB]: concurrent });
+  assert.deepEqual(restored, expected);
+  assert.deepEqual(restored.conflicts, []);
+  assert.equal(restored.winners[0][1].value[6].items[0].display.name.text, 'Independent edit');
+
+  const competing = structuredClone(previous);
+  competing[0].items[0].display.name.text = 'Competing title';
+  const conflict = bookmarkRecord(previous, competing);
+  assert.deepEqual(
+    resolve({ [deviceA]: decodeHistory(compact), [deviceB]: conflict }),
+    resolve({ [deviceA]: record, [deviceB]: conflict })
+  );
+  assert.equal(resolve({ [deviceA]: record, [deviceB]: conflict }).conflicts.length, 1);
+});
+
+test('an offline 7.6.0 writer would lose the shared merge base if a patch were published', async () => {
+  const previous = bookmarks(100);
+  const earlier = bookmarkRecord(previous, editBookmarks(previous, 1));
+  const offline = structuredClone(previous);
+  offline[7].items[0].url = 'https://example.net/offline';
+  const returning = bookmarkRecord(previous, offline);
+
+  for (const manifestVersion of [undefined, version]) {
+    const originalItems = await pack(deviceA, earlier, {}, manifestVersion);
+    // A fresh reader and an existing 7.6.0 writer can still exchange legacy records.
+    const original = await unpack(originalItems, { version });
+    assert.deepEqual(decodeHistory(original[deviceA]), earlier);
+    const returningItems = await pack(deviceB, returning, originalItems, version);
+    const records = await unpack({ ...originalItems, ...returningItems }, { version });
+    assert.deepEqual(resolve(records).conflicts, []);
+  }
+
+  // The 7.6.0 wire validator accepts unknown fields. A patch in place of
+  // the previous array would look valid but change the merge result.
+  const candidate = await compareHistory(deviceA, earlier, {}, version);
+  assert.ok(candidate.patchBytes < candidate.legacyBytes);
+  const compactRecords = await unpack(candidate.patch, { version });
+  assert.equal(resolve({ ...compactRecords, [deviceB]: returning }).conflicts.length, 1);
+  assert.equal(resolve({ [deviceA]: decodeHistory(compactRecords[deviceA]), [deviceB]: returning })
+    .conflicts.length, 0);
+
+  const broken = { ...candidate.patch, [prefix + deviceA + '/0']: 'AAAA' };
+  const returningItems = await pack(deviceB, returning, {}, version);
+  const failures = [];
+  const healthy = await unpack({ ...broken, ...returningItems }, {
+    version,
+    onError: writer => failures.push(writer)
+  });
+  assert.deepEqual(failures, [deviceA]);
+  assert.deepEqual(healthy, { [deviceB]: returning });
+});
+
+test('history comparison falls back to the legacy gzip when it is smaller', async () => {
+  const previous = [{ name: { text: 'Group' }, items: [{ timestamp: 1 }] }];
+  const current = [{ name: { text: 'New' }, items: [{ timestamp: 2 }] }];
+  const record = bookmarkRecord(previous, current);
+  const comparison = await compareHistory(deviceA, record, {}, version);
+  assert.ok(comparison.legacyBytes <= comparison.patchBytes);
+  assert.deepEqual(comparison.selected, comparison.legacy);
+
+  assert.throws(
+    () => restorePrevious([], ['array', [[0, null]]]),
+    /Invalid reverse patch index/
+  );
 });
