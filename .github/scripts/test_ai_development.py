@@ -1,4 +1,5 @@
 import importlib.util
+import os
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -10,6 +11,27 @@ spec.loader.exec_module(pilot)
 
 
 class PilotTests(unittest.TestCase):
+    def setUp(self):
+        context = patch.dict(os.environ, {
+            "GITHUB_REPOSITORY": "han41858/deep-night",
+            "GITHUB_REPOSITORY_ID": pilot.REPOSITORY_ID,
+        })
+        context.start()
+        self.addCleanup(context.stop)
+
+    def test_repository_rename_preserves_identity(self):
+        for name in ("han41858/nightTab-sync", "han41858/deep-night"):
+            with self.subTest(name=name), patch.dict(os.environ, {"GITHUB_REPOSITORY": name}):
+                self.assertEqual(pilot.repository(), name)
+                with patch.object(pilot, "api") as api:
+                    pilot.remote_prs("ai/issue-42")
+                    api.assert_called_once_with(f"repos/{name}/pulls?state=all&head=han41858:ai/issue-42&base=main")
+
+    def test_different_repository_id_stops_execution(self):
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY_ID": "1"}):
+            with self.assertRaisesRegex(pilot.PilotError, "deepNight"):
+                pilot.repository()
+
     def test_protected_paths(self):
         for path in ("../src/foo.js", "src/../docs/foo.md", "/src/foo.js", ".github/workflows/a.yml",
                      "src/.hidden/keys.js", "package.json", "test/support/cloudSyncHistory.mjs",

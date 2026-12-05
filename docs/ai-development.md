@@ -1,6 +1,6 @@
-# AI 개발 시범 운영
+# deepNight AI 개발 시범 운영
 
-[ai-native 지침](https://github.com/han41858/ai-native/blob/39e7a7f1442fdef809cc8aca5f1c90cc8f065bde/docs/ai-automation.md)에 따라 작은 Issue 한 건에서 Codex 구현, 격리 검증, Claude 독립 리뷰, Draft PR 생성까지 수행합니다. 작업 기준과 PR 대상은 `main`입니다. 머지, Issue 종료, 웹 배포와 Chrome 웹 스토어 게시의 기존 승인 절차를 사용합니다.
+[ai-native 지침](https://github.com/han41858/ai-native/blob/39e7a7f1442fdef809cc8aca5f1c90cc8f065bde/docs/ai-automation.md)에 따라 작은 Issue 한 건에서 Codex 구현, 격리 검증, Claude 독립 리뷰, Draft PR 생성까지 수행합니다. 작업 기준과 PR 대상은 `main`입니다. GitHub 저장소 ID로 실행 대상을 확인하고, API와 PR 게시에는 실행 시점의 저장소 이름을 사용합니다. 머지, Issue 종료, 웹 배포와 Chrome 웹 스토어 게시의 기존 승인 절차를 사용합니다.
 
 ## 저장소에서 한 번 설정
 

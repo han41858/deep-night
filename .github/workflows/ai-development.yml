@@ -24,7 +24,7 @@ concurrency:
 jobs:
   pilot:
     name: 이슈 구현 및 독립 리뷰
-    if: github.ref == 'refs/heads/main' && github.repository == 'han41858/nightTab-sync'
+    if: github.ref == 'refs/heads/main' && github.repository_id == '1483678334'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: ai-development
