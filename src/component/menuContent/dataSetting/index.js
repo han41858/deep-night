@@ -256,7 +256,7 @@ dataSetting.sync = parent => {
           const url = URL.createObjectURL(new Blob([cloudSync.conflict(key)], { type: 'application/json' }));
           const link = document.createElement('a');
           link.href = url;
-          link.download = 'nightTab-cloud-sync-backup-' + (select.selected() + 1) + '.json';
+          link.download = 'deepNight-cloud-sync-backup-' + (select.selected() + 1) + '.json';
           link.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         }

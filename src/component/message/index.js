@@ -1,5 +1,3 @@
-import { APP_NAME } from '../../constant';
-
 import { browserDetect } from '../browserDetect';
 
 // import { default as bn } from '../../locale/bn/messages.json';
@@ -171,7 +169,7 @@ message.get = (stringId) => {
 
   if (string && string.indexOf('{appName}') > -1) {
 
-    string = string.replaceAll('{appName}', APP_NAME);
+    string = string.replaceAll('{appName}', en_GB.appName.message);
 
   }
 

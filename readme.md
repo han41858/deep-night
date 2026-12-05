@@ -1,6 +1,8 @@
-# nightTab-sync
+# deepNight
 
-A fork of **nightTab**, the customizable new tab page created by **zombieFox** and its contributors. This fork adds optional Chrome account sync for bookmarks, groups, themes, and layout. [Original project](https://github.com/zombieFox/nightTab) · [Demo and screenshots](https://zombiefox.github.io/nightTab/) · [Support zombieFox](https://www.buymeacoffee.com/zombieFox/)
+Your night. On every device.
+
+A fork of **nightTab**, the customizable new tab page created by **zombieFox** and its contributors. deepNight adds optional Chrome account sync for bookmarks, groups, themes, and layout. [Original project](https://github.com/zombieFox/nightTab) · [Demo and screenshots](https://zombiefox.github.io/nightTab/) · [Support zombieFox](https://www.buymeacoffee.com/zombieFox/)
 
 ## Cloud Sync
 
@@ -13,4 +15,4 @@ Local images and file URLs stay on the device. On first connection, a customized
 
 Run `npm start` for the development server and `npm test` for the sync tests. The production build also creates an extension ZIP in `dist/extension`.
 
-[Cloud Sync storage benchmark](docs/cloud-sync-storage.md) · [GPL-3.0 license](license)
+[Cloud Sync storage benchmark](docs/cloud-sync-storage.md) · [GPL-3.0 license](license) · [Privacy policy](PRIVACY.md)
