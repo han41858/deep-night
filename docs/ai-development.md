@@ -5,7 +5,7 @@
 ## 저장소 설정
 
 1. GitHub **Settings → Environments**에서 `ai-development`를 만들고 배포 브랜치를 `main`으로 제한합니다. 보호 설정을 지원하는 경우 환경 승인자를 지정합니다. 후보 브랜치와 포크의 워크플로에 이 환경을 허용하지 않습니다.
-2. 환경 시크릿에 `AI_OPENAI_API_KEY`, `AI_ANTHROPIC_API_KEY`, `AI_GITHUB_TOKEN`을 설정합니다. 게시 토큰은 이 저장소로 범위를 제한한 전용 봇 계정의 자격 증명을 사용합니다. Contents 및 Pull requests 쓰기, 순차 상태 기록을 위한 Issues 쓰기, CI와 협업자 권한 조회 권한이 필요합니다. 조율 댓글은 이 토큰의 GitHub 사용자 ID로 확인하므로 같은 전용 계정을 유지합니다.
+2. 환경 시크릿에 `AI_OPENAI_API_KEY`, `AI_ANTHROPIC_API_KEY`, `AI_GITHUB_TOKEN`을 설정합니다. 게시 토큰은 이 저장소로 범위를 제한한 전용 봇 계정의 자격 증명을 사용합니다. Contents 및 Pull requests 쓰기, 순차 상태 기록을 위한 Issues 쓰기, CI와 협업자 권한 조회 권한이 필요합니다. 조율 댓글과 커밋 작성자 정보에는 이 토큰의 GitHub 사용자 계정을 사용하므로 같은 전용 계정을 유지합니다.
 3. 환경 변수 `AI_OPENAI_MODEL`과 `AI_ANTHROPIC_MODEL`에 각각 Responses API 모델과 Claude Messages API 모델 ID를 지정합니다.
 
 ## 라벨과 실행 범위
@@ -25,7 +25,7 @@ AI paths: `src/component/cloudSync/storage.mjs,test/cloudSync.test.mjs`
 
 관리자 또는 관리 권한이 있는 유지보수 담당자가 개발 라벨을 추가하면 실행됩니다. Claude를 개발자로 쓰려면 첫 승인에 `ai:develop:claude`를 사용합니다. 관리자는 **Actions → AI 개발 시범 운영 → Run workflow**에서 `main`과 Issue 번호를 입력해 수동으로도 실행할 수 있습니다. 수동으로 하위 Issue를 지정할 때는 수정 승인 경로를 직접 입력할 수 있습니다.
 
-기존에 추적되는 `src/`·`docs/` 텍스트 파일과 `test/cloudSync.test.mjs` 중 최대 다섯 개를 수정할 수 있습니다. 새 파일, 이동·삭제, 확장 권한과 매니페스트, 의존성, GitHub 설정 및 자동화 파일은 사람이 별도로 처리합니다. 선택한 소스와 Issue는 모델 제공자에게 전달됩니다. 비밀이나 개인정보를 Issue에 붙여넣지 않습니다.
+기존에 추적되는 `src/`·`docs/` 텍스트 파일과 `test/cloudSync.test.mjs` 중 최대 다섯 개를 수정할 수 있습니다. 새 파일, 이동·삭제, 확장 권한과 매니페스트, 의존성, GitHub 설정 및 자동화 파일은 사람이 별도로 처리합니다. 선택한 소스와 Issue는 모델 제공자에게 전달됩니다. 비밀이나 개인정보를 Issue에 붙여넣지 않습니다. 외부 작성자의 Issue는 실행 승인 전에 의도와 수정 범위를 확인하고, 생성된 Draft PR의 코드는 머지 전에 사람이 검토합니다.
 
 ## 순차 실행
 

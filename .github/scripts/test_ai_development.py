@@ -111,25 +111,61 @@ class PilotTests(unittest.TestCase):
         with self.assertRaisesRegex(pilot.Waiting, "중단"):
             pilot.next_in_order(plan, current, lambda *_: True)
 
-    def test_predecessor_requires_reviewed_head_main_merge_and_current_ci(self):
+    @staticmethod
+    def predecessor_fixture():
         proof = {"head": "reviewed", "pr": 8}
         pr = {"base": {"ref": "main"}, "head": {"ref": "ai/issue-41", "repo": {"id": 1483678334},
-              "sha": "reviewed"}, "merged": True, "state": "closed"}
-        ci = {"workflow_runs": [{"status": "completed", "head_sha": "reviewed", "conclusion": "success",
-              "pull_requests": [{"number": 8, "base": {"ref": "main"}}]}]}
-        with patch.object(pilot, "api", side_effect=[pr, ci]):
-            self.assertTrue(pilot.predecessor_complete(41, proof))
-        with patch.object(pilot, "api", side_effect=[pr, {"workflow_runs": []}]):
-            with self.assertRaisesRegex(pilot.PilotError, "필수 CI"):
-                pilot.predecessor_complete(41, proof)
-        other_pr = {"workflow_runs": [{**ci["workflow_runs"][0],
-                    "pull_requests": [{"number": 9, "base": {"ref": "main"}}]}]}
-        with patch.object(pilot, "api", side_effect=[pr, other_pr]):
-            with self.assertRaisesRegex(pilot.PilotError, "필수 CI"):
-                pilot.predecessor_complete(41, proof)
+              "sha": "reviewed"}, "merged": True, "state": "closed", "created_at": "2026-12-05T15:00:00Z"}
+        run = {"status": "completed", "head_sha": "reviewed", "conclusion": "success",
+               "head_branch": "ai/issue-41", "head_repository": {"id": 1483678334},
+               "event": "pull_request", "created_at": "2026-12-05T15:01:00Z", "pull_requests": []}
+        return proof, pr, run
+
+    def test_merged_predecessor_can_advance_after_github_clears_pr_associations(self):
+        proof, pr, run = self.predecessor_fixture()
+        plan = {"order": [41, 42], "proofs": {"41": proof}, "active": None}
+        items = {"41": {"state": "closed", "labels": []},
+                 "42": {"state": "open", "labels": [{"name": pilot.DEVELOP}]}}
+        with patch.object(pilot, "api", side_effect=[pr, {"workflow_runs": [run]}]):
+            self.assertEqual(pilot.next_in_order(plan, items, pilot.predecessor_complete), "42")
+
+    def test_predecessor_rejects_unrelated_pending_or_failed_runs(self):
+        proof, pr, run = self.predecessor_fixture()
+        changes = (
+            {"head_sha": "old"},
+            {"head_branch": "unrelated"},
+            {"head_repository": {"id": 1}},
+            {"head_repository": None},
+            {"event": "push"},
+            {"created_at": "2026-12-05T14:59:59Z"},
+            {"pull_requests": [{"number": 9, "base": {"ref": "main"}}]},
+            {"pull_requests": [{"number": 8, "base": {"ref": "dev"}}]},
+            {"status": "in_progress", "conclusion": None},
+            {"conclusion": "failure"},
+        )
+        for change in changes:
+            with self.subTest(change=change), patch.object(pilot, "api",
+                    side_effect=[pr, {"workflow_runs": [{**run, **change}]}]):
+                with self.assertRaisesRegex(pilot.PilotError, "필수 CI"):
+                    pilot.predecessor_complete(41, proof)
         with patch.object(pilot, "api", return_value={**pr, "head": {**pr["head"], "sha": "edited"}}):
             with self.assertRaisesRegex(pilot.PilotError, "HEAD"):
                 pilot.predecessor_complete(41, proof)
+
+    def test_open_predecessor_needs_explicit_pr_association_and_still_waits_to_merge(self):
+        proof, pr, run = self.predecessor_fixture()
+        pr.update(merged=False, state="open")
+        self.assertFalse(pilot.ci_matches_predecessor(run, pr, proof))
+        run["pull_requests"] = [{"number": 8, "base": {"ref": "main"}}]
+        self.assertTrue(pilot.ci_matches_predecessor(run, pr, proof))
+        with patch.object(pilot, "api", side_effect=[pr, {"workflow_runs": [run]}]):
+            self.assertFalse(pilot.predecessor_complete(41, proof))
+
+    def test_publishing_author_uses_the_authenticated_account(self):
+        self.assertEqual(pilot.publishing_author({"id": 25, "login": "deepnight-bot"}),
+                         "25+deepnight-bot@users.noreply.github.com")
+        with self.assertRaisesRegex(pilot.PilotError, "publishing account"):
+            pilot.publishing_author({"id": None, "login": "deepnight-bot"})
 
     def test_plan_rejects_nested_and_out_of_order_dependencies(self):
         items = [{"number": number, "repository_url": "https://api.github.com/repos/han41858/deep-night"}

@@ -282,6 +282,19 @@ def next_in_order(plan, items, completion):
     return None
 
 
+def ci_matches_predecessor(run, pr, proof):
+    if (run["head_sha"] != proof["head"] or run["head_branch"] != pr["head"]["ref"]
+            or str((run.get("head_repository") or {}).get("id")) != REPOSITORY_ID
+            or run["event"] != "pull_request" or run["created_at"] < pr["created_at"]):
+        return False
+    # GitHub clears the workflow run's PR associations once the PR closes.
+    associations = run["pull_requests"]
+    if not associations:
+        return pr["merged"]
+    return any(request["number"] == proof["pr"] and request["base"]["ref"] == BASE
+               for request in associations)
+
+
 def predecessor_complete(child, proof):
     pr = api(f"repos/{repository()}/pulls/{proof['pr']}")
     if (pr["base"]["ref"] != BASE or str(pr["head"]["repo"]["id"]) != REPOSITORY_ID
@@ -291,15 +304,12 @@ def predecessor_complete(child, proof):
         raise PilotError(f"이슈 #{child}의 PR이 머지 없이 닫혔습니다.")
     candidates = api(f"repos/{repository()}/actions/workflows/cloud-sync-checks.yml/runs"
                      f"?head_sha={proof['head']}&event=pull_request&per_page=20")["workflow_runs"]
-    runs = [run for run in candidates if run["head_sha"] == proof["head"] and any(
-        request["number"] == proof["pr"] and request["base"]["ref"] == BASE
-        for request in run["pull_requests"]
-    )]
+    runs = [run for run in candidates if ci_matches_predecessor(run, pr, proof)]
     if runs and runs[0]["status"] == "completed" and runs[0]["conclusion"] != "success":
         raise PilotError(f"이슈 #{child}의 현재 HEAD 필수 CI가 통과하지 못했습니다.")
     if not pr["merged"]:
         return False
-    if not runs or runs[0]["conclusion"] != "success":
+    if not runs or runs[0]["status"] != "completed" or runs[0]["conclusion"] != "success":
         raise PilotError(f"이슈 #{child}의 수동 머지에 대응하는 필수 CI를 확인할 수 없습니다.")
     return True
 
@@ -651,6 +661,14 @@ def review():
     summary(f"- 독립 리뷰 통과. 비차단 의견 {len(findings)}건.")
 
 
+def publishing_author(account):
+    login, user_id = account.get("login"), account.get("id")
+    if (not isinstance(login, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,39}(?:\[bot\])?", login)
+            or type(user_id) is not int or user_id < 1):
+        raise PilotError("Cannot attribute the commit to the publishing account.")
+    return f"{user_id}+{login}@users.noreply.github.com"
+
+
 def publish():
     state = load_state()
     attest(state)
@@ -663,7 +681,8 @@ def publish():
     title = f"🔧 AI 개발: 이슈 #{issue} 수정안"
     developer = model_name(state["request"]["developer"])
     address = {"Codex": "noreply@openai.com", "Claude": "noreply@anthropic.com"}[developer]
-    run("git", "-c", "user.name=deepNight AI", "-c", "user.email=actions@users.noreply.github.com",
+    author = publishing_author(api("user"))
+    run("git", "-c", "user.name=deepNight AI", "-c", f"user.email={author}",
         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
         "commit", "-m", title, "-m", f"Co-authored-by: {developer} <{address}>", "--", *state["edits"], cwd=WORK)
     sha = run("git", "rev-parse", "HEAD", cwd=WORK).stdout.strip()
