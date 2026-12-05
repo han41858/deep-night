@@ -10,7 +10,6 @@ import { themeSetting } from './themeSetting';
 import { languageSetting } from './languageSetting';
 import { dataSetting } from './dataSetting';
 import { supportSetting } from './supportSetting';
-import { coffeeSetting } from './coffeeSetting';
 import { appSetting } from './appSetting';
 
 import { node } from '../../utility/node';
@@ -153,16 +152,6 @@ export const MenuContent = function({
           formElement = this.element.form({ indent: true });
 
           supportSetting[this.makeId(activeNavData.name)](formElement);
-
-          break;
-
-        case 'coffee':
-
-          menuContentItem.appendChild(this.element.header(message.get(`menuNav${uppercaseFirstLetter(activeNavData.name)}Label`)));
-
-          formElement = this.element.form({ indent: true });
-
-          coffeeSetting[this.makeId(activeNavData.name)](formElement);
 
           break;
 
