@@ -25,8 +25,10 @@ jobs:
       - name: 의존성 설치
         run: npm ci
       - name: 동기화 코드 린트
-        run: npm run lint -- src/component/cloudSync test/cloudSync.test.mjs
+        run: npm run lint -- src/component/cloudSync test
       - name: 동기화 테스트
         run: npm test
+      - name: 저장 용량 측정표 검증
+        run: node test/cloudSyncStorageBench.mjs --check
       - name: 프로덕션 빌드
         run: npm run build

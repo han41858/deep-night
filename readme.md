@@ -13,4 +13,4 @@ Local images and file URLs stay on the device. On first connection, a customized
 
 Run `npm start` for the development server and `npm test` for the sync tests. The production build also creates an extension ZIP in `dist/extension`.
 
-[GPL-3.0 license](license)
+[Cloud Sync storage benchmark](docs/cloud-sync-storage.md) · [GPL-3.0 license](license)

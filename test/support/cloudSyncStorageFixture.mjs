@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { bookmarkPreset } from '../../src/component/bookmarkPreset/index.js';
+import { groupDefault } from '../../src/component/groupDefault/index.js';
 import { diff } from '../../src/component/cloudSync/model.mjs';
 
-const template = JSON.parse(readFileSync(new URL('../../asset/screenshot/screenshot-003.json', import.meta.url)));
+const itemPresets = bookmarkPreset.get().flatMap(group => group.items);
 const words = ['Reference', 'Notebook', 'Weekly', 'Design', 'Research', 'Guide', 'Archive', 'Article'];
 
 export const version = '7.6.0';
@@ -17,15 +18,14 @@ function token(seed) {
 
 export function bookmarks(count, { dense = false, seed = 'original' } = {}) {
   const groups = Array.from({ length: 8 }, (_, index) => {
-    const group = structuredClone(template.bookmark[0]);
+    const group = structuredClone(groupDefault);
     delete group.collapse;
     group.name.text = 'Group ' + (index + 1);
-    group.items = [];
     return group;
   });
 
   for (let index = 0; index < count; index++) {
-    const prototype = template.bookmark[0].items[index % template.bookmark[0].items.length];
+    const prototype = itemPresets[index % itemPresets.length];
     const bookmark = structuredClone(prototype);
     const id = seed + ':' + index;
     bookmark.timestamp = 1700000000000 + index;
