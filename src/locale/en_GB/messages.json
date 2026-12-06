@@ -2504,6 +2504,18 @@
     "message": "Chrome could not open these bookmarks as a tab group.",
     "description": "Shown when the Chrome tab group cannot be opened."
   },
+  "groupAreaControlOpenChromeSplit": {
+    "message": "Open with Chrome split tabs",
+    "description": "Open paired bookmarks in Chrome Split View and other bookmarks in standard tabs."
+  },
+  "groupAreaControlOpenChromeGroupSplit": {
+    "message": "Open split tabs in a Chrome tab group",
+    "description": "Open the bookmarks with their split pairs within a single named Chrome tab group."
+  },
+  "groupAreaOpenChromeSplitError": {
+    "message": "Chrome could not open these bookmarks with split tabs.",
+    "description": "Shown when bookmarks cannot be opened in Chrome Split View."
+  },
   "groupAreaControlOpenAll": {
     "message": "Open all bookmarks in this group",
     "description": "Button for bookmark group control to open all bookmarks."
