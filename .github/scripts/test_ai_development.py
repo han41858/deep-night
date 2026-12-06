@@ -298,6 +298,17 @@ class PilotTests(unittest.TestCase):
                     pilot.route()
                     outputs.assert_called_once_with(run="true", issue="42", parent=40, key=40)
 
+    def test_openai_json_mode_always_has_an_explicit_json_instruction(self):
+        response = {"status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": '{"decision":"approve"}'},
+        ]}]}
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "mock", "OPENAI_MODEL": "codex"}):
+            with patch.object(pilot, "invoke", return_value=response) as invoke:
+                pilot.ask_model("codex", "review", "Submit one result object.", {}, 80)
+                payload = invoke.call_args.args[2]
+                self.assertEqual(payload["text"]["format"]["type"], "json_object")
+                self.assertIn("JSON object", payload["instructions"])
+
     def test_provider_response_directions(self):
         codex = {"status": "completed", "output": [{"type": "message", "content": [
             {"type": "output_text", "text": '{"decision":"approve"}'},
