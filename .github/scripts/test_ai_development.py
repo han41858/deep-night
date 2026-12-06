@@ -112,6 +112,43 @@ class PilotTests(unittest.TestCase):
         with self.assertRaises(pilot.PilotError):
             pilot.file_edits({"status": "needs_human"}, {path: text})
 
+    def test_incomplete_development_reports_status_and_a_bounded_single_line_reason(self):
+        cases = [
+            ({"status": "needs_human", "reason": "Needs a new\nfile `x` <b>\x07now</b>."},
+             "status: needs_human; reason: Needs a new file x b now/b."),
+            ({"status": "needs_human"}, "status: needs_human; reason: not provided"),
+            ({"edits": []}, "status: missing; reason: not provided"),
+            ({"status": "done", "reason": ["not text"]}, "status: unexpected; reason: not provided"),
+        ]
+        for result, expected in cases:
+            with self.subTest(result=result), self.assertRaises(pilot.PilotError) as error:
+                pilot.file_edits(result, {"src/a.js": "a"})
+            self.assertIn(expected, str(error.exception))
+            self.assertNotIn("\n", str(error.exception))
+        with self.assertRaises(pilot.PilotError) as error:
+            pilot.file_edits({"status": "needs_human", "reason": "x" * 1000}, {"src/a.js": "a"})
+        reason = str(error.exception).split("reason: ", 1)[1]
+        self.assertLessEqual(len(reason), pilot.MAX_REASON + 2)
+
+    def test_development_requests_a_reason_and_excludes_manual_checks_from_needs_human(self):
+        schema = pilot.claude_result_schema("development")
+        self.assertEqual(schema["properties"]["reason"], {"type": "string"})
+        self.assertFalse(schema["additionalProperties"])
+        self.assertNotIn("reason", pilot.claude_result_schema("review")["properties"])
+        files = {"src/a.js": "a\n"}
+        completed = {"status": "completed", "edits": [{"path": "src/a.js", "before": "a", "after": "b"}]}
+        with patch.object(pilot, "ask_model", return_value=completed) as ask:
+            pilot.explore("codex", "development", "Rules.", {}, files, 100, Mock())
+        with patch.object(pilot, "ask_model", side_effect=[
+            {"status": "inspect", "requests": [{"path": "src/a.js", "op": "read", "start": 1}]},
+            {"status": "inspect", "requests": [{"path": "src/a.js", "op": "read", "start": 1}]},
+            completed,
+        ]) as ask:
+            pilot.explore("codex", "development", "Rules.", {}, files, 100, Mock())
+            final = ask.call_args.args[2]
+            self.assertIn("Submit the final result now", final)
+            self.assertNotIn("Return the final result or request human review", final)
+
     def test_bounded_inspection_search_and_read_are_limited_to_approved_text(self):
         path = "src/source.js"
         files = {path: "start\n" + "other\n" * 1000 + "tail\nlast\n"}
