@@ -13,6 +13,27 @@
   line-height: 1.2;
 }
 
+.date-locale {
+  font-size: 1.5em;
+  white-space: pre-wrap;
+}
+
+.date-locale-literal {
+  color: rgb(var(--theme-accent));
+}
+
+.is-theme-background-type-accent .date-locale {
+  color: hsl(var(--theme-accent-text));
+}
+
+.is-theme-background-type-accent .date-locale-literal {
+  color: hsl(var(--theme-accent-text));
+}
+
+.is-theme-background-type-color .date-locale {
+  color: hsl(var(--theme-background-color-text));
+}
+
 .date-separator,
 .date-date,
 .date-day,

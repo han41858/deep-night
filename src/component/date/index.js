@@ -1,4 +1,5 @@
 import { state } from '../state';
+import { localeDateParts } from './locale.mjs';
 
 import { node } from '../../utility/node';
 import { ordinalWord } from '../../utility/ordinalWord';
@@ -223,14 +224,14 @@ export const Date = function () {
         separatorCharacter = '/';
       }
 
-      let parts = this.element.date.querySelectorAll('span');
+      const parts = this.element.date.querySelectorAll('span');
 
       if (parts.length > 1) {
 
         parts.forEach((item, i) => {
           if (i > 0) {
 
-            let separator = complexNode({
+            const separator = complexNode({
               tag: 'span',
               text: separatorCharacter,
               attr: [{
@@ -252,9 +253,28 @@ export const Date = function () {
 
   this.update = () => {
 
-    this.assemble();
-
     this.now = moment();
+    const settings = state.get.current().header.date;
+
+    if (settings.localization?.mode === 'locale') {
+      clearChildNode(this.element.date);
+      const line = document.createElement('span');
+      line.className = 'date-locale';
+      for (const part of localeDateParts(this.now.toDate(), settings)) {
+        if (part.type === 'literal') {
+          const literal = document.createElement('span');
+          literal.className = 'date-locale-literal';
+          literal.textContent = part.value;
+          line.appendChild(literal);
+        } else {
+          line.appendChild(document.createTextNode(part.value));
+        }
+      }
+      if (line.hasChildNodes()) this.element.date.appendChild(line);
+      return;
+    }
+
+    this.assemble();
 
     if (state.get.current().header.date.day.show) {
       this.element.day.innerHTML = this.string.day();

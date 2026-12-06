@@ -37,6 +37,7 @@ state.default = {
       newLine: false
     },
     date: {
+      localization: { mode: 'locale', locale: '' },
       day: { show: false, display: 'word', weekStart: 'monday', length: 'long' },
       date: { show: true, display: 'number', ordinal: true },
       month: { show: true, display: 'word', length: 'short', ordinal: true },

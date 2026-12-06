@@ -1,4 +1,4 @@
-import { apply, diff, equal, hydrate, project, resolve } from './model.mjs';
+import { apply, dateLocalizationKey, diff, equal, hydrate, isDateField, project, resolve } from './model.mjs';
 import { pack, prefix, unpack } from './storage.mjs';
 
 const metaKey = 'nightTab.cloudSync.v1';
@@ -13,7 +13,11 @@ export function createCloudSync({
   local, area, changes, locks, read, write, defaults, busy, reload,
   setTimer = setTimeout, clearTimer = clearTimeout
 }) {
-  const base = project(defaults, defaults);
+  const deviceDefaults = project(defaults, defaults);
+  // Existing writer records contain deltas from a base without date localization.
+  const base = apply(deviceDefaults, deviceDefaults.state.header.date?.localization
+    ? [[dateLocalizationKey, { deleted: true }]]
+    : []);
   let rendered = project(read(), defaults);
   let observed = meta().seen ?? {};
   let status = { code: 'off' };
@@ -44,6 +48,15 @@ export function createCloudSync({
   function capture(settings, before, seen, current = meta()) {
     const edits = diff(before, settings);
     if (!current.enabled || current.joining || edits.length === 0) return false;
+    const localization = settings.state.header.date?.localization;
+    // Include the display mode when this device publishes a date edit; peers
+    // otherwise interpret date edits from pre-Locale clients as Custom.
+    const dateModeRecorded = current.record?.fields[dateLocalizationKey]
+      || Object.values(current.remote ?? {}).some(record => record.fields[dateLocalizationKey]);
+    if (localization && !dateModeRecorded && edits.some(([key]) => isDateField(key))
+      && !edits.some(([key]) => key === dateLocalizationKey)) {
+      edits.push([dateLocalizationKey, { value: localization }]);
+    }
     const record = current.record ?? { clock: 0, fields: {} };
     // Use a Lamport clock for deterministic ordering, with the observed
     // vector retained separately to detect genuinely concurrent edits.
@@ -161,7 +174,7 @@ export function createCloudSync({
     const settings = project(snapshot, defaults);
     if (current.joining) {
       const cloud = resolve(incoming);
-      const hasLocalEdits = !equal(settings, base);
+      const hasLocalEdits = !equal(settings, deviceDefaults) && !equal(settings, base);
       if (hasLocalEdits && unavailable.size && !cloud.winners.length) {
         report('degraded', [...new Set(unavailable.values())].join('. '));
         schedule(retryInterval);
@@ -178,7 +191,7 @@ export function createCloudSync({
       current.joining = false;
       current.baseline = settings;
       current.joinChoice = undefined;
-      if (!upload || !capture(settings, base, cloud.seen, current)) persist(current);
+      if (!upload || !hasLocalEdits || !capture(settings, base, cloud.seen, current)) persist(current);
     }
     if (current.pullAfterReset) {
       current.pullAfterReset = false;
@@ -197,6 +210,10 @@ export function createCloudSync({
     if (journal.record) records[journal.writer] = journal.record;
     const { winners, conflicts, seen } = resolve(records);
     const merged = apply(base, winners);
+    const localization = settings.state.header.date?.localization;
+    if (localization && !winners.some(([key]) => isDateField(key))) {
+      merged.state.header.date.localization = localization;
+    }
     const next = hydrate(snapshot, merged);
     const projected = project(next, defaults);
     const changed = !equal(settings, projected);

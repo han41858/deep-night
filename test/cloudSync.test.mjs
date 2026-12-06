@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import { createCloudSync } from '../src/component/cloudSync/controller.mjs';
+import { localeDateParts } from '../src/component/date/locale.mjs';
 import { apply, diff, hydrate, project, resolve } from '../src/component/cloudSync/model.mjs';
 import { pack, prefix, unpack } from '../src/component/cloudSync/storage.mjs';
 import { compareHistory, decodeHistory, encodeHistory, restorePrevious } from './support/cloudSyncHistory.mjs';
@@ -400,4 +401,102 @@ test('history comparison falls back to the legacy gzip when it is smaller', asyn
     () => restorePrevious([], ['array', [[0, null]]]),
     /Invalid reverse patch index/
   );
+});
+
+test('date Locale mode uses native ordering, literals, and localized month and weekday names', () => {
+  const date = new Date(2026, 11, 6, 12);
+  const settings = {
+    localization: { mode: 'locale', locale: '' },
+    year: { show: true },
+    month: { show: true, display: 'number' },
+    date: { show: true },
+    day: { show: false },
+    separator: { show: true }
+  };
+  const render = system => localeDateParts(date, settings, system).map(part => part.value).join('');
+  assert.equal(render(['ko-KR']), '2026. 12. 6.');
+  assert.equal(render(['en-US']), '12/6/2026');
+  assert.equal(render(['en-GB']), '06/12/2026');
+  assert.equal(render(['ja-JP']), '2026/12/6');
+
+  settings.localization.locale = 'en-GB';
+  settings.month = { show: true, display: 'word', length: 'long' };
+  settings.day = { show: true, display: 'word', length: 'short' };
+  assert.equal(render(['en-US']), 'Sun, 6 December 2026');
+  settings.localization.locale = 'bad_locale';
+  assert.match(render(['ja-JP']), /12月.*日/);
+  settings.localization.locale = 'zz-ZZ';
+  assert.match(render(['ko-KR']), /12월.*일/);
+
+  settings.year.show = false;
+  settings.month.show = false;
+  settings.day.show = false;
+  assert.equal(render(['ko-KR']), '6일');
+  settings.date.show = false;
+  assert.equal(render(['ko-KR']), '');
+});
+
+test('date localization sync keeps the mode and selection together and preserves legacy dates', async () => {
+  const legacy = copy();
+  legacy.state.header.date = { format: 'date-month' };
+  const fresh = structuredClone(legacy);
+  fresh.state.header.date.localization = { mode: 'locale', locale: '' };
+  const legacyCloud = project(legacy, fresh);
+  const migrated = structuredClone(legacy);
+  migrated.state.header.date.format = 'month-date';
+  const legacyEdit = writer(legacyCloud, project(migrated, fresh));
+  const cloud = {};
+  const values = new Map();
+  let stored = structuredClone(fresh);
+  let pending;
+  const controller = createCloudSync({
+    local: {
+      getItem: key => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+      get length() { return values.size; },
+      key: index => [...values.keys()][index]
+    },
+    area: {
+      get: async () => structuredClone(cloud),
+      set: async items => Object.assign(cloud, items)
+    },
+    changes: { addListener() {} },
+    locks: { request: async (_, action) => action() },
+    defaults: fresh,
+    read: () => stored,
+    write: value => { stored = value; },
+    reload() {},
+    busy: () => false,
+    setTimer: callback => { pending = callback; },
+    clearTimer: () => { pending = undefined; }
+  });
+  controller.enable(true);
+  await pending();
+  assert.deepEqual(cloud, {});
+  assert.deepEqual(stored.state.header.date.localization, { mode: 'locale', locale: '' });
+
+  Object.assign(cloud, await pack(deviceA, legacyEdit, {}));
+  controller.refresh();
+  await pending();
+  assert.equal(stored.state.header.date.format, 'month-date');
+  assert.equal(stored.state.header.date.localization, undefined);
+  assert.equal(Object.keys(await unpack(cloud)).length, 1);
+
+  const edited = structuredClone(stored);
+  edited.state.header.date.localization = { mode: 'locale', locale: 'ko-KR' };
+  stored = controller.save(edited);
+  await pending();
+  const writers = await unpack(cloud);
+  const winners = resolve(writers).winners;
+  const actual = apply(legacyCloud, winners);
+  assert.deepEqual(actual.state.header.date.localization, { mode: 'locale', locale: 'ko-KR' });
+  assert.equal(actual.state.header.date.format, 'month-date');
+  const system = structuredClone(actual);
+  system.state.header.date.localization.locale = '';
+  assert.deepEqual(diff(actual, system), [[
+    JSON.stringify(['state', 'header', 'date', 'localization']),
+    { value: { mode: 'locale', locale: '' } }
+  ]]);
+  const backup = JSON.parse(JSON.stringify(hydrate(legacy, actual)));
+  assert.deepEqual(backup.state.header.date.localization, actual.state.header.date.localization);
 });

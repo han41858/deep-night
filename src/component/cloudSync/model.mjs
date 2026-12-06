@@ -89,9 +89,17 @@ export function hydrate(snapshot, settings) {
   };
 }
 
+const datePath = ['state', 'header', 'date'];
+export const dateLocalizationKey = JSON.stringify([...datePath, 'localization']);
+
+export function isDateField(key) {
+  const path = JSON.parse(key);
+  return datePath.every((part, index) => path[index] === part);
+}
+
 export function diff(before, after, path = [], changes = []) {
   if (equal(before, after)) return changes;
-  if (object(before) && object(after)) {
+  if (object(before) && object(after) && JSON.stringify(path) !== dateLocalizationKey) {
     for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
       diff(before[key], after[key], [...path, key], changes);
     }

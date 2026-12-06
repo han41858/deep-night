@@ -1379,6 +1379,24 @@
     "message": "/",
     "description": "Placeholder for date separator."
   },
+  "menuContentHeaderDateModeLabel": {
+    "message": "日付の表示モード"
+  },
+  "menuContentHeaderDateModeLocale": {
+    "message": "ロケール"
+  },
+  "menuContentHeaderDateModeCustom": {
+    "message": "カスタム"
+  },
+  "menuContentHeaderDateLocaleLabel": {
+    "message": "日付のロケール"
+  },
+  "menuContentHeaderDateLocaleSystem": {
+    "message": "システム"
+  },
+  "menuContentHeaderDateLocaleHelp": {
+    "message": "空欄の場合はブラウザーの言語を使用します。ko-KR や en-GB などのロケールも指定できます。"
+  },
   "menuContentHeaderDateFormatLabel": {
     "message": "フォーマット",
     "description": "Label for date format."
