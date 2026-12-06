@@ -106,7 +106,7 @@ export const GroupArea = function({
       classList: ['group-control-button', 'group-control-edit'],
       func: () => {
 
-        let newGroupData = new StagedGroup();
+        const newGroupData = new StagedGroup();
 
         newGroupData.group = JSON.parse(JSON.stringify(groupData.group));
 
@@ -185,26 +185,28 @@ export const GroupArea = function({
     }),
     open: () => {
 
-      if ('tabs' in chrome) {
+      const items = groupData.group.items;
 
-        if (state.get.current().bookmark.newTab) {
+      if (items.length === 0) {
+        return;
+      }
 
-          groupData.group.items.forEach((item) => {
-            chrome.tabs.create({ url: item.url });
-          });
+      const tabs = typeof chrome !== 'undefined' && chrome && chrome.tabs;
 
-        } else {
+      if (!tabs || typeof tabs.create !== 'function') {
+        return;
+      }
 
-          const first = groupData.group.items.shift();
+      const newTab = state.get.current().bookmark.newTab;
 
-          groupData.group.items.forEach((item) => {
-            chrome.tabs.create({ url: item.url });
-          });
-
-          window.location.href = first.url;
-
+      items.forEach((item, index) => {
+        if (newTab || index > 0) {
+          tabs.create({ url: item.url });
         }
+      });
 
+      if (!newTab) {
+        window.location.href = items[0].url;
       }
 
     }
