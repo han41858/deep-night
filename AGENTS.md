@@ -1,6 +1,6 @@
 # AGENTS.md
 
-deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome 새 탭 프로젝트입니다. 공통 작업 기준은 [ai-native](https://github.com/han41858/ai-native/blob/39e7a7f1442fdef809cc8aca5f1c90cc8f065bde/AGENTS.md)를 참고하고, 이 문서의 프로젝트 기준과 명시적인 사용자 요청을 우선합니다.
+deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome 새 탭 프로젝트입니다. 공통 작업 기준은 [ai-native](https://github.com/han41858/ai-native/blob/85850c76de039751ae3125bcee43330d6b3bc451/AGENTS.md)를 참고하고, 이 문서의 프로젝트 기준과 명시적인 사용자 요청을 우선합니다.
 
 ## 프로젝트 전용 지침
 
@@ -44,10 +44,10 @@ deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome �
 
 ## AI 개발 자동화
 
-- 공통 기준은 [ai-native 자동화 지침](https://github.com/han41858/ai-native/blob/39e7a7f1442fdef809cc8aca5f1c90cc8f065bde/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/39e7a7f1442fdef809cc8aca5f1c90cc8f065bde/docs/ai-automation-checklist.md)를 참고합니다. 이 저장소에서는 기존 PR에서 개발자와 독립 리뷰어가 교차 검토하고 GitHub Actions로 검증합니다.
+- 공통 기준은 [ai-native 자동화 지침](https://github.com/han41858/ai-native/blob/85850c76de039751ae3125bcee43330d6b3bc451/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/85850c76de039751ae3125bcee43330d6b3bc451/docs/ai-automation-checklist.md)를 참고합니다. 이 저장소에서는 기존 PR에서 개발자와 독립 리뷰어가 교차 검토하고 GitHub Actions로 검증합니다.
 - 리뷰는 대상 HEAD, 근거와 위치, 사용자 영향을 기록합니다. 완료 조건 위반, 재현된 회귀, 보안이나 데이터 유실 위험은 머지를 막는 지적으로 다룹니다. 개발자는 같은 PR에서 보완하고 재현 가능한 결함에는 회귀 테스트를 붙입니다.
 - 보완한 HEAD에서 린트·테스트·빌드와 독립 리뷰 결과를 다시 확인합니다. 이전 HEAD의 리뷰나 CI 성공은 현재 HEAD의 결과로 처리하지 않습니다. 확인하지 못한 항목은 PR에 남깁니다.
-- 같은 차단 지적이 반복되면 근거와 남은 판단을 사용자에게 전달합니다. 시범 자동개발의 한 실행은 개발·독립 리뷰를 각각 한 번 수행합니다.
+- 같은 차단 지적이 반복되면 근거와 남은 판단을 사용자에게 전달합니다. 시범 자동개발은 개발과 독립 리뷰에 각각 제한된 탐색 예산을 사용합니다. 원문 교체 검증에 실패하면 같은 기준에서 전체 수정안을 한 번 교정할 수 있습니다.
 - PR CI는 읽기 권한으로 실행하고 새 GitHub Actions는 검증한 커밋 SHA로 고정합니다. AI 개발 시범 운영의 승인 범위, 보호 경로, 설정 및 검증 절차는 [운영 지침](docs/ai-development.md)을 따릅니다. Issue 실행 큐와 자동 머지는 각각 명시적으로 위임 받은 범위에서 도입합니다.
 
 ## 검증과 보고
