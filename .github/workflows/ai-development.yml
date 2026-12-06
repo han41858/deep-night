@@ -1,4 +1,4 @@
-name: AI 개발 시범 운영
+name: "AI 개발 & 리뷰"
 
 on:
   issues:
