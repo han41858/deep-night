@@ -2484,6 +2484,14 @@
     "message": "Remove this group",
     "description": "Button for bookmark group remove control."
   },
+  "groupAreaControlOpenChromeGroup": {
+    "message": "Open as Chrome tab group",
+    "description": "Open this group's bookmarks in a named Chrome tab group."
+  },
+  "groupAreaOpenChromeGroupError": {
+    "message": "Chrome could not open these bookmarks as a tab group.",
+    "description": "Shown when the Chrome tab group cannot be opened."
+  },
   "groupAreaControlOpenAll": {
     "message": "Open all bookmarks in this group",
     "description": "Button for bookmark group control to open all bookmarks."
