@@ -85,18 +85,32 @@ class PilotTests(unittest.TestCase):
         self.assertTrue(results[1]["limited"])
         self.assertIn("error", results[2])
 
+    def test_inspection_reports_an_oversized_line_and_can_continue_after_it(self):
+        path = "src/source.js"
+        files = {path: "begin\n" + "한" * pilot.INSPECTION_BYTES + "\nend\n"}
+        results = pilot.inspect_sources([
+            {"op": "read", "path": path, "start": 1},
+            {"op": "read", "path": path, "start": 3},
+        ], files, pilot.INSPECTION_BYTES)
+        self.assertEqual(results[0]["lines"], ["begin"])
+        self.assertEqual(results[0]["skipped_line"], 2)
+        self.assertEqual(results[0]["next"], 3)
+        self.assertTrue(results[0]["limited"])
+        self.assertEqual(results[1]["lines"], ["end"])
+
     def test_inspection_reserves_a_final_response_and_returns_evidence_for_repair(self):
         files = {"src/a.js": "let first = 1;\n"}
         inspect = {"status": "inspect", "requests": [{"path": "src/a.js", "op": "read", "start": 1}]}
         completed = {"status": "completed", "edits": []}
         with patch.object(pilot, "ask_model", side_effect=[inspect, inspect, completed]) as ask:
             check = Mock()
-            result, evidence = pilot.explore("codex", "development", "Finish.", {}, files, 100, check)
+            result, context = pilot.explore("codex", "development", "Finish.", {}, files, 100, check)
             self.assertEqual(check.call_count, 3)
             self.assertEqual(result, completed)
             self.assertEqual(ask.call_count, 3)
             self.assertIn("Inspection is finished", ask.call_args.args[2])
-            self.assertEqual(evidence[0]["lines"], ["let first = 1;"])
+            self.assertEqual(context["file_line_counts"], {"src/a.js": 1})
+            self.assertEqual(context["inspection_results"][0]["lines"], ["let first = 1;"])
 
     def test_changed_issue_and_base_stop_publication(self):
         request = {"title": "Title", "body": "Original"}

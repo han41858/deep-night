@@ -22,6 +22,7 @@ MAX_SOURCE = 24_000
 MAX_FILE = 128_000
 MAX_APPROVED = 512_000
 MAX_OUTPUT_TOKENS = 16_000
+INSPECTION_BYTES = 16_000
 REVIEW_CATEGORIES = {"requirements", "regression", "security", "data-loss", "weakened-tests", "insufficient-evidence"}
 ROOT = Path.cwd()
 STATE = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "deepnight-ai"
@@ -453,7 +454,7 @@ def invoke(endpoint, headers, payload, role):
         "Content-Type": "application/json", **headers,
     })
     try:
-        with urlopen(request, timeout=90) as response:
+        with urlopen(request, timeout=150) as response:
             data = json.loads(response.read(1_000_000))
     except HTTPError as error:
         raise PilotError(f"{role} API returned HTTP {error.code}.") from None
@@ -546,21 +547,30 @@ def inspect_sources(requests, files, budget):
             continue
         end = min(stop, start + 79, len(lines))
         excerpt = []
+        next_line = start
+        note = {}
         for line in lines[start - 1:end]:
             size = len(line.encode("utf-8")) + 1
+            if size > INSPECTION_BYTES:
+                note = {"skipped_line": next_line, "reason": "Line exceeds the per-round byte limit."}
+                next_line += 1
+                break
             if size > budget:
+                note = {"reason": "Read budget exhausted; resume on the next inspection round."}
                 break
             budget -= size
             excerpt.append(line)
-        results.append({"path": path, "start": start, "lines": excerpt,
-                        "next": start + len(excerpt) if start + len(excerpt) <= len(lines) else None,
-                        "limited": len(excerpt) < end - start + 1 or end < min(stop, len(lines))})
+            next_line += 1
+        results.append({"path": path, "start": start, "lines": excerpt, **note,
+                        "next": next_line if next_line <= len(lines) else None,
+                        "limited": bool(note) or end < min(stop, len(lines))})
     return results
 
 
 def explore(provider, role, instructions, content, files, output_limit, recheck):
     catalog = {path: len(text.splitlines()) for path, text in files.items()}
     evidence = []
+    context = {"file_line_counts": catalog, "inspection_results": evidence}
     for attempt in range(3):
         can_inspect = attempt < 2
         options = (
@@ -570,13 +580,13 @@ def explore(provider, role, instructions, content, files, output_limit, recheck)
         )
         recheck()
         result = ask_model(provider, role, instructions + options, {
-            **content, "file_line_counts": catalog, "inspection_results": evidence,
+            **content, **context,
         }, output_limit)
         if result.get("status") != "inspect":
-            return result, evidence
+            return result, context
         if can_inspect:
             # Bound evidence independently of the size of an approved file.
-            evidence.extend(inspect_sources(result.get("requests"), files, 16_000))
+            evidence.extend(inspect_sources(result.get("requests"), files, INSPECTION_BYTES))
     raise PilotError(f"{role} did not submit a result within the inspection budget.")
 
 
@@ -656,7 +666,7 @@ def develop():
     )
     provider = state["request"]["developer"]
     content = {"issue": state["request"], "policy": (ROOT / "AGENTS.md").read_text(encoding="utf-8")}
-    proposal, evidence = explore(
+    proposal, context = explore(
         provider, "development", instructions, content, files, MAX_OUTPUT_TOKENS, lambda: check_request(state)
     )
     try:
@@ -665,7 +675,7 @@ def develop():
         check_request(state)
         correction = ask_model(provider, "development correction",
                                instructions + " Return a complete corrected set against the same originals.", {
-            **content, "inspection_results": evidence,
+            **content, **context,
             "previous_result": proposal, "validation_errors": str(error),
         }, MAX_OUTPUT_TOKENS)
         edits = file_edits(correction, files)
