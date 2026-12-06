@@ -2484,6 +2484,14 @@
     "message": "Remove this group",
     "description": "Button for bookmark group remove control."
   },
+  "groupAreaControlOpenChromeGroup": {
+    "message": "Open as Chrome tab group",
+    "description": "Open this group's bookmarks in a named Chrome tab group."
+  },
+  "groupAreaOpenChromeGroupError": {
+    "message": "Chrome could not open these bookmarks as a tab group.",
+    "description": "Shown when the Chrome tab group cannot be opened."
+  },
   "groupAreaControlOpenAll": {
     "message": "Open all bookmarks in this group",
     "description": "Button for bookmark group control to open all bookmarks."
@@ -2589,11 +2597,11 @@
     "description": "Description to show bookmark group toolbar collapse button."
   },
   "groupFormOpenAllShowLabel": {
-    "message": "Show Open all",
+    "message": "Show tab opening controls",
     "description": "Label to show bookmark group toolbar open all button."
   },
   "groupFormOpenAllShowDescription": {
-    "message": "Open all button will appear if there is at least one Bookmark in this Group.",
+    "message": "Show shortcut-opening controls for groups with bookmarks, including Chrome tab group controls where supported.",
     "description": "Description to show bookmark group toolbar open all button."
   },
   "groupFormDestination": {

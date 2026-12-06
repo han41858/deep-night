@@ -1,4 +1,5 @@
 import { message } from '../message';
+import { canOpenChromeGroup, openChromeGroup } from './chromeGroup.mjs';
 
 import { state } from '../state';
 import { data } from '../data';
@@ -212,6 +213,33 @@ export const GroupArea = function({
     }
   };
 
+  if (canOpenChromeGroup(globalThis.chrome)) {
+    const label = message.get('groupAreaControlOpenChromeGroup');
+    this.openChromeGroup = new Button({
+      text: label,
+      title: label,
+      srOnly: true,
+      iconName: 'group',
+      style: ['line'],
+      classList: ['group-toolbar-button', 'group-toolbar-open-chrome-group'],
+      func: async () => {
+        this.openChromeGroup.disable();
+        try {
+          await openChromeGroup(globalThis.chrome, groupData.group.items, groupData.group.name.text);
+        } catch {
+          new Modal({
+            heading: label,
+            content: message.get('groupAreaOpenChromeGroupError'),
+            cancelText: false,
+            width: 'small'
+          }).open();
+        } finally {
+          this.openChromeGroup.enable();
+        }
+      }
+    });
+  }
+
   this.collapse = {
     button: new Button({
       text: message.get('groupAreaControlCollapse'),
@@ -331,6 +359,7 @@ export const GroupArea = function({
 
     if (groupData.group.toolbar.openAll.show && groupData.group.items.length > 0) {
       this.element.toolbar.group.appendChild(this.openAll.button.button);
+      if (this.openChromeGroup) this.element.toolbar.group.appendChild(this.openChromeGroup.button);
     }
 
     if (groupData.group.toolbar.collapse.show || (groupData.group.toolbar.openAll.show && groupData.group.items.length > 0)) {
@@ -378,6 +407,7 @@ export const GroupArea = function({
       html.classList.add('is-group-toolbar-opacity-low');
 
       this.openAll.button.style.update(['link']);
+      this.openChromeGroup?.style.update(['link']);
 
       this.collapse.button.style.update(['link']);
 
@@ -386,6 +416,7 @@ export const GroupArea = function({
       html.classList.remove('is-group-toolbar-opacity-low');
 
       this.openAll.button.style.update(['line']);
+      this.openChromeGroup?.style.update(['line']);
 
       this.collapse.button.style.update(['line']);
 
