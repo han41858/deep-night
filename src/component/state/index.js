@@ -274,9 +274,13 @@ state.set = {
       state.current.language = dataToRestore.state.language;
       state.current.layout = dataToRestore.state.layout;
       const header = dataToRestore.state.header;
-      state.current.header = header.date.localization ? header : {
+      const date = header.date ?? structuredClone(state.default.header.date);
+      state.current.header = {
         ...header,
-        date: { ...header.date, localization: { ...state.default.header.date.localization } }
+        date: date.localization ? date : {
+          ...date,
+          localization: { ...state.default.header.date.localization }
+        }
       };
       state.current.bookmark = dataToRestore.state.bookmark;
       state.current.group = dataToRestore.state.group;

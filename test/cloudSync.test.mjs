@@ -491,3 +491,18 @@ test('date localization sync uses the same default on new devices and imported d
     { value: { mode: 'locale', locale: '' } }
   ]]);
 });
+
+test('importing a header without date settings restores only the missing date defaults', () => {
+  const defaults = state.get.default();
+  const imported = { ...copy(), state: defaults };
+  imported.state.header.order = ['search', 'date', 'clock', 'toolbar'];
+  delete imported.state.header.date;
+
+  state.set.restore.setup(imported);
+  assert.deepEqual(state.get.current().header.date, state.get.default().header.date);
+  assert.deepEqual(state.get.current().header.order, imported.state.header.order);
+  assert.equal(imported.state.header.date, undefined);
+
+  const fresh = { ...copy(), state: state.get.default() };
+  assert.deepEqual(project(imported, fresh).state.header.date, project(fresh, fresh).state.header.date);
+});

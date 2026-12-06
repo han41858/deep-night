@@ -34,8 +34,10 @@ export function project(snapshot, defaults) {
   // The default header order is populated during rendering. The bookmark
   // CSS lookup also adds an empty item object in older upstream snapshots.
   const header = projected.state.header;
-  if (header.date && !header.date.localization && defaults.state.header.date?.localization) {
-    header.date.localization = { ...defaults.state.header.date.localization };
+  const defaultDate = defaults.state.header.date;
+  if (defaultDate) {
+    header.date ??= projectValue(defaultDate, ['state', 'header', 'date']);
+    if (defaultDate.localization) header.date.localization ??= { ...defaultDate.localization };
   }
   if (equal(header.order, ['clock', 'date', 'search', 'toolbar'])) header.order = [];
   if (equal(projected.state.bookmark.item, {})) delete projected.state.bookmark.item;
