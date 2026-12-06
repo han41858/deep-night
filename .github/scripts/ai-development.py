@@ -542,7 +542,8 @@ def ask_model(provider, role, instructions, content, limit):
             "https://api.openai.com/v1/responses",
             {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"},
             {"model": os.environ["OPENAI_MODEL"], "store": False, "max_output_tokens": limit,
-             "instructions": instructions, "input": prompt, "text": {"format": {"type": "json_object"}}},
+             "instructions": instructions + " Return a valid JSON object.",
+             "input": prompt, "text": {"format": {"type": "json_object"}}},
             title,
         )
         if data.get("status") != "completed":
