@@ -112,6 +112,45 @@ class PilotTests(unittest.TestCase):
         with self.assertRaises(pilot.PilotError):
             pilot.file_edits({"status": "needs_human"}, {path: text})
 
+    def test_incomplete_development_publishes_only_allowed_status_and_reason_codes(self):
+        free_text = "See [docs](https://example.com) `const secret = 1;` user@example.com\n::warning::x"
+        cases = [
+            ({"status": "needs_human", "reason": "outside_approved_paths"},
+             "status: needs_human; reason: outside_approved_paths (The change needs files outside"),
+            ({"status": "needs_human", "reason": free_text}, "status: needs_human; reason: unrecognized"),
+            ({"status": "needs_human"}, "status: needs_human; reason: unrecognized or missing reason code"),
+            ({"edits": []}, "status: missing;"),
+            ({"status": "done", "reason": ["unsafe_change"]}, "status: unexpected; reason: unrecognized"),
+            ({"status": ["needs_human"]}, "status: unexpected;"),
+            ({"status": {"value": "needs_human"}, "reason": {"code": "unsafe_change"}}, "status: unexpected;"),
+        ]
+        for result, expected in cases:
+            with self.subTest(result=result), self.assertRaises(pilot.PilotError) as error:
+                pilot.file_edits(result, {"src/a.js": "a"})
+            message = str(error.exception)
+            self.assertIn(expected, message)
+            for leaked in ("https://", "](", "`", "secret", "@example.com", "::", "\n"):
+                self.assertNotIn(leaked, message)
+
+    def test_development_requests_a_reason_and_excludes_manual_checks_from_needs_human(self):
+        schema = pilot.claude_result_schema("development")
+        self.assertEqual(schema["properties"]["reason"]["enum"], sorted(pilot.NEEDS_HUMAN_REASONS))
+        self.assertFalse(schema["additionalProperties"])
+        self.assertNotIn("reason", pilot.claude_result_schema("review")["properties"])
+        files = {"src/a.js": "a\n"}
+        completed = {"status": "completed", "edits": [{"path": "src/a.js", "before": "a", "after": "b"}]}
+        with patch.object(pilot, "ask_model", return_value=completed) as ask:
+            pilot.explore("codex", "development", "Rules.", {}, files, 100, Mock())
+        with patch.object(pilot, "ask_model", side_effect=[
+            {"status": "inspect", "requests": [{"path": "src/a.js", "op": "read", "start": 1}]},
+            {"status": "inspect", "requests": [{"path": "src/a.js", "op": "read", "start": 1}]},
+            completed,
+        ]) as ask:
+            pilot.explore("codex", "development", "Rules.", {}, files, 100, Mock())
+            final = ask.call_args.args[2]
+            self.assertIn("Submit the final result now", final)
+            self.assertNotIn("Return the final result or request human review", final)
+
     def test_bounded_inspection_search_and_read_are_limited_to_approved_text(self):
         path = "src/source.js"
         files = {path: "start\n" + "other\n" * 1000 + "tail\nlast\n"}
