@@ -2,7 +2,7 @@ import importlib.util
 import os
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 path = Path(__file__).with_name("ai-development.py")
 spec = importlib.util.spec_from_file_location("pilot", path)
@@ -48,17 +48,55 @@ class PilotTests(unittest.TestCase):
         for path in ("src/foo.js", "docs/foo.md", "test/cloudSync.test.mjs"):
             self.assertTrue(pilot.allowed(path))
 
-    def test_edits_require_complete_status_and_approved_paths(self):
-        valid = {"status": "completed", "files": {"src/a.js": "text"}}
-        self.assertEqual(pilot.file_edits(valid, ["src/a.js"]), valid["files"])
-        for candidate in (
-            {**valid, "status": "needs_human"},
-            {**valid, "files": {"src/b.js": "text"}},
-            {**valid, "files": {"src/a.js": "\0"}},
-            {**valid, "files": {"src/a.js": "a" * (pilot.MAX_SOURCE + 1)}},
-        ):
-            with self.assertRaises(pilot.PilotError):
-                pilot.file_edits(candidate, ["src/a.js"])
+    def test_exact_edits_preserve_large_file_and_report_failures_without_writing(self):
+        path = "src/component/menuContent/headerSetting/index.js"
+        text = (pilot.ROOT / path).read_bytes().decode("utf-8")
+        self.assertGreater(len(text.encode("utf-8")), 24_000)
+        anchor = "headerSetting.date = (parent) => {"
+        edit = {"path": path, "before": anchor, "after": anchor + "\n  // Test only"}
+        proposal = {"status": "completed", "edits": [edit]}
+        self.assertEqual(pilot.file_edits(proposal, {path: text})[path], text.replace(anchor, edit["after"]))
+        self.assertEqual((pilot.ROOT / path).read_bytes().decode("utf-8"), text)
+
+        failures = [
+            edit,
+            {**edit, "before": "not found"},
+            {**edit, "before": "headerSetting"},
+            {**edit, "path": ".github/workflows/ai-development.yml"},
+            {**edit},
+        ]
+        with self.assertRaisesRegex(pilot.EditError, "not found.*more than once.*not approved.*overlaps"):
+            pilot.file_edits({**proposal, "edits": failures}, {path: text})
+        with self.assertRaises(pilot.PilotError):
+            pilot.file_edits({"status": "needs_human"}, {path: text})
+
+    def test_bounded_inspection_search_and_read_are_limited_to_approved_text(self):
+        path = "src/source.js"
+        files = {path: "start\n" + "other\n" * 1000 + "tail\nlast\n"}
+        queries = [
+            {"op": "search", "path": path, "text": "tail"},
+            {"op": "read", "path": path, "start": 1002, "end": 2000},
+            {"op": "read", "path": ".git/config", "start": 1},
+        ]
+        results = pilot.inspect_sources(queries, files, 5)
+        self.assertEqual(results[0]["matches"], [1002])
+        self.assertEqual(results[1]["lines"], ["tail"])
+        self.assertEqual(results[1]["next"], 1003)
+        self.assertTrue(results[1]["limited"])
+        self.assertIn("error", results[2])
+
+    def test_inspection_reserves_a_final_response_and_returns_evidence_for_repair(self):
+        files = {"src/a.js": "let first = 1;\n"}
+        inspect = {"status": "inspect", "requests": [{"path": "src/a.js", "op": "read", "start": 1}]}
+        completed = {"status": "completed", "edits": []}
+        with patch.object(pilot, "ask_model", side_effect=[inspect, inspect, completed]) as ask:
+            check = Mock()
+            result, evidence = pilot.explore("codex", "development", "Finish.", {}, files, 100, check)
+            self.assertEqual(check.call_count, 3)
+            self.assertEqual(result, completed)
+            self.assertEqual(ask.call_count, 3)
+            self.assertIn("Inspection is finished", ask.call_args.args[2])
+            self.assertEqual(evidence[0]["lines"], ["let first = 1;"])
 
     def test_changed_issue_and_base_stop_publication(self):
         request = {"title": "Title", "body": "Original"}

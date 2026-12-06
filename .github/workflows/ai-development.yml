@@ -97,7 +97,7 @@ jobs:
           docker pull "$AI_NODE_IMAGE"
       - name: 승인된 모델로 수정안 생성
         if: steps.prepare.outputs.ready == 'true'
-        timeout-minutes: 4
+        timeout-minutes: 8
         env:
           GH_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ steps.prepare.outputs.developer == 'codex' && secrets.AI_OPENAI_API_KEY || '' }}
@@ -110,7 +110,7 @@ jobs:
         run: python3 .github/scripts/ai-development.py validate
       - name: 별도 모델로 독립 리뷰
         if: steps.prepare.outputs.ready == 'true'
-        timeout-minutes: 4
+        timeout-minutes: 8
         env:
           GH_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ steps.prepare.outputs.developer == 'claude' && secrets.AI_OPENAI_API_KEY || '' }}
