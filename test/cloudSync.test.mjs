@@ -5,6 +5,7 @@ import { state } from '../src/component/state/index.js';
 import { createCloudSync } from '../src/component/cloudSync/controller.mjs';
 import { isDateSeparator, localeDateParts } from '../src/component/date/locale.mjs';
 import { apply, diff, hydrate, project, resolve } from '../src/component/cloudSync/model.mjs';
+import { pruneSplitPairs, setSplitPartner, splitCandidates, splitPartner } from '../src/component/group/splitPairs.mjs';
 import { pack, prefix, unpack } from '../src/component/cloudSync/storage.mjs';
 import { compareHistory, decodeHistory, encodeHistory, restorePrevious } from './support/cloudSyncHistory.mjs';
 import { bookmarkRecord, bookmarks, editBookmarks, version } from './support/cloudSyncStorageFixture.mjs';
@@ -505,4 +506,54 @@ test('importing a header without date settings restores only the missing date de
 
   const fresh = { ...copy(), state: state.get.default() };
   assert.deepEqual(project(imported, fresh).state.header.date, project(fresh, fresh).state.header.date);
+});
+
+test('split pairs survive JSON and Cloud Sync and discard invalid or moved peers', async () => {
+  const snapshot = copy();
+  snapshot.bookmark[0].items.push({ timestamp: 103, url: 'https://example.net/' });
+  const group = snapshot.bookmark[0];
+  setSplitPartner(group, group.items[0], '102');
+  const backup = JSON.parse(JSON.stringify(snapshot));
+  const projected = project(backup, defaults);
+  const data = await pack(deviceA, writer(base, projected), {});
+  const received = hydrate(copy(), apply(base, resolve(await unpack(data)).winners));
+  assert.deepEqual(received.bookmark[0].splitPairs, { 101: '102' });
+
+  const [first, second] = received.bookmark[0].items;
+  received.bookmark[0].items.splice(1, 1);
+  received.bookmark.push({ name: { text: 'Elsewhere' }, items: [second] });
+  assert.equal(project(received, defaults).bookmark[0].splitPairs, undefined);
+  assert.equal(hydrate(copy(), { state: received.state, bookmark: received.bookmark }).bookmark[0].splitPairs, undefined);
+  assert.equal(splitPartner(received.bookmark[0], first), undefined);
+
+  group.items.push({ timestamp: 102 });
+  assert.deepEqual(splitCandidates(group, group.items[0]).map(item => item.timestamp), [103]);
+  pruneSplitPairs(group);
+  assert.equal(group.splitPairs, undefined);
+});
+
+test('overlapping concurrent split pair edits keep the alternative available for recovery', () => {
+  const [a, b, c, d, e] = [1, 2, 3, 4, 5].map(offset => String(1765000000000 + offset));
+  const snapshot = copy();
+  snapshot.bookmark[0].items = [a, b, c, d, e].map(timestamp => ({ timestamp }));
+  snapshot.bookmark[0].splitPairs = { [a]: b };
+  const before = project(snapshot, defaults);
+  const left = structuredClone(before);
+  const right = structuredClone(before);
+  left.bookmark[0].splitPairs[d] = c;
+  right.bookmark[0].splitPairs[c] = e;
+
+  const records = { [deviceA]: writer(before, left), [deviceB]: writer(before, right) };
+  for (const incoming of [records, Object.fromEntries(Object.entries(records).reverse())]) {
+    const { winners, conflicts } = resolve(incoming);
+    assert.deepEqual(apply(before, winners).bookmark[0].splitPairs, right.bookmark[0].splitPairs);
+    assert.deepEqual(apply(before, conflicts).bookmark[0].splitPairs, left.bookmark[0].splitPairs);
+    assert.equal(conflicts.length, 1);
+  }
+
+  const independentEdit = structuredClone(before);
+  independentEdit.bookmark[0].splitPairs = { [b]: a };
+  const independent = resolve({ [deviceA]: writer(before, left), [deviceB]: writer(before, independentEdit) });
+  assert.deepEqual(apply(before, independent.winners).bookmark[0].splitPairs, { [b]: a, [d]: c });
+  assert.equal(independent.conflicts.length, 0);
 });
