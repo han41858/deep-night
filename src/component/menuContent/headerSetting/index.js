@@ -37,7 +37,7 @@ headerSetting.control = {
 
 headerSetting.disable = () => {
 
-  const localeMode = state.get.current().header.date.localization?.mode === 'locale';
+  const localeMode = state.get.current().header.date.localization.mode === 'locale';
 
   if (state.get.current().header.greeting.show) {
     headerSetting.control.greeting.size.enable();
@@ -1438,8 +1438,8 @@ headerSetting.date = (parent) => {
 
   const storedLocalization = state.get.current().header.date.localization;
   const localization = {
-    mode: storedLocalization?.mode === 'locale' ? 'locale' : 'custom',
-    locale: typeof storedLocalization?.locale === 'string' ? storedLocalization.locale : ''
+    mode: storedLocalization.mode,
+    locale: typeof storedLocalization.locale === 'string' ? storedLocalization.locale : ''
   };
   const saveLocalization = () => {
     state.get.current().header.date.localization = { ...localization, locale: localization.locale.trim() };

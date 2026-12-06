@@ -273,7 +273,11 @@ state.set = {
 
       state.current.language = dataToRestore.state.language;
       state.current.layout = dataToRestore.state.layout;
-      state.current.header = dataToRestore.state.header;
+      const header = dataToRestore.state.header;
+      state.current.header = header.date.localization ? header : {
+        ...header,
+        date: { ...header.date, localization: { ...state.default.header.date.localization } }
+      };
       state.current.bookmark = dataToRestore.state.bookmark;
       state.current.group = dataToRestore.state.group;
       state.current.toolbar = dataToRestore.state.toolbar;

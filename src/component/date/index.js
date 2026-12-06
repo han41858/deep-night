@@ -256,7 +256,7 @@ export const Date = function () {
     this.now = moment();
     const settings = state.get.current().header.date;
 
-    if (settings.localization?.mode === 'locale') {
+    if (settings.localization.mode === 'locale') {
       clearChildNode(this.element.date);
       const line = document.createElement('span');
       line.className = 'date-locale';
