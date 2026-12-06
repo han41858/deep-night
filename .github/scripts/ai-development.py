@@ -23,7 +23,14 @@ MAX_FILE = 128_000
 MAX_APPROVED = 512_000
 MAX_OUTPUT_TOKENS = 16_000
 INSPECTION_BYTES = 16_000
-MAX_REASON = 300
+# Only these codes and fixed descriptions are published; model text never is.
+NEEDS_HUMAN_REASONS = {
+    "outside_approved_paths": "The change needs files outside the approved paths.",
+    "protected_change": "The change needs protected files such as the manifest, dependencies or automation.",
+    "conflicting_requirements": "The issue requirements are ambiguous or conflict with the policy.",
+    "insufficient_context": "The inspection budget did not reveal enough of the approved files.",
+    "unsafe_change": "The change risks data loss, security or compatibility.",
+}
 REVIEW_CATEGORIES = {"requirements", "regression", "security", "data-loss", "weakened-tests", "insufficient-evidence"}
 ROOT = Path.cwd()
 STATE = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "deepnight-ai"
@@ -513,7 +520,7 @@ def claude_result_schema(role):
             "status": {"type": "string", "enum": ["inspect", "completed", "needs_human"]},
             "requests": inspect,
             "edits": array(obj({"path": string, "before": string, "after": string}, ["path", "before", "after"])),
-            "reason": string,
+            "reason": {"type": "string", "enum": sorted(NEEDS_HUMAN_REASONS)},
         }, ["status"])
     return schema
 
@@ -648,20 +655,20 @@ class EditError(PilotError):
 
 
 def result_reason(value):
-    if not isinstance(value, str):
-        return "not provided"
-    # Model text reaches the log and Job Summary: keep one bounded plain line.
-    text = " ".join("".join(char if char.isprintable() else " " for char in value).split())
-    text = text.translate({ord(char): None for char in "<>`"})
-    if not text:
-        return "not provided"
-    return text if len(text) <= MAX_REASON else text[:MAX_REASON - 1] + "…"
+    if isinstance(value, str) and value in NEEDS_HUMAN_REASONS:
+        return f"{value} ({NEEDS_HUMAN_REASONS[value]})"
+    return "unrecognized or missing reason code"
 
 
 def file_edits(result, files):
     status = result.get("status")
     if status != "completed":
-        label = status if status in {"needs_human", "inspect"} else "missing" if status is None else "unexpected"
+        if status is None:
+            label = "missing"
+        elif isinstance(status, str) and status in {"needs_human", "inspect"}:
+            label = status
+        else:
+            label = "unexpected"
         raise PilotError(
             f"The developer model did not complete the change (status: {label}; "
             f"reason: {result_reason(result.get('reason'))})."
@@ -731,8 +738,8 @@ def develop():
         "No external requests, secrets, new files, or edits outside the approved paths. "
         "Submit one result object {status: completed, edits: [{path, before, after}]} "
         "or {status: needs_human, reason}. "
-        "Use needs_human only when the approved files cannot implement the issue safely, "
-        "and give a one-sentence reason without quoting file contents. "
+        "Use needs_human only when the approved files cannot implement the issue safely. "
+        f"Its reason must be exactly one of: {', '.join(sorted(NEEDS_HUMAN_REASONS))}. "
         "Manual or browser verification listed in the issue is done by humans after the draft PR; "
         "it is not a reason for needs_human. "
         "Each before is a unique exact substring of the original file. Use narrow non-overlapping replacements. "

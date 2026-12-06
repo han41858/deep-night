@@ -112,27 +112,29 @@ class PilotTests(unittest.TestCase):
         with self.assertRaises(pilot.PilotError):
             pilot.file_edits({"status": "needs_human"}, {path: text})
 
-    def test_incomplete_development_reports_status_and_a_bounded_single_line_reason(self):
+    def test_incomplete_development_publishes_only_allowed_status_and_reason_codes(self):
+        free_text = "See [docs](https://example.com) `const secret = 1;` user@example.com\n::warning::x"
         cases = [
-            ({"status": "needs_human", "reason": "Needs a new\nfile `x` <b>\x07now</b>."},
-             "status: needs_human; reason: Needs a new file x b now/b."),
-            ({"status": "needs_human"}, "status: needs_human; reason: not provided"),
-            ({"edits": []}, "status: missing; reason: not provided"),
-            ({"status": "done", "reason": ["not text"]}, "status: unexpected; reason: not provided"),
+            ({"status": "needs_human", "reason": "outside_approved_paths"},
+             "status: needs_human; reason: outside_approved_paths (The change needs files outside"),
+            ({"status": "needs_human", "reason": free_text}, "status: needs_human; reason: unrecognized"),
+            ({"status": "needs_human"}, "status: needs_human; reason: unrecognized or missing reason code"),
+            ({"edits": []}, "status: missing;"),
+            ({"status": "done", "reason": ["unsafe_change"]}, "status: unexpected; reason: unrecognized"),
+            ({"status": ["needs_human"]}, "status: unexpected;"),
+            ({"status": {"value": "needs_human"}, "reason": {"code": "unsafe_change"}}, "status: unexpected;"),
         ]
         for result, expected in cases:
             with self.subTest(result=result), self.assertRaises(pilot.PilotError) as error:
                 pilot.file_edits(result, {"src/a.js": "a"})
-            self.assertIn(expected, str(error.exception))
-            self.assertNotIn("\n", str(error.exception))
-        with self.assertRaises(pilot.PilotError) as error:
-            pilot.file_edits({"status": "needs_human", "reason": "x" * 1000}, {"src/a.js": "a"})
-        reason = str(error.exception).split("reason: ", 1)[1]
-        self.assertLessEqual(len(reason), pilot.MAX_REASON + 2)
+            message = str(error.exception)
+            self.assertIn(expected, message)
+            for leaked in ("https://", "](", "`", "secret", "@example.com", "::", "\n"):
+                self.assertNotIn(leaked, message)
 
     def test_development_requests_a_reason_and_excludes_manual_checks_from_needs_human(self):
         schema = pilot.claude_result_schema("development")
-        self.assertEqual(schema["properties"]["reason"], {"type": "string"})
+        self.assertEqual(schema["properties"]["reason"]["enum"], sorted(pilot.NEEDS_HUMAN_REASONS))
         self.assertFalse(schema["additionalProperties"])
         self.assertNotIn("reason", pilot.claude_result_schema("review")["properties"])
         files = {"src/a.js": "a\n"}
