@@ -12,6 +12,10 @@ export function resolveDateLocale(selection, system = globalThis.navigator?.lang
 let previousKey;
 let formatter;
 
+export function isDateSeparator(part) {
+  return part.type === 'literal' && /^[\p{P}\s]+$/u.test(part.value);
+}
+
 export function localeDateParts(date, settings, system) {
   const options = { calendar: 'gregory' };
   if (settings.year.show) options.year = 'numeric';
@@ -36,7 +40,7 @@ export function localeDateParts(date, settings, system) {
       const weekday = settings.day.weekStart === 'sunday' ? day + 1 : day || 7;
       return [{ ...part, value: numbers.format(weekday) }];
     }
-    if (part.type === 'literal' && !settings.separator.show) {
+    if (!settings.separator.show && isDateSeparator(part)) {
       return index > 0 && index < parts.length - 1 ? [{ ...part, value: ' ' }] : [];
     }
     return [part];

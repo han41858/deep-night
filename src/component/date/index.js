@@ -1,5 +1,5 @@
 import { state } from '../state';
-import { localeDateParts } from './locale.mjs';
+import { isDateSeparator, localeDateParts } from './locale.mjs';
 
 import { node } from '../../utility/node';
 import { ordinalWord } from '../../utility/ordinalWord';
@@ -261,7 +261,7 @@ export const Date = function () {
       const line = document.createElement('span');
       line.className = 'date-locale';
       for (const part of localeDateParts(this.now.toDate(), settings)) {
-        if (part.type === 'literal') {
+        if (isDateSeparator(part)) {
           const literal = document.createElement('span');
           literal.className = 'date-locale-literal';
           literal.textContent = part.value;

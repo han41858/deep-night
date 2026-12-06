@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import { createCloudSync } from '../src/component/cloudSync/controller.mjs';
-import { localeDateParts } from '../src/component/date/locale.mjs';
+import { isDateSeparator, localeDateParts } from '../src/component/date/locale.mjs';
 import { apply, diff, hydrate, project, resolve } from '../src/component/cloudSync/model.mjs';
 import { pack, prefix, unpack } from '../src/component/cloudSync/storage.mjs';
 import { compareHistory, decodeHistory, encodeHistory, restorePrevious } from './support/cloudSyncHistory.mjs';
@@ -434,6 +434,35 @@ test('date Locale mode uses native ordering, literals, and localized month and w
   assert.equal(render(['ko-KR']), '6일');
   settings.date.show = false;
   assert.equal(render(['ko-KR']), '');
+});
+
+test('hiding Locale separators preserves date units and only accents punctuation', () => {
+  const date = new Date(2026, 11, 6, 12);
+  const settings = {
+    localization: { mode: 'locale', locale: '' },
+    year: { show: true },
+    month: { show: true, display: 'word', length: 'long' },
+    date: { show: true },
+    day: { show: true, display: 'word', length: 'long' },
+    separator: { show: false }
+  };
+  const parts = locale => localeDateParts(date, settings, [locale]);
+  const render = locale => parts(locale).map(part => part.value).join('');
+  assert.equal(render('ko-KR'), '2026년 12월 6일 일요일');
+  assert.equal(render('ja-JP'), '2026年12月6日日曜日');
+  assert.equal(render('en-US'), 'Sunday December 6 2026');
+
+  settings.year.show = false;
+  settings.month.show = false;
+  settings.day.show = false;
+  assert.equal(render('ko-KR'), '6일');
+  assert.equal(render('ja-JP'), '6日');
+
+  settings.separator.show = true;
+  assert.ok(!parts('ko-KR').some(isDateSeparator));
+  settings.year.show = true;
+  settings.month = { show: true, display: 'number' };
+  assert.deepEqual(parts('ko-KR').filter(isDateSeparator).map(part => part.value), ['. ', '. ', '.']);
 });
 
 test('date localization sync keeps the mode and selection together and preserves legacy dates', async () => {
