@@ -27,6 +27,13 @@ class PilotTests(unittest.TestCase):
                     pilot.remote_prs("ai/issue-42")
                     api.assert_called_once_with(f"repos/{name}/pulls?state=all&head=han41858:ai/issue-42&base=main")
 
+    def test_github_api_failure_reports_status_without_raw_output(self):
+        with patch.object(pilot, "run", return_value=pilot.subprocess.CompletedProcess(
+            [], 1, "", "gh: private response body (HTTP 403)"
+        )):
+            with self.assertRaisesRegex(pilot.PilotError, r"^GitHub API read failed \(HTTP 403\)\."):
+                pilot.api("user")
+
     def test_different_repository_id_stops_execution(self):
         with patch.dict(os.environ, {"GITHUB_REPOSITORY_ID": "1"}):
             with self.assertRaisesRegex(pilot.PilotError, "deepNight"):

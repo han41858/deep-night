@@ -56,7 +56,7 @@ export async function unpack(storage, { version, onError } = {}) {
     if (!key.startsWith(prefix) || !key.endsWith('/manifest') || !/^[a-f0-9-]{36}$/.test(writer)) continue;
     try {
       if (manifest?.version && version && manifest.version !== version) {
-        throw new Error('A Cloud Sync device uses a different nightTab version');
+        throw new Error('A Cloud Sync device uses a different data schema version');
       }
       records[writer] = await readRecord(key, manifest, storage);
     } catch (error) {

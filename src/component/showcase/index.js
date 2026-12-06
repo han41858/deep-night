@@ -1,3 +1,5 @@
+import { PROJECT_URL } from '../../constant';
+
 import { state } from '../state';
 import { theme } from '../theme';
 import { icon } from '../icon';
@@ -785,14 +787,14 @@ showcase.area.assemble = () => {
         }),
       ]
     }),
-    new Link({ text: 'nightTab', href: 'https://github.com/zombieFox/nightTab', openNew: true }).wrap(),
+    new Link({ text: 'deepNight', href: PROJECT_URL, openNew: true }).wrap(),
     form.wrap({
       children: [
-        node('p:A neutral new tab page accented with a chosen colour. Customise the layout, style, background and bookmarks with nightTab.'),
+        node('p:Customize your new tab with deepNight.'),
       ]
     }),
     new Control_helperText({
-      text: ['A neutral new tab page accented with a chosen colour. Customise the layout, style, background and bookmarks with nightTab.']
+      text: ['Customize your new tab with deepNight.']
     }).wrap(),
     form.wrap({
       children: [
