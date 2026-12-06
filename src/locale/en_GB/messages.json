@@ -2601,7 +2601,7 @@
     "description": "Label to show bookmark group toolbar open all button."
   },
   "groupFormOpenAllShowDescription": {
-    "message": "Open all button will appear if there is at least one Bookmark in this Group.",
+    "message": "Show shortcut-opening controls for groups with bookmarks, including Chrome tab group controls where supported.",
     "description": "Description to show bookmark group toolbar open all button."
   },
   "groupFormDestination": {

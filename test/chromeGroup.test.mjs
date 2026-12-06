@@ -58,3 +58,17 @@ test('cleans up only tabs created by the current attempt after an API failure', 
   await assert.rejects(openChromeGroup(browser, items, 'Research'), /Title unavailable/);
   assert.deepEqual(calls.slice(-2), [['remove', 40], ['remove', 41]]);
 });
+
+test('a rejected shortcut stops grouping and removes only the tabs already opened', async () => {
+  const { browser, calls } = chromeFixture();
+  const create = browser.tabs.create;
+  browser.tabs.create = async options => {
+    if (options.url === items[1].url) throw new Error('URL rejected');
+    return create(options);
+  };
+  await assert.rejects(openChromeGroup(browser, items, 'Research'), /URL rejected/);
+  assert.deepEqual(calls, [
+    ['create', { url: items[0].url, windowId: 9, active: false }],
+    ['remove', 40]
+  ]);
+});
