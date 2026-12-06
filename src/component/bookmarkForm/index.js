@@ -546,13 +546,24 @@ export const BookmarkForm = function({
   if (splitOptions.length) {
     const choices = [null, ...splitOptions.map(splitBookmarkId)];
     const current = splitPartner(originGroup, bookmarkData.link) ?? null;
+    const labels = new Map(originGroup.items.map(item => [
+      splitBookmarkId(item), item.display?.name?.text?.trim() || item.url
+    ]));
+    const candidateLabels = splitOptions.map(item => {
+      const id = splitBookmarkId(item);
+      const partner = splitPartner(originGroup, item);
+      const label = labels.get(id);
+      return partner && id !== current
+        ? message.get('bookmarkFormSplitPartnerInUse').replace(/\{(bookmark|partner)\}/g, (_, name) => name === 'bookmark' ? label : labels.get(partner))
+        : label;
+    });
     this.splitPartner = new Control_select({
       object: false,
       id: 'bookmark-split-partner',
       labelText: message.get('bookmarkFormSplitPartner'),
       option: [
         message.get('bookmarkFormSplitPartnerNone'),
-        ...splitOptions.map(item => item.display?.name?.text?.trim() || item.url)
+        ...candidateLabels
       ],
       selected: choices.indexOf(current),
       action: () => {

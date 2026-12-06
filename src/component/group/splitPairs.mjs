@@ -26,14 +26,32 @@ export function splitCandidates(group, item) {
   });
 }
 
+function splitPairEntries(group) {
+  if (!group.splitPairs || !Array.isArray(group.items)) return [];
+  const ids = new Set(uniqueBookmarkIds(group));
+  return Object.entries(group.splitPairs).filter(([left, right]) =>
+    left !== right && ids.has(left) && ids.has(right));
+}
+
+export function hasOverlappingSplitPairs(group) {
+  const paired = new Set();
+  for (const [left, right] of splitPairEntries(group)) {
+    if (paired.has(left) || paired.has(right)) return true;
+    paired.add(left);
+    paired.add(right);
+  }
+  return false;
+}
+
 export function validSplitPairs(group) {
-  const available = new Set(uniqueBookmarkIds(group));
+  const paired = new Set();
   const pairs = {};
-  for (const [left, right] of Object.entries(group.splitPairs ?? {})) {
-    if (left === right || !available.has(left) || !available.has(right)) continue;
+  const entries = splitPairEntries(group).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
+  for (const [left, right] of entries) {
+    if (paired.has(left) || paired.has(right)) continue;
     pairs[left] = right;
-    available.delete(left);
-    available.delete(right);
+    paired.add(left);
+    paired.add(right);
   }
   return pairs;
 }

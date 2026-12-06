@@ -1,5 +1,5 @@
 import { mergeLists } from './mergeLists.mjs';
-import { pruneSplitPairs } from '../group/splitPairs.mjs';
+import { hasOverlappingSplitPairs, pruneSplitPairs } from '../group/splitPairs.mjs';
 
 const setupKeys = ['language', 'layout', 'header', 'bookmark', 'group', 'toolbar', 'theme'];
 const temporary = new Set([
@@ -172,7 +172,12 @@ export function resolve(records) {
         merged = mergeLists(winner.previous, merged, alternative.value, equal);
         if (merged === undefined) break;
       }
-      if (merged !== undefined) selected = { ...winner, value: merged };
+      // Keep the existing winner and recovery copies if a three-way merge
+      // would pair one bookmark with multiple peers.
+      const overlappingPairs = path === '["bookmark"]' && Array.isArray(merged) && merged.some(hasOverlappingSplitPairs);
+      if (merged !== undefined && !overlappingPairs) {
+        selected = { ...winner, value: merged };
+      }
     }
     winners.push([path, selected]);
     if (selected !== winner) continue;

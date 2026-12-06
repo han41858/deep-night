@@ -2416,6 +2416,10 @@
     "message": "Split tab partner",
     "description": "Select another bookmark in this group to pair for split view."
   },
+  "bookmarkFormSplitPartnerInUse": {
+    "message": "{bookmark} (currently paired with {partner})",
+    "description": "Indicates that choosing this bookmark replaces its existing split tab pairing."
+  },
   "bookmarkFormSplitPartnerNone": {
     "message": "None",
     "description": "Do not pair this bookmark for split view."

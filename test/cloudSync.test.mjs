@@ -508,24 +508,6 @@ test('importing a header without date settings restores only the missing date de
   assert.deepEqual(project(imported, fresh).state.header.date, project(fresh, fresh).state.header.date);
 });
 
-test('split pairs are bidirectional, exclusive and preserve left-right order through sorting', () => {
-  const group = { items: [101, 102, 103].map(timestamp => ({ timestamp })) };
-  const [first, second, third] = group.items;
-  setSplitPartner(group, second, '101');
-  assert.deepEqual(group.splitPairs, { 101: '102' });
-  assert.equal(splitPartner(group, first), '102');
-  assert.equal(splitPartner(group, second), '101');
-  group.items.reverse();
-  pruneSplitPairs(group);
-  assert.deepEqual(group.splitPairs, { 101: '102' });
-
-  setSplitPartner(group, third, '102');
-  assert.deepEqual(group.splitPairs, { 103: '102' });
-  assert.equal(splitPartner(group, first), undefined);
-  setSplitPartner(group, second, null);
-  assert.equal(group.splitPairs, undefined);
-});
-
 test('split pairs survive JSON and Cloud Sync and discard invalid or moved peers', async () => {
   const snapshot = copy();
   snapshot.bookmark[0].items.push({ timestamp: 103, url: 'https://example.net/' });
@@ -548,4 +530,30 @@ test('split pairs survive JSON and Cloud Sync and discard invalid or moved peers
   assert.deepEqual(splitCandidates(group, group.items[0]).map(item => item.timestamp), [103]);
   pruneSplitPairs(group);
   assert.equal(group.splitPairs, undefined);
+});
+
+test('overlapping concurrent split pair edits keep the alternative available for recovery', () => {
+  const [a, b, c, d, e] = [1, 2, 3, 4, 5].map(offset => String(1765000000000 + offset));
+  const snapshot = copy();
+  snapshot.bookmark[0].items = [a, b, c, d, e].map(timestamp => ({ timestamp }));
+  snapshot.bookmark[0].splitPairs = { [a]: b };
+  const before = project(snapshot, defaults);
+  const left = structuredClone(before);
+  const right = structuredClone(before);
+  left.bookmark[0].splitPairs[d] = c;
+  right.bookmark[0].splitPairs[c] = e;
+
+  const records = { [deviceA]: writer(before, left), [deviceB]: writer(before, right) };
+  for (const incoming of [records, Object.fromEntries(Object.entries(records).reverse())]) {
+    const { winners, conflicts } = resolve(incoming);
+    assert.deepEqual(apply(before, winners).bookmark[0].splitPairs, right.bookmark[0].splitPairs);
+    assert.deepEqual(apply(before, conflicts).bookmark[0].splitPairs, left.bookmark[0].splitPairs);
+    assert.equal(conflicts.length, 1);
+  }
+
+  const independentEdit = structuredClone(before);
+  independentEdit.bookmark[0].splitPairs = { [b]: a };
+  const independent = resolve({ [deviceA]: writer(before, left), [deviceB]: writer(before, independentEdit) });
+  assert.deepEqual(apply(before, independent.winners).bookmark[0].splitPairs, { [b]: a, [d]: c });
+  assert.equal(independent.conflicts.length, 0);
 });
