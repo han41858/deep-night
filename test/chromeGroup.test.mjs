@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canOpenChromeGroup, openChromeGroup } from '../src/component/groupArea/chromeGroup.mjs';
+import { canOpenChromeGroup, canOpenChromeSplit, openChromeGroup, openChromeSplit } from '../src/component/groupArea/chromeGroup.mjs';
 
 const items = Object.freeze([
   Object.freeze({ url: 'https://example.com/' }),
@@ -71,4 +71,61 @@ test('a rejected shortcut stops grouping and removes only the tabs already opene
     ['create', { url: items[0].url, windowId: 9, active: false }],
     ['remove', 40]
   ]);
+});
+
+function splitGroupFixture() {
+  const ids = [1765000000001, 1765000000002, 1765000000003, 1765000000004, 1765000000005, 1765000000006];
+  const [first, second, third, fourth, fifth, sixth] = ids.map(timestamp =>
+    Object.freeze({ timestamp, url: `https://example.com/${timestamp}` }));
+  return Object.freeze({
+    name: Object.freeze({ text: 'Splits' }),
+    items: Object.freeze([first, second, third, fourth, fifth, sixth]),
+    splitPairs: Object.freeze({
+      [fourth.timestamp]: String(first.timestamp),
+      [fifth.timestamp]: String(third.timestamp)
+    })
+  });
+}
+
+test('opens several pairs adjacent in saved left-right order and keeps other tabs in relative order', async () => {
+  const { browser, calls } = chromeFixture();
+  const group = splitGroupFixture();
+  browser.tabs.createSplit = async ids => { calls.push(['split', ids]); };
+  delete browser.tabGroups;
+  assert.equal(canOpenChromeSplit(browser), true);
+  await openChromeSplit(browser, group);
+  const creates = calls.filter(([action]) => action === 'create').map(([, options]) => options);
+  assert.deepEqual(creates.map(({ url }) => url), [3, 0, 1, 4, 2, 5].map(index => group.items[index].url));
+  assert.deepEqual(creates.map(({ index }) => index), [undefined, 4, 5, 6, 7, 8]);
+  assert.ok(creates.every(({ windowId, active }) => windowId === 9 && active === false));
+  assert.deepEqual(calls.slice(6), [['split', [40, 41]], ['split', [43, 44]]]);
+});
+
+test('groups all tabs before pairing and rolls back only its own tabs if a split fails', async () => {
+  const { browser, calls } = chromeFixture();
+  const group = splitGroupFixture();
+  browser.tabs.createSplit = async ids => {
+    calls.push(['split', ids]);
+    if (ids.includes(43)) throw new Error('Split unavailable');
+  };
+  await assert.rejects(openChromeSplit(browser, group, { grouped: true }), /Split unavailable/);
+  assert.deepEqual(calls.slice(6), [
+    ['group', { tabIds: [40, 41, 42, 43, 44, 45], createProperties: { windowId: 9 } }],
+    ['title', 20, { title: 'Splits' }],
+    ['split', [40, 41]],
+    ['split', [43, 44]],
+    ...[40, 41, 42, 43, 44, 45].map(id => ['remove', id])
+  ]);
+});
+
+test('split actions do nothing when the API or a valid pair is unavailable', async () => {
+  const { browser, calls } = chromeFixture();
+  const group = splitGroupFixture();
+  assert.equal(canOpenChromeSplit(browser), false);
+  await openChromeSplit(browser, group);
+  browser.tabs.createSplit = async ids => { calls.push(['split', ids]); };
+  await openChromeSplit(browser, { ...group, splitPairs: { 99: '100' } });
+  delete browser.tabGroups;
+  await openChromeSplit(browser, group, { grouped: true });
+  assert.deepEqual(calls, []);
 });

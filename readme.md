@@ -16,6 +16,7 @@ An independent Chrome new tab project based on [nightTab 7.6.0](https://github.c
 - **Chrome Cloud Sync** — Sync bookmarks, groups, themes, and layout across devices.
 - **First sync choice** — Bring in your cloud settings or upload changes from this device.
 - **Sync recovery** — Download a JSON backup of previous settings or conflicting edits from **Data → Cloud Sync**.
+- **Chrome tab groups and split view** — Enable tab opening controls for a deepNight group to open its bookmarks as a Chrome tab group, as split tabs, or both. Split options appear on supported Chrome versions when the group has a split pair.
 
 Cloud Sync is off by default. Local images and file links stay on the device.
 

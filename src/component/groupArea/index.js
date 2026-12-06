@@ -1,5 +1,6 @@
 import { message } from '../message';
-import { canOpenChromeGroup, openChromeGroup } from './chromeGroup.mjs';
+import { canOpenChromeGroup, canOpenChromeSplit, openChromeGroup, openChromeSplit } from './chromeGroup.mjs';
+import { validSplitPairs } from '../group/splitPairs.mjs';
 
 import { state } from '../state';
 import { data } from '../data';
@@ -213,31 +214,63 @@ export const GroupArea = function({
     }
   };
 
-  if (canOpenChromeGroup(globalThis.chrome)) {
-    const label = message.get('groupAreaControlOpenChromeGroup');
-    this.openChromeGroup = new Button({
+  const chromeActions = [];
+  const chromeGroupAvailable = canOpenChromeGroup(globalThis.chrome);
+  const splitAvailable = canOpenChromeSplit(globalThis.chrome) && Object.keys(validSplitPairs(groupData.group)).length > 0;
+  const addChromeAction = ({ labelKey, iconName, className, open, errorKey }) => {
+    const label = message.get(labelKey);
+    chromeActions.push(new Button({
       text: label,
       title: label,
       srOnly: true,
-      iconName: 'group',
+      iconName,
       style: ['line'],
-      classList: ['group-toolbar-button', 'group-toolbar-open-chrome-group'],
+      classList: ['group-toolbar-button', className],
       func: async () => {
-        this.openChromeGroup.disable();
+        chromeActions.forEach(button => button.disable());
         try {
-          await openChromeGroup(globalThis.chrome, groupData.group.items, groupData.group.name.text);
+          await open();
         } catch {
           new Modal({
             heading: label,
-            content: message.get('groupAreaOpenChromeGroupError'),
+            content: message.get(errorKey),
             cancelText: false,
             width: 'small'
           }).open();
         } finally {
-          this.openChromeGroup.enable();
+          chromeActions.forEach(button => button.enable());
         }
       }
+    }));
+  };
+
+  if (chromeGroupAvailable) {
+    addChromeAction({
+      labelKey: 'groupAreaControlOpenChromeGroup',
+      iconName: 'group',
+      className: 'group-toolbar-open-chrome-group',
+      open: () => openChromeGroup(globalThis.chrome, groupData.group.items, groupData.group.name.text),
+      errorKey: 'groupAreaOpenChromeGroupError'
     });
+  }
+
+  if (splitAvailable) {
+    addChromeAction({
+      labelKey: 'groupAreaControlOpenChromeSplit',
+      iconName: 'splitView',
+      className: 'group-toolbar-open-chrome-split',
+      open: () => openChromeSplit(globalThis.chrome, groupData.group),
+      errorKey: 'groupAreaOpenChromeSplitError'
+    });
+    if (chromeGroupAvailable) {
+      addChromeAction({
+        labelKey: 'groupAreaControlOpenChromeGroupSplit',
+        iconName: 'splitGroup',
+        className: 'group-toolbar-open-chrome-group-split',
+        open: () => openChromeSplit(globalThis.chrome, groupData.group, { grouped: true }),
+        errorKey: 'groupAreaOpenChromeSplitError'
+      });
+    }
   }
 
   this.collapse = {
@@ -359,7 +392,7 @@ export const GroupArea = function({
 
     if (groupData.group.toolbar.openAll.show && groupData.group.items.length > 0) {
       this.element.toolbar.group.appendChild(this.openAll.button.button);
-      if (this.openChromeGroup) this.element.toolbar.group.appendChild(this.openChromeGroup.button);
+      chromeActions.forEach(button => this.element.toolbar.group.appendChild(button.button));
     }
 
     if (groupData.group.toolbar.collapse.show || (groupData.group.toolbar.openAll.show && groupData.group.items.length > 0)) {
@@ -407,7 +440,7 @@ export const GroupArea = function({
       html.classList.add('is-group-toolbar-opacity-low');
 
       this.openAll.button.style.update(['link']);
-      this.openChromeGroup?.style.update(['link']);
+      chromeActions.forEach(button => button.style.update(['link']));
 
       this.collapse.button.style.update(['link']);
 
@@ -416,7 +449,7 @@ export const GroupArea = function({
       html.classList.remove('is-group-toolbar-opacity-low');
 
       this.openAll.button.style.update(['line']);
-      this.openChromeGroup?.style.update(['line']);
+      chromeActions.forEach(button => button.style.update(['line']));
 
       this.collapse.button.style.update(['line']);
 
