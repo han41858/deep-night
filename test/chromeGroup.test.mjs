@@ -101,6 +101,18 @@ test('opens several pairs adjacent in saved left-right order and keeps other tab
   assert.deepEqual(calls.slice(6), [['split', [40, 41]], ['split', [43, 44]]]);
 });
 
+test('opens all tabs in one named group with multiple split pairs', async () => {
+  const { browser, calls } = chromeFixture();
+  browser.tabs.createSplit = async ids => { calls.push(['split', ids]); };
+  await openChromeSplit(browser, splitGroupFixture(), { grouped: true });
+  assert.deepEqual(calls.slice(6), [
+    ['group', { tabIds: [40, 41, 42, 43, 44, 45], createProperties: { windowId: 9 } }],
+    ['title', 20, { title: 'Splits' }],
+    ['split', [40, 41]],
+    ['split', [43, 44]]
+  ]);
+});
+
 test('groups all tabs before pairing and rolls back only its own tabs if a split fails', async () => {
   const { browser, calls } = chromeFixture();
   const group = splitGroupFixture();
