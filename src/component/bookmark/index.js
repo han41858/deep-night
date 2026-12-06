@@ -4,6 +4,7 @@ import { state } from '../state';
 import { data } from '../data';
 import { layout } from '../layout';
 import { group } from '../group';
+import { pruneSplitPairs, setSplitPartner } from '../group/splitPairs.mjs';
 import { header } from '../header';
 import { bookmarkPreset } from '../bookmarkPreset';
 import { groupAndBookmark } from '../groupAndBookmark';
@@ -58,21 +59,32 @@ bookmark.item = {
     },
     edit: (bookmarkData) => {
 
-      bookmark.all[bookmarkData.position.origin.group].items.splice(bookmarkData.position.origin.item, 1);
+      const origin = bookmark.all[bookmarkData.position.origin.group];
+      const destination = bookmark.all[bookmarkData.position.destination.group];
 
-      bookmark.all[bookmarkData.position.destination.group].items.splice(bookmarkData.position.destination.item, 0, bookmarkData.link);
+      origin.items.splice(bookmarkData.position.origin.item, 1);
+      destination.items.splice(bookmarkData.position.destination.item, 0, bookmarkData.link);
+
+      if (origin === destination && bookmarkData.splitPartner !== undefined) {
+        setSplitPartner(origin, bookmarkData.link, bookmarkData.splitPartner);
+      }
+      pruneSplitPairs(origin);
 
     },
     move: (bookmarkData) => {
 
-      bookmarkData.link = bookmark.all[bookmarkData.position.origin.group].items.splice(bookmarkData.position.origin.item, 1)[0];
+      const origin = bookmark.all[bookmarkData.position.origin.group];
+      bookmarkData.link = origin.items.splice(bookmarkData.position.origin.item, 1)[0];
 
       bookmark.all[bookmarkData.position.destination.group].items.splice(bookmarkData.position.destination.item, 0, bookmarkData.link);
+      pruneSplitPairs(origin);
 
     },
     remove: (bookmarkData) => {
 
-      bookmark.all[bookmarkData.position.origin.group].items.splice(bookmarkData.position.origin.item, 1);
+      const origin = bookmark.all[bookmarkData.position.origin.group];
+      origin.items.splice(bookmarkData.position.origin.item, 1);
+      pruneSplitPairs(origin);
 
     },
     propagate: (bookmarkData) => {
@@ -492,6 +504,7 @@ bookmark.count = () => {
 bookmark.restore = (dataToRestore) => {
 
   bookmark.all = dataToRestore.bookmark;
+  bookmark.all.forEach(pruneSplitPairs);
 
   console.log('bookmarks restored');
 
@@ -501,6 +514,7 @@ bookmark.append = (dataToAppend) => {
 
   dataToAppend.bookmark.forEach((item) => {
 
+    pruneSplitPairs(item);
     bookmark.all.push(item);
 
   });

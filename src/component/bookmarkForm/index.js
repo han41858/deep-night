@@ -1,6 +1,7 @@
 import { message } from '../message';
 
 import { bookmark } from '../bookmark';
+import { splitBookmarkId, splitCandidates, splitPartner } from '../group/splitPairs.mjs';
 import { bookmarkDefault } from '../bookmarkDefault';
 import { bookmarkMinMax } from '../bookmarkMinMax';
 
@@ -540,6 +541,26 @@ export const BookmarkForm = function({
     }
   };
 
+  const originGroup = bookmarkData.type.existing && bookmark.all[bookmarkData.position.origin.group];
+  const splitOptions = originGroup ? splitCandidates(originGroup, bookmarkData.link) : [];
+  if (splitOptions.length) {
+    const choices = [null, ...splitOptions.map(splitBookmarkId)];
+    const current = splitPartner(originGroup, bookmarkData.link) ?? null;
+    this.splitPartner = new Control_select({
+      object: false,
+      id: 'bookmark-split-partner',
+      labelText: message.get('bookmarkFormSplitPartner'),
+      option: [
+        message.get('bookmarkFormSplitPartnerNone'),
+        ...splitOptions.map(item => item.display?.name?.text?.trim() || item.url)
+      ],
+      selected: choices.indexOf(current),
+      action: () => {
+        bookmarkData.splitPartner = choices[this.splitPartner.selected()];
+      }
+    });
+  }
+
   this.control.group = {
     destination: new Control_radio({
       object: bookmarkData,
@@ -594,6 +615,7 @@ export const BookmarkForm = function({
           }
 
           this.control.group.position.item.updateOption(this.selectOption.item(), bookmarkData.position.destination.item);
+          this.disable();
 
         }
       }),
@@ -840,7 +862,8 @@ export const BookmarkForm = function({
                     form.indent({
                       children: [
                         this.control.group.position.group.wrap(),
-                        this.control.group.position.item.wrap()
+                        this.control.group.position.item.wrap(),
+                        ...(this.splitPartner ? [this.splitPartner.wrap()] : [])
                       ]
                     })
                   ]
@@ -1232,6 +1255,15 @@ export const BookmarkForm = function({
         this.control.group.name.enable();
         this.control.group.random.enable();
         break;
+    }
+
+    if (this.splitPartner) {
+      if (bookmarkData.group.destination === 'existing'
+        && bookmarkData.position.origin.group === bookmarkData.position.destination.group) {
+        this.splitPartner.enable();
+      } else {
+        this.splitPartner.disable();
+      }
     }
 
     if (!bookmark.all.length > 0) {

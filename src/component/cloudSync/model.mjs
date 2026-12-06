@@ -1,4 +1,5 @@
 import { mergeLists } from './mergeLists.mjs';
+import { pruneSplitPairs } from '../group/splitPairs.mjs';
 
 const setupKeys = ['language', 'layout', 'header', 'bookmark', 'group', 'toolbar', 'theme'];
 const temporary = new Set([
@@ -33,6 +34,7 @@ export function project(snapshot, defaults) {
   const projected = projectValue({ state: setup, bookmark: snapshot.bookmark }, []);
   // The default header order is populated during rendering. The bookmark
   // CSS lookup also adds an empty item object in older upstream snapshots.
+  projected.bookmark.forEach(pruneSplitPairs);
   const header = projected.state.header;
   const defaultDate = defaults.state.header.date;
   if (defaultDate) {
@@ -87,10 +89,12 @@ export function hydrate(snapshot, settings) {
     accent.hsl = snapshot.state.theme?.accent?.hsl ?? accent.hsl;
     accent.rgb = snapshot.state.theme?.accent?.rgb ?? accent.rgb;
   }
+  const bookmark = overlayDeviceFields(settings.bookmark, snapshot.bookmark, ['bookmark']);
+  bookmark.forEach(pruneSplitPairs);
   return {
     ...snapshot,
     state: { ...snapshot.state, ...state },
-    bookmark: overlayDeviceFields(settings.bookmark, snapshot.bookmark, ['bookmark'])
+    bookmark
   };
 }
 
