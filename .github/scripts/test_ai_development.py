@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 from pathlib import Path
 import unittest
@@ -48,42 +49,45 @@ class PilotTests(unittest.TestCase):
         for path in ("src/foo.js", "docs/foo.md", "test/cloudSync.test.mjs"):
             self.assertTrue(pilot.allowed(path))
 
-    def test_claude_uses_one_structured_result_for_review_development_and_correction(self):
-        for role, expected in [
-            ("review", {"decision": "approve", "findings": []}),
-            ("development", {"status": "inspect", "requests": [{"path": "src/a.js", "op": "read", "start": 1}]}),
-            ("development correction", {"status": "completed", "edits": [{"path": "src/a.js", "before": "a", "after": "b"}]}),
-        ]:
-            response = {"stop_reason": "tool_use", "content": [
-                {"type": "text", "text": "Ignoring explanatory text."},
-                {"type": "tool_use", "name": "submit_result", "input": expected},
-            ]}
-            with self.subTest(role=role), patch.dict(os.environ, {
-                "ANTHROPIC_API_KEY": "fake-key", "ANTHROPIC_MODEL": "fake-model",
-            }), patch.object(pilot, "invoke", return_value=response) as invoke:
-                self.assertEqual(pilot.ask_model("claude", role, "Instructions", {"issue": 16}, 80), expected)
-                payload = invoke.call_args.args[2]
-                self.assertEqual(payload["tool_choice"], {
-                    "type": "tool", "name": "submit_result", "disable_parallel_tool_use": True,
-                })
-                self.assertTrue(payload["tools"][0]["strict"])
-                schema = payload["tools"][0]["input_schema"]["properties"]
-                self.assertIn("requests", schema)
-                self.assertIn("findings" if role == "review" else "edits", schema)
+    def test_claude_requests_json_schema_without_forced_tools(self):
+        for model in ("claude-opus-5-5", "claude-opus-4-8"):
+            for role, expected in [
+                ("review", {"decision": "approve", "findings": []}),
+                ("development", {"status": "inspect", "requests": [{"path": "src/a.js", "op": "read", "start": 1}]}),
+                ("development correction", {"status": "completed", "edits": [{"path": "src/a.js", "before": "a", "after": "b"}]}),
+            ]:
+                response = {"stop_reason": "end_turn", "content": [
+                    {"type": "thinking", "thinking": "private reasoning"},
+                    {"type": "text", "text": json.dumps(expected)},
+                ]}
+                with self.subTest(model=model, role=role), patch.dict(os.environ, {
+                    "ANTHROPIC_API_KEY": "fake-key", "ANTHROPIC_MODEL": model,
+                }), patch.object(pilot, "invoke", return_value=response) as invoke:
+                    self.assertEqual(pilot.ask_model("claude", role, "Instructions", {"issue": 16}, 80), expected)
+                    payload = invoke.call_args.args[2]
+                    self.assertEqual(payload["model"], model)
+                    self.assertNotIn("tool_choice", payload)
+                    self.assertNotIn("tools", payload)
+                    output = payload["output_config"]["format"]
+                    self.assertEqual(output["type"], "json_schema")
+                    schema = output["schema"]["properties"]
+                    self.assertIn("requests", schema)
+                    self.assertIn("findings" if role == "review" else "edits", schema)
 
-    def test_claude_rejects_incomplete_or_unexpected_tool_results_without_leaking_text(self):
-        valid = {"type": "tool_use", "name": "submit_result", "input": {"decision": "approve"}}
+    def test_claude_rejects_incomplete_or_invalid_json_without_leaking_text(self):
+        valid = {"type": "text", "text": '{"decision": "approve"}'}
         for stop, blocks in [
             ("max_tokens", [valid]),
+            ("refusal", [valid]),
+            ("tool_use", [valid]),
+            ("end_turn", []),
             ("end_turn", [{"type": "text", "text": "private content"}]),
-            ("tool_use", [valid, valid]),
-            ("tool_use", [{**valid, "name": "unexpected"}]),
-            ("tool_use", [{**valid, "input": "private content"}]),
+            ("end_turn", [{"type": "text", "text": "[]"}]),
             ("private content", [valid]),
         ]:
             with self.subTest(stop=stop), self.assertRaises(pilot.PilotError) as error:
-                pilot.claude_result({"stop_reason": stop, "content": blocks}, "submit_result", "Claude review")
-            self.assertIn("tool calls:", str(error.exception))
+                pilot.claude_result({"stop_reason": stop, "content": blocks}, "Claude review")
+            self.assertIn("text blocks:", str(error.exception))
             self.assertNotIn("private content", str(error.exception))
 
     def test_exact_edits_preserve_large_file_and_report_failures_without_writing(self):
@@ -298,8 +302,8 @@ class PilotTests(unittest.TestCase):
         codex = {"status": "completed", "output": [{"type": "message", "content": [
             {"type": "output_text", "text": '{"decision":"approve"}'},
         ]}]}
-        claude = {"stop_reason": "tool_use", "content": [
-            {"type": "tool_use", "name": "submit_result", "input": {"status": "completed"}},
+        claude = {"stop_reason": "end_turn", "content": [
+            {"type": "text", "text": '{"status":"completed"}'},
         ]}
         with patch.dict(os.environ, {"OPENAI_API_KEY": "mock", "OPENAI_MODEL": "codex",
                                      "ANTHROPIC_API_KEY": "mock", "ANTHROPIC_MODEL": "claude"}):

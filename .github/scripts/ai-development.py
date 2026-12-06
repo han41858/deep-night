@@ -484,7 +484,7 @@ def decode(text):
     return result
 
 
-def claude_result_tool(role):
+def claude_result_schema(role):
     def obj(properties, required):
         return {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
 
@@ -513,26 +513,25 @@ def claude_result_tool(role):
             "requests": inspect,
             "edits": array(obj({"path": string, "before": string, "after": string}, ["path", "before", "after"])),
         }, ["status"])
-    return {
-        "name": "submit_result", "strict": True, "input_schema": schema,
-        "description": "Submit one inspection request batch or the final structured result.",
-    }
+    return schema
 
 
-def claude_result(data, name, title):
+def claude_result(data, title):
     stop = data.get("stop_reason")
     stop = stop if stop in (
         "tool_use", "end_turn", "max_tokens", "stop_sequence", "pause_turn", "refusal", "model_context_window_exceeded",
     ) else "unknown"
     blocks = data.get("content")
-    calls = [
-        block for block in blocks if isinstance(block, dict) and block.get("type") == "tool_use"
+    parts = [
+        block["text"] for block in blocks if isinstance(block, dict)
+        and block.get("type") == "text" and isinstance(block.get("text"), str)
     ] if isinstance(blocks, list) else []
-    if (stop != "tool_use" or len(calls) != 1 or calls[0].get("name") != name
-            or not isinstance(calls[0].get("input"), dict)):
-        raise PilotError(f"{title} did not return a complete structured result "
-                         f"(stop: {stop}, tool calls: {len(calls)}).")
-    return calls[0]["input"]
+    if stop != "end_turn" or not parts:
+        raise PilotError(f"{title} did not finish its structured response (stop: {stop}, text blocks: {len(parts)}).")
+    try:
+        return decode("".join(parts))
+    except PilotError:
+        raise PilotError(f"{title} returned invalid structured JSON (text blocks: {len(parts)}).") from None
 
 
 def ask_model(provider, role, instructions, content, limit):
@@ -551,17 +550,15 @@ def ask_model(provider, role, instructions, content, limit):
         parts = [part["text"] for item in data["output"] if item["type"] == "message"
                  for part in item["content"] if part["type"] == "output_text"]
     elif provider == "claude":
-        tool = claude_result_tool(role)
         data = invoke(
             "https://api.anthropic.com/v1/messages",
             {"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"},
             {"model": os.environ["ANTHROPIC_MODEL"], "max_tokens": limit, "system": instructions,
              "messages": [{"role": "user", "content": prompt}],
-             "tools": [tool],
-             "tool_choice": {"type": "tool", "name": tool["name"], "disable_parallel_tool_use": True}},
+             "output_config": {"format": {"type": "json_schema", "schema": claude_result_schema(role)}}},
             title,
         )
-        return claude_result(data, tool["name"], title)
+        return claude_result(data, title)
     else:
         raise PilotError("Unsupported provider.")
     return decode("".join(parts))
@@ -826,7 +823,7 @@ def review():
     review_files["test/cloudSync.test.mjs (baseline)"] = (ROOT / "test/cloudSync.test.mjs").read_text(encoding="utf-8")
     result, _ = explore(reviewer, "review", instructions, {
         "issue": state["request"], "diffs": changes,
-    }, review_files, 4096, lambda: check_request(state))
+    }, review_files, 8192 if reviewer == "claude" else 4096, lambda: check_request(state))
     findings = result.get("findings")
     if not isinstance(findings, list) or len(findings) > 20 or any(
         not isinstance(item, dict) or type(item.get("blocking")) is not bool
