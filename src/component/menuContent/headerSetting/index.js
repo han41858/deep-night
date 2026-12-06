@@ -37,6 +37,8 @@ headerSetting.control = {
 
 headerSetting.disable = () => {
 
+  const localeMode = state.get.current().header.date.localization.mode === 'locale';
+
   if (state.get.current().header.greeting.show) {
     headerSetting.control.greeting.size.enable();
     headerSetting.control.greeting.newLine.enable();
@@ -179,7 +181,13 @@ headerSetting.disable = () => {
 
   }
 
-  if (state.get.current().header.date.date.show && state.get.current().header.date.month.show) {
+  if (localeMode) {
+    headerSetting.control.date.locale.enable();
+  } else {
+    headerSetting.control.date.locale.disable();
+  }
+
+  if (!localeMode && state.get.current().header.date.date.show && state.get.current().header.date.month.show) {
 
     headerSetting.control.date.format.enable();
 
@@ -215,7 +223,7 @@ headerSetting.disable = () => {
 
   }
 
-  if (state.get.current().header.date.date.show) {
+  if (!localeMode && state.get.current().header.date.date.show) {
 
     headerSetting.control.date.date.display.enable();
     headerSetting.control.date.date.ordinal.enable();
@@ -237,7 +245,11 @@ headerSetting.disable = () => {
         break;
 
       case 'number':
-        headerSetting.control.date.month.ordinal.enable();
+        if (localeMode) {
+          headerSetting.control.date.month.ordinal.disable();
+        } else {
+          headerSetting.control.date.month.ordinal.enable();
+        }
         headerSetting.control.date.month.length.disable();
         break;
 
@@ -253,7 +265,7 @@ headerSetting.disable = () => {
 
   }
 
-  if (state.get.current().header.date.year.show) {
+  if (!localeMode && state.get.current().header.date.year.show) {
 
     headerSetting.control.date.year.display.enable();
 
@@ -263,7 +275,7 @@ headerSetting.disable = () => {
 
   }
 
-  if ([state.get.current().header.date.day.show, state.get.current().header.date.date.show, state.get.current().header.date.month.show, state.get.current().header.date.year.show].filter(Boolean).length > 1) {
+  if ([state.get.current().header.date.day.show, state.get.current().header.date.date.show, state.get.current().header.date.month.show, state.get.current().header.date.year.show].filter(Boolean).length > 1 || localeMode) {
 
     headerSetting.control.date.separator.show.enable();
 
@@ -274,6 +286,7 @@ headerSetting.disable = () => {
   }
 
   if (
+    !localeMode &&
     [state.get.current().header.date.day.show, state.get.current().header.date.date.show, state.get.current().header.date.month.show, state.get.current().header.date.year.show].filter(Boolean).length > 1 &&
     state.get.current().header.date.separator.show
   ) {
@@ -387,7 +400,7 @@ headerSetting.edge = {
 
 headerSetting.update = () => {
 
-  for (let key in headerSetting.control) {
+  for (const key in headerSetting.control) {
 
     headerSetting.control[key].forEach((item) => {
       item.update();
@@ -1423,6 +1436,42 @@ headerSetting.date = (parent) => {
     }]
   });
 
+  const storedLocalization = state.get.current().header.date.localization;
+  const localization = {
+    mode: storedLocalization.mode,
+    locale: typeof storedLocalization.locale === 'string' ? storedLocalization.locale : ''
+  };
+  const saveLocalization = () => {
+    state.get.current().header.date.localization = { ...localization, locale: localization.locale.trim() };
+    headerSetting.disable();
+    header.element.date.update();
+    headerSetting.edge.date.size.update.primary(header.element.date.date());
+    data.save();
+  };
+
+  headerSetting.control.date.mode = new Control_radio({
+    object: localization,
+    path: 'mode',
+    groupName: 'header-date-mode',
+    label: message.get('menuContentHeaderDateModeLabel'),
+    radioGroup: [
+      { id: 'header-date-mode-locale', labelText: message.get('menuContentHeaderDateModeLocale'), value: 'locale' },
+      { id: 'header-date-mode-custom', labelText: message.get('menuContentHeaderDateModeCustom'), value: 'custom' }
+    ],
+    action: saveLocalization
+  });
+
+  headerSetting.control.date.locale = new Control_textReset({
+    object: localization,
+    path: 'locale',
+    id: 'header-date-locale',
+    value: localization.locale,
+    defaultValue: '',
+    labelText: message.get('menuContentHeaderDateLocaleLabel'),
+    placeholder: message.get('menuContentHeaderDateLocaleSystem'),
+    action: saveLocalization
+  });
+
   headerSetting.control.date.format = new Control_radio({
     object: state.get.current(),
     label: message.get('menuContentHeaderDateFormatLabel'),
@@ -1473,6 +1522,10 @@ headerSetting.date = (parent) => {
   });
 
   headerSetting.control.date.area = node('div', [
+    node('hr'),
+    headerSetting.control.date.mode.wrap(),
+    headerSetting.control.date.locale.wrap(),
+    new Control_helperText({ text: [message.get('menuContentHeaderDateLocaleHelp')] }).wrap(),
     node('hr'),
     headerSetting.control.date.separator.show.wrap(),
     form.wrap({
@@ -1638,7 +1691,7 @@ headerSetting.search = (parent) => {
 
   const searchEngineList = [];
 
-  for (let key in searchEnginePreset) {
+  for (const key in searchEnginePreset) {
 
     searchEngineList.push({ id: `header-search-engine-selected-${key}`, labelText: searchEnginePreset[key].name, value: key });
 

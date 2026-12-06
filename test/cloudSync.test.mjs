@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
+import { state } from '../src/component/state/index.js';
 import { createCloudSync } from '../src/component/cloudSync/controller.mjs';
+import { isDateSeparator, localeDateParts } from '../src/component/date/locale.mjs';
 import { apply, diff, hydrate, project, resolve } from '../src/component/cloudSync/model.mjs';
 import { pack, prefix, unpack } from '../src/component/cloudSync/storage.mjs';
 import { compareHistory, decodeHistory, encodeHistory, restorePrevious } from './support/cloudSyncHistory.mjs';
@@ -400,4 +402,107 @@ test('history comparison falls back to the legacy gzip when it is smaller', asyn
     () => restorePrevious([], ['array', [[0, null]]]),
     /Invalid reverse patch index/
   );
+});
+
+test('date Locale mode uses native ordering, literals, and localized month and weekday names', () => {
+  const date = new Date(2026, 11, 6, 12);
+  const settings = {
+    localization: { mode: 'locale', locale: '' },
+    year: { show: true },
+    month: { show: true, display: 'number' },
+    date: { show: true },
+    day: { show: false },
+    separator: { show: true }
+  };
+  const render = system => localeDateParts(date, settings, system).map(part => part.value).join('');
+  assert.equal(render(['ko-KR']), '2026. 12. 6.');
+  assert.equal(render(['en-US']), '12/6/2026');
+  assert.equal(render(['en-GB']), '06/12/2026');
+  assert.equal(render(['ja-JP']), '2026/12/6');
+
+  settings.localization.locale = 'en-GB';
+  settings.month = { show: true, display: 'word', length: 'long' };
+  settings.day = { show: true, display: 'word', length: 'short' };
+  assert.equal(render(['en-US']), 'Sun, 6 December 2026');
+  settings.localization.locale = 'bad_locale';
+  assert.match(render(['ja-JP']), /12月.*日/);
+  settings.localization.locale = 'zz-ZZ';
+  assert.match(render(['ko-KR']), /12월.*일/);
+
+  settings.year.show = false;
+  settings.month.show = false;
+  settings.day.show = false;
+  assert.equal(render(['ko-KR']), '6일');
+  settings.date.show = false;
+  assert.equal(render(['ko-KR']), '');
+});
+
+test('hiding Locale separators preserves date units and only accents punctuation', () => {
+  const date = new Date(2026, 11, 6, 12);
+  const settings = {
+    localization: { mode: 'locale', locale: '' },
+    year: { show: true },
+    month: { show: true, display: 'word', length: 'long' },
+    date: { show: true },
+    day: { show: true, display: 'word', length: 'long' },
+    separator: { show: false }
+  };
+  const parts = locale => localeDateParts(date, settings, [locale]);
+  const render = locale => parts(locale).map(part => part.value).join('');
+  assert.equal(render('ko-KR'), '2026년 12월 6일 일요일');
+  assert.equal(render('ja-JP'), '2026年12月6日日曜日');
+  assert.equal(render('en-US'), 'Sunday December 6 2026');
+
+  settings.year.show = false;
+  settings.month.show = false;
+  settings.day.show = false;
+  assert.equal(render('ko-KR'), '6일');
+  assert.equal(render('ja-JP'), '6日');
+
+  settings.separator.show = true;
+  assert.ok(!parts('ko-KR').some(isDateSeparator));
+  settings.year.show = true;
+  settings.month = { show: true, display: 'number' };
+  assert.deepEqual(parts('ko-KR').filter(isDateSeparator).map(part => part.value), ['. ', '. ', '.']);
+});
+
+test('date localization sync uses the same default on new devices and imported data', async () => {
+  const fresh = copy();
+  fresh.state.header.date = { format: 'date-month', localization: { mode: 'locale', locale: '' } };
+  const base = project(fresh, fresh);
+  const imported = structuredClone(fresh);
+  delete imported.state.header.date.localization;
+  assert.deepEqual(project(imported, fresh), base);
+  state.set.restore.setup(JSON.parse(JSON.stringify(imported)));
+  assert.deepEqual(state.get.current().header.date.localization, { mode: 'locale', locale: '' });
+  assert.equal(state.get.current().header.date.format, 'date-month');
+
+  const custom = structuredClone(fresh);
+  custom.state.header.date.localization = { mode: 'custom', locale: 'ko-KR' };
+  const record = writer(base, project(custom, fresh));
+  const cloud = await pack(deviceA, record, {});
+  const merged = apply(base, resolve(await unpack(cloud)).winners);
+  const second = hydrate(fresh, merged);
+  assert.deepEqual(second.state.header.date.localization, { mode: 'custom', locale: 'ko-KR' });
+
+  second.state.header.date.localization = { mode: 'locale', locale: '' };
+  assert.deepEqual(diff(merged, project(second, fresh)), [[
+    JSON.stringify(['state', 'header', 'date', 'localization']),
+    { value: { mode: 'locale', locale: '' } }
+  ]]);
+});
+
+test('importing a header without date settings restores only the missing date defaults', () => {
+  const defaults = state.get.default();
+  const imported = { ...copy(), state: defaults };
+  imported.state.header.order = ['search', 'date', 'clock', 'toolbar'];
+  delete imported.state.header.date;
+
+  state.set.restore.setup(imported);
+  assert.deepEqual(state.get.current().header.date, state.get.default().header.date);
+  assert.deepEqual(state.get.current().header.order, imported.state.header.order);
+  assert.equal(imported.state.header.date, undefined);
+
+  const fresh = { ...copy(), state: state.get.default() };
+  assert.deepEqual(project(imported, fresh).state.header.date, project(fresh, fresh).state.header.date);
 });

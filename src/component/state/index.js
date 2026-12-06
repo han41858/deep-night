@@ -37,6 +37,7 @@ state.default = {
       newLine: false
     },
     date: {
+      localization: { mode: 'locale', locale: '' },
       day: { show: false, display: 'word', weekStart: 'monday', length: 'long' },
       date: { show: true, display: 'number', ordinal: true },
       month: { show: true, display: 'word', length: 'short', ordinal: true },
@@ -272,7 +273,15 @@ state.set = {
 
       state.current.language = dataToRestore.state.language;
       state.current.layout = dataToRestore.state.layout;
-      state.current.header = dataToRestore.state.header;
+      const header = dataToRestore.state.header;
+      const date = header.date ?? structuredClone(state.default.header.date);
+      state.current.header = {
+        ...header,
+        date: date.localization ? date : {
+          ...date,
+          localization: { ...state.default.header.date.localization }
+        }
+      };
       state.current.bookmark = dataToRestore.state.bookmark;
       state.current.group = dataToRestore.state.group;
       state.current.toolbar = dataToRestore.state.toolbar;

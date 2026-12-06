@@ -34,6 +34,11 @@ export function project(snapshot, defaults) {
   // The default header order is populated during rendering. The bookmark
   // CSS lookup also adds an empty item object in older upstream snapshots.
   const header = projected.state.header;
+  const defaultDate = defaults.state.header.date;
+  if (defaultDate) {
+    header.date ??= projectValue(defaultDate, ['state', 'header', 'date']);
+    if (defaultDate.localization) header.date.localization ??= { ...defaultDate.localization };
+  }
   if (equal(header.order, ['clock', 'date', 'search', 'toolbar'])) header.order = [];
   if (equal(projected.state.bookmark.item, {})) delete projected.state.bookmark.item;
   const accent = projected.state.theme?.accent;
@@ -89,9 +94,11 @@ export function hydrate(snapshot, settings) {
   };
 }
 
+const dateLocalizationKey = JSON.stringify(['state', 'header', 'date', 'localization']);
+
 export function diff(before, after, path = [], changes = []) {
   if (equal(before, after)) return changes;
-  if (object(before) && object(after)) {
+  if (object(before) && object(after) && JSON.stringify(path) !== dateLocalizationKey) {
     for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
       diff(before[key], after[key], [...path, key], changes);
     }

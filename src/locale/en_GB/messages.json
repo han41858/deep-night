@@ -1434,6 +1434,24 @@
     "message": "/",
     "description": "Placeholder for date separator."
   },
+  "menuContentHeaderDateModeLabel": {
+    "message": "Date display mode"
+  },
+  "menuContentHeaderDateModeLocale": {
+    "message": "Locale"
+  },
+  "menuContentHeaderDateModeCustom": {
+    "message": "Custom"
+  },
+  "menuContentHeaderDateLocaleLabel": {
+    "message": "Date locale"
+  },
+  "menuContentHeaderDateLocaleSystem": {
+    "message": "System"
+  },
+  "menuContentHeaderDateLocaleHelp": {
+    "message": "Leave blank to use this browser’s language, or enter a locale such as ko-KR or en-GB. Locale mode uses native date formatting."
+  },
   "menuContentHeaderDateFormatLabel": {
     "message": "Format",
     "description": "Label for date format."
