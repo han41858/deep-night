@@ -130,7 +130,7 @@ test('partial and incompatible records do not block healthy devices', async () =
     onError: (device, error) => problems.set(device, error.message)
   };
   assert.deepEqual(await unpack({ ...healthy, ...incompatible }, options), { [deviceA]: record });
-  assert.match(problems.get(deviceB), /different nightTab version/);
+  assert.match(problems.get(deviceB), /different data schema version/);
   incompatible[prefix + deviceB + '/manifest'].version = defaults.version;
   delete incompatible[prefix + deviceB + '/0'];
   assert.deepEqual(await unpack({ ...healthy, ...incompatible }, options), { [deviceA]: record });

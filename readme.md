@@ -9,7 +9,7 @@
 
 <p align="center"><em>A new tab after dark.</em></p>
 
-Built on [nightTab 7.6.0](https://github.com/zombieFox/nightTab) by **zombieFox and contributors**. [Original demo](https://zombiefox.github.io/nightTab/) · [Support zombieFox](https://www.buymeacoffee.com/zombieFox/)
+An independent Chrome new tab project based on [nightTab 7.6.0](https://github.com/zombieFox/nightTab) by **zombieFox and contributors**.
 
 ## What's new in deepNight
 
