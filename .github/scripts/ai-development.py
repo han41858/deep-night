@@ -1,6 +1,7 @@
 """Single-attempt, maintainer-dispatched AI development for existing files."""
 import difflib
 import hashlib
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -456,8 +457,15 @@ def load_state():
     return json.loads(STATE_FILE.read_text(encoding="utf-8"))
 
 
+def model_diagnostic(message):
+    print(message, flush=True)
+    summary(f"- {message}")
+
+
 def invoke(endpoint, headers, payload, role):
     start = time.monotonic()
+    limit = payload.get("max_output_tokens", payload.get("max_tokens"))
+    model_diagnostic(f"{role}: 요청 시작 (출력 한도 {limit} 토큰, 소켓 제한 150초)")
     request = Request(endpoint, data=json.dumps(payload).encode(), headers={
         "Content-Type": "application/json", **headers,
     })
@@ -465,12 +473,21 @@ def invoke(endpoint, headers, payload, role):
         with urlopen(request, timeout=150) as response:
             data = json.loads(response.read(1_000_000))
     except HTTPError as error:
-        raise PilotError(f"{role} API returned HTTP {error.code}.") from None
-    except (URLError, TimeoutError, ValueError):
-        raise PilotError(f"{role} API returned no usable response.") from None
+        failure = f"HTTP {error.code}"
+    except (OSError, HTTPException) as error:
+        timed_out = isinstance(error, TimeoutError) or (
+            isinstance(error, URLError) and isinstance(error.reason, TimeoutError)
+        )
+        failure = "socket timeout" if timed_out else "connection failure"
+    except ValueError:
+        failure = "invalid response JSON"
+    else:
+        failure = None if isinstance(data, dict) else "unexpected response shape"
+    if failure:
+        raise PilotError(f"{role} API: {failure} after {time.monotonic() - start:.1f}s.") from None
     usage = data.get("usage") or {}
     counters = ", ".join(
-        f"{key}={value}" for key, value in usage.items()
+        f"{key}={value}" for key, value in (usage.items() if isinstance(usage, dict) else ())
         if type(value) is int and key in {
             "input_tokens", "output_tokens", "total_tokens",
             "cache_creation_input_tokens", "cache_read_input_tokens"
@@ -478,7 +495,7 @@ def invoke(endpoint, headers, payload, role):
     )
     model = data.get("model", "")
     model = model if isinstance(model, str) and re.fullmatch(r"[\w.-]+", model) else "미확인"
-    summary(f"- {role} 호출 1회, 모델 `{model}`, {time.monotonic() - start:.1f}초, {counters or '사용량 미확인'}")
+    model_diagnostic(f"{role}: 모델 `{model}`, {time.monotonic() - start:.1f}초, {counters or '사용량 미확인'}")
     return data
 
 
@@ -535,12 +552,38 @@ def claude_result(data, title):
         block["text"] for block in blocks if isinstance(block, dict)
         and block.get("type") == "text" and isinstance(block.get("text"), str)
     ] if isinstance(blocks, list) else []
+    model_diagnostic(f"{title}: 종료 상태 `{stop}`, 텍스트 블록 {len(parts)}개")
     if stop != "end_turn" or not parts:
         raise PilotError(f"{title} did not finish its structured response (stop: {stop}, text blocks: {len(parts)}).")
     try:
         return decode("".join(parts))
     except PilotError:
         raise PilotError(f"{title} returned invalid structured JSON (text blocks: {len(parts)}).") from None
+
+
+def codex_result(data, title):
+    status = data.get("status")
+    status = status if status in ("completed", "incomplete", "failed", "cancelled", "queued", "in_progress") else "unknown"
+    details = data.get("incomplete_details")
+    reason = details.get("reason") if isinstance(details, dict) else None
+    reason = reason if reason in ("max_output_tokens", "content_filter") else "unknown"
+    output = data.get("output")
+    parts = []
+    refusals = 0
+    for item in output if isinstance(output, list) else []:
+        if not isinstance(item, dict) or item.get("type") != "message" or not isinstance(item.get("content"), list):
+            continue
+        for part in item["content"]:
+            if isinstance(part, dict):
+                if part.get("type") == "output_text" and isinstance(part.get("text"), str):
+                    parts.append(part["text"])
+                elif part.get("type") == "refusal":
+                    refusals += 1
+    model_diagnostic(f"{title}: 종료 상태 `{status}`, 미완료 사유 `{reason}`, 텍스트 블록 {len(parts)}개, 거절 {refusals}개")
+    if status != "completed" or not parts:
+        raise PilotError(f"{title} did not finish its structured response (status: {status}, reason: {reason}, "
+                         f"text blocks: {len(parts)}, refusals: {refusals}).")
+    return decode("".join(parts))
 
 
 def ask_model(provider, role, instructions, content, limit):
@@ -555,10 +598,7 @@ def ask_model(provider, role, instructions, content, limit):
              "input": prompt, "text": {"format": {"type": "json_object"}}},
             title,
         )
-        if data.get("status") != "completed":
-            raise PilotError(f"{title} response was incomplete.")
-        parts = [part["text"] for item in data["output"] if item["type"] == "message"
-                 for part in item["content"] if part["type"] == "output_text"]
+        return codex_result(data, title)
     elif provider == "claude":
         data = invoke(
             "https://api.anthropic.com/v1/messages",
@@ -571,7 +611,6 @@ def ask_model(provider, role, instructions, content, limit):
         return claude_result(data, title)
     else:
         raise PilotError("Unsupported provider.")
-    return decode("".join(parts))
 
 
 def model_name(provider):
@@ -639,6 +678,7 @@ def explore(provider, role, instructions, content, files, output_limit, recheck)
             "request human review only under the rules above."
         )
         recheck()
+        model_diagnostic(f"{role}: 탐색·제출 {attempt + 1}/3회차, 누적 조회 결과 {len(evidence)}개")
         result = ask_model(provider, role, instructions + options, {
             **content, **context,
         }, output_limit)
@@ -753,6 +793,7 @@ def develop():
     try:
         edits = file_edits(proposal, files)
     except EditError as error:
+        model_diagnostic(f"development: 원문 교체 검증 실패, 교정 1회 시도. {error}")
         check_request(state)
         correction = ask_model(provider, "development correction",
                                instructions + " Return a complete corrected set against the same originals.", {

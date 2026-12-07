@@ -1,4 +1,6 @@
 import importlib.util
+from http.client import IncompleteRead
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -347,6 +349,54 @@ class PilotTests(unittest.TestCase):
                 payload = invoke.call_args.args[2]
                 self.assertEqual(payload["text"]["format"]["type"], "json_object")
                 self.assertIn("JSON object", payload["instructions"])
+
+    def test_openai_incomplete_reason_does_not_leak_response_text(self):
+        response = {
+            "status": "incomplete",
+            "incomplete_details": {"reason": "max_output_tokens"},
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": "private response"}]}],
+        }
+        with patch.object(pilot, "model_diagnostic") as diagnostic:
+            with self.assertRaisesRegex(pilot.PilotError, "reason: max_output_tokens") as error:
+                pilot.codex_result(response, "Codex development")
+            message = diagnostic.call_args.args[0]
+        self.assertIn("max_output_tokens", message)
+        self.assertNotIn("private response", message + str(error.exception))
+
+    def test_model_transport_errors_report_category_without_private_details(self):
+        errors = [
+            (pilot.HTTPError("https://example.com/private", 429, "private HTTP body", {}, None), "HTTP 429"),
+            (pilot.URLError(TimeoutError("private cause")), "socket timeout"),
+            (pilot.URLError("private cause"), "connection failure"),
+            (ValueError("private body"), "invalid response JSON"),
+        ]
+        for error, category in errors:
+            with self.subTest(category=category), patch.object(pilot, "urlopen", side_effect=error):
+                with patch.object(pilot, "model_diagnostic") as diagnostic:
+                    with self.assertRaisesRegex(pilot.PilotError, category) as caught:
+                        pilot.invoke("https://example.com/private", {"Authorization": "private token"},
+                                     {"max_output_tokens": 80}, "Codex development")
+                    self.assertIn("80", diagnostic.call_args.args[0])
+                    self.assertNotIn("private", diagnostic.call_args.args[0] + str(caught.exception))
+
+    def test_model_body_read_errors_keep_network_failure_diagnostics(self):
+        for error in (IncompleteRead(b"private response"), ConnectionResetError("private response")):
+            with self.subTest(error=type(error).__name__):
+                with patch.object(pilot, "urlopen") as urlopen, patch.object(pilot, "model_diagnostic"):
+                    urlopen.return_value.__enter__.return_value.read.side_effect = error
+                    with self.assertRaisesRegex(pilot.PilotError, "connection failure") as caught:
+                        pilot.invoke("https://example.com", {}, {"max_output_tokens": 80}, "Codex development")
+                    self.assertNotIn("private response", str(caught.exception))
+
+    def test_claude_development_and_review_reach_http_and_log_the_output_limit(self):
+        for role, result in (("development", {"status": "completed"}), ("review", {"decision": "approve"})):
+            response = {"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(result)}]}
+            with self.subTest(role=role), patch.dict(os.environ, {"ANTHROPIC_API_KEY": "mock", "ANTHROPIC_MODEL": "claude"}):
+                with patch.object(pilot, "urlopen", return_value=BytesIO(json.dumps(response).encode())) as urlopen:
+                    with patch.object(pilot, "model_diagnostic") as diagnostic:
+                        self.assertEqual(pilot.ask_model("claude", role, "request", {}, 80), result)
+                    self.assertEqual(json.loads(urlopen.call_args.args[0].data)["max_tokens"], 80)
+                    self.assertIn("80 토큰", diagnostic.call_args_list[0].args[0])
 
     def test_provider_response_directions(self):
         codex = {"status": "completed", "output": [{"type": "message", "content": [
