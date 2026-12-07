@@ -496,6 +496,34 @@ class PilotTests(unittest.TestCase):
                     self.assertIn("80", diagnostic.call_args.args[0])
                     self.assertNotIn("private", diagnostic.call_args.args[0] + str(caught.exception))
 
+    def test_provider_preflight_reports_missing_setting_names_only(self):
+        with patch.dict(os.environ, {"AI_OPENAI_API_KEY": "secret value", "AI_OPENAI_MODEL": "codex"}, clear=True):
+            with self.assertRaises(pilot.PilotError) as caught:
+                pilot.check_model_settings()
+        self.assertEqual(caught.exception.code, "provider_config")
+        self.assertIn("AI_ANTHROPIC_API_KEY, AI_ANTHROPIC_MODEL", str(caught.exception))
+        self.assertNotIn("secret value", str(caught.exception))
+
+    def test_rate_limit_uses_retry_after_and_quota_has_no_retry(self):
+        for code, retry_after, delays in (
+            ("rate_limit_exceeded", "6", [6]),
+            ("rate_limit_exceeded", "120", []),
+            ("insufficient_quota", "6", []),
+        ):
+            with self.subTest(code=code, retry_after=retry_after):
+                def fail(*args, **kwargs):
+                    response = BytesIO(json.dumps({"error": {"code": code, "message": "private body"}}).encode())
+                    raise pilot.HTTPError("https://example.org", 429, "private status", {"Retry-After": retry_after}, response)
+
+                with patch.object(pilot, "urlopen", side_effect=fail) as fetch, patch.object(pilot.time, "sleep") as sleep:
+                    with self.assertRaises(pilot.ModelAPIError) as caught:
+                        pilot.invoke("https://example.org", {}, {}, "Codex review")
+                self.assertEqual(fetch.call_count, 1 + len(delays))
+                self.assertEqual([call.args[0] for call in sleep.call_args_list], delays)
+                self.assertEqual(caught.exception.detail, f"Codex review · HTTP 429 ({code})")
+                self.assertNotIn("private", str(caught.exception))
+                self.assertEqual(caught.exception.retryable, code != "insufficient_quota")
+
     def test_model_body_read_errors_keep_network_failure_diagnostics(self):
         for error in (IncompleteRead(b"private response"), ConnectionResetError("private response")):
             with self.subTest(error=type(error).__name__):
