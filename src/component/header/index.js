@@ -5,6 +5,7 @@ import { toolbar } from '../toolbar';
 
 import { Clock } from '../clock';
 import { Date } from '../date';
+import { showDate, showTime } from '../date/locale.mjs';
 import { Greeting } from '../greeting';
 import { Transitional } from '../transitional';
 import { Search } from '../search';
@@ -264,7 +265,11 @@ header.item.current = [];
 
 header.item.render = () => {
 
-  const order = state.get.current().header.order;
+  const settings = state.get.current().header;
+  const localeMode = settings.date.localization.mode === 'locale';
+  const combined = localeMode && showDate(settings.date) && showTime(settings.clock);
+  const order = combined ? settings.order.filter(item => item !== 'clock') : settings.order;
+  header.item.current = [];
 
   header.element.clock = new Clock();
 
@@ -288,7 +293,7 @@ header.item.render = () => {
 
           const headerItem = new HeaderItem({
             name: item,
-            child: header.element.clock.clock()
+            child: localeMode ? header.element.date.date() : header.element.clock.clock()
           });
 
           header.item.current.push(headerItem);
@@ -416,7 +421,14 @@ header.item.render = () => {
       // console.log(event);
       // console.log('item:', 'origin', event.oldIndex, 'destination', event.newIndex);
 
-      header.item.mod.move(event.oldIndex, event.newIndex);
+      if (combined) {
+        const visibleOrder = settings.order.filter(item => item !== 'clock');
+        const [moved] = visibleOrder.splice(event.oldIndex, 1);
+        visibleOrder.splice(event.newIndex, 0, moved);
+        settings.order = settings.order.map(item => item === 'clock' ? item : visibleOrder.shift());
+      } else {
+        header.item.mod.move(event.oldIndex, event.newIndex);
+      }
 
       data.save();
 
@@ -435,6 +447,9 @@ header.item.render = () => {
 
 header.item.clear = () => {
 
+  Sortable.get(header.element.header)?.destroy();
+  header.element.clock?.dispose?.();
+  header.element.date?.dispose?.();
   clearChildNode(header.element.header);
 
 };

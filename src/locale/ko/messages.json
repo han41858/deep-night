@@ -1092,7 +1092,7 @@
     "message": "/"
   },
   "menuContentHeaderDateModeLabel": {
-    "message": "날짜 표시 방식"
+    "message": "날짜와 시각 표시 방식"
   },
   "menuContentHeaderDateModeLocale": {
     "message": "로캘"
@@ -1101,13 +1101,28 @@
     "message": "사용자 지정"
   },
   "menuContentHeaderDateLocaleLabel": {
-    "message": "날짜 로캘"
+    "message": "날짜와 시각 로캘"
   },
   "menuContentHeaderDateLocaleSystem": {
     "message": "시스템"
   },
   "menuContentHeaderDateLocaleHelp": {
-    "message": "이 브라우저의 언어를 사용하려면 비워 두세요. ko-KR 또는 en-GB를 입력할 수도 있습니다. 로캘 모드는 브라우저의 날짜 형식을 사용합니다."
+    "message": "브라우저 로캘을 사용하려면 비워 두세요. ko-KR 또는 en-GB를 입력할 수도 있습니다. 로캘 모드는 날짜와 시각을 해당 로캘의 순서로 함께 표시합니다. 길이를 선택하면 표준 형식을, 개별 항목을 선택하면 항목별 표시 설정을 사용합니다. 시각은 로캘의 12·24시간 표기와 초 표시 설정을 따릅니다."
+  },
+  "menuContentHeaderDateLocaleStyle": {
+    "message": "로캘 형식 길이"
+  },
+  "menuContentHeaderDateLocaleStyleFields": {
+    "message": "개별 항목"
+  },
+  "menuContentHeaderDateLocaleStyleShort": {
+    "message": "짧게"
+  },
+  "menuContentHeaderDateLocaleStyleMedium": {
+    "message": "보통"
+  },
+  "menuContentHeaderDateLocaleStyleLong": {
+    "message": "길게"
   },
   "menuContentHeaderDateFormatLabel": {
     "message": "순서"

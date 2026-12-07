@@ -17,15 +17,8 @@ export const Date = function () {
 
   this.now;
 
-  this.bind = {};
-
-  this.bind.tick = () => {
-
-    window.setInterval(() => {
-      this.update();
-    }, 1000);
-
-  };
+  const timer = window.setInterval(() => this.update(), 1000);
+  this.dispose = () => window.clearInterval(timer);
 
   this.element = {
     date: node('div|class:date'),
@@ -254,13 +247,14 @@ export const Date = function () {
   this.update = () => {
 
     this.now = moment();
-    const settings = state.get.current().header.date;
+    const { date: settings, clock } = state.get.current().header;
 
     if (settings.localization.mode === 'locale') {
       clearChildNode(this.element.date);
       const line = document.createElement('span');
       line.className = 'date-locale';
-      for (const part of localeDateParts(this.now.toDate(), settings)) {
+      line.dir = 'auto';
+      for (const part of localeDateParts(this.now.toDate(), settings, undefined, clock)) {
         if (isDateSeparator(part)) {
           const literal = document.createElement('span');
           literal.className = 'date-locale-literal';
@@ -298,7 +292,6 @@ export const Date = function () {
 
   this.update();
 
-  this.bind.tick();
 
   this.date = () => {
     return this.element.date;

@@ -19,6 +19,7 @@ An independent Chrome new tab project based on [nightTab 7.6.0](https://github.c
 - **Chrome tab groups and split view** — Enable tab opening controls for a deepNight group to open its bookmarks as a Chrome tab group, as split tabs, or both. Split options appear on supported Chrome versions when the group has a split pair.
 - **Saved Chrome tab groups** — Use **Add → Save Chrome tab group** to keep the selected group’s tab order and left/right split pairs in one shortcut. Requires Chrome tab split API support.
 - **App language** — Follow the browser language or choose English (UK) or Korean in **Language**. Date formatting has a separate locale setting.
+- **Locale date and time** — Display the date and time together in the browser’s locale order. Choose a standard length or customise individual fields under **Header → Date**.
 
 Cloud Sync is off by default. Local images and file links stay on the device.
 
