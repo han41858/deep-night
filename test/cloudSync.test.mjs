@@ -668,3 +668,41 @@ test('Locale header formats date and time together using native order and three 
     new Intl.DateTimeFormat('ko-KR', { calendar: 'gregory', timeStyle: 'short' }).formatToParts(current));
   assert.deepEqual(localeDateParts(current, date, undefined, hiddenClock), []);
 });
+
+test('a fresh empty bookmark list pulls an existing cloud list without publishing the empty default', async () => {
+  const emptyDefaults = { ...copy(), bookmark: [] };
+  let snapshot = structuredClone(emptyDefaults);
+  const incoming = writer(project(emptyDefaults, emptyDefaults), project(copy(), emptyDefaults));
+  const storage = await pack(deviceA, incoming, {}, emptyDefaults.version);
+  const journal = new Map();
+  let scheduled;
+  let cloudWrites = 0;
+  let reloads = 0;
+  const sync = createCloudSync({
+    defaults: emptyDefaults,
+    local: {
+      getItem: key => journal.get(key) ?? null,
+      setItem: (key, value) => journal.set(key, value)
+    },
+    area: {
+      get: async () => storage,
+      set: async () => { cloudWrites++; }
+    },
+    changes: { addListener() {} },
+    locks: { request: async (_, action) => action() },
+    read: () => snapshot,
+    write: next => { snapshot = next; },
+    busy: () => false,
+    reload: () => { reloads++; },
+    setTimer: callback => { scheduled = callback; },
+    clearTimer: () => { scheduled = undefined; }
+  });
+
+  assert.deepEqual(snapshot.bookmark, []);
+  sync.enable(true);
+  await scheduled();
+  assert.deepEqual(snapshot.bookmark, defaults.bookmark);
+  assert.equal(cloudWrites, 0);
+  assert.equal(reloads, 1);
+  assert.deepEqual(await unpack(storage, { version: emptyDefaults.version }), { [deviceA]: incoming });
+});

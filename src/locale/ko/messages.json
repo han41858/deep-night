@@ -1532,6 +1532,9 @@
   "bookmarkTileControlRemove": {
     "message": "이 바로가기 삭제"
   },
+  "bookmarkEmptyHeadline": {
+    "message": "아직 그룹이나 바로가기가 없습니다"
+  },
   "bookmarkAddHeading": {
     "message": "새 바로가기 추가"
   },

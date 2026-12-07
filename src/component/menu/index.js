@@ -24,7 +24,7 @@ menu.element = {
   frame: null
 };
 
-menu.open = (name) => {
+menu.open = (name, section) => {
 
   const dataNav = menu.navData.find(item => item.name === 'data');
   if (cloudSync && !dataNav.sub.includes('sync')) dataNav.sub.unshift('sync');
@@ -40,6 +40,19 @@ menu.open = (name) => {
   }
 
   menu.element.frame.open();
+
+  if (section) {
+    const content = menu.element.frame.element.content;
+    const target = content.querySelector('#menu-content-item-' + CSS.escape(section));
+    if (target) {
+      content.scrollTop += target.getBoundingClientRect().top - content.getBoundingClientRect().top - content.clientTop;
+      const heading = target.querySelector('h1');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+    }
+  }
 
 };
 

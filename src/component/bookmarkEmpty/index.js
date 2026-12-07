@@ -1,3 +1,5 @@
+import { message } from '../message';
+import { menu } from '../menu';
 import { bookmark } from '../bookmark';
 import { group } from '../group';
 
@@ -12,14 +14,16 @@ export const BookmarkEmpty = function () {
   this.element = {
     empty: node('div|class:bookmark-empty'),
     control: node('div|class:bookmark-empty-control'),
-    headline: node('p:No Groups or Bookmarks|class:bookmark-empty-headline small muted')
+    headline: node('p|class:bookmark-empty-headline small muted')
   };
+
+  this.element.headline.textContent = message.get('bookmarkEmptyHeadline');
 
   this.control = {};
 
   this.control.button = {
     bookmark: new Button({
-      text: 'Add a new Bookmark',
+      text: message.get('bookmarkAddHeading'),
       iconName: 'addBookmark',
       size: 'small',
       func: () => {
@@ -27,11 +31,18 @@ export const BookmarkEmpty = function () {
       }
     }),
     group: new Button({
-      text: 'Add a new Group',
+      text: message.get('groupAddHeading'),
       iconName: 'addGroup',
       size: 'small',
       func: () => {
         group.add.render();
+      }
+    }),
+    restore: new Button({
+      text: message.get('menuNavDataSubNavRestore'),
+      size: 'small',
+      func: () => {
+        menu.open('data', 'restore');
       }
     })
   };
@@ -43,6 +54,8 @@ export const BookmarkEmpty = function () {
     this.element.control.appendChild(this.control.button.group.button);
 
     this.element.control.appendChild(this.control.button.bookmark.button);
+
+    this.element.control.appendChild(this.control.button.restore.button);
 
     this.element.empty.appendChild(this.element.control);
 

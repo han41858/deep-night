@@ -6,7 +6,6 @@ import { layout } from '../layout';
 import { group } from '../group';
 import { pruneSplitPairs, setSplitPartner } from '../group/splitPairs.mjs';
 import { header } from '../header';
-import { bookmarkPreset } from '../bookmarkPreset';
 import { groupAndBookmark } from '../groupAndBookmark';
 
 import { BookmarkTile } from '../bookmarkTile';
@@ -34,7 +33,7 @@ bookmark.element = {
   group: node('div|class:bookmark-group')
 };
 
-bookmark.all = bookmarkPreset.get();
+bookmark.all = [];
 
 bookmark.area = {
   render: () => {

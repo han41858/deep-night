@@ -1,6 +1,5 @@
 import { message } from '../message';
 import { cloudSync, initCloudSync } from '../cloudSync';
-import { bookmarkPreset } from '../bookmarkPreset';
 
 import { state } from '../state';
 import { bookmark } from '../bookmark';
@@ -294,7 +293,7 @@ const defaultSnapshot = () => ({
   [APP_NAME]: true,
   version: version.number,
   state: state.get.default(),
-  bookmark: bookmarkPreset.get()
+  bookmark: []
 });
 
 const saveSnapshot = snapshot => {
