@@ -1,14 +1,14 @@
 import { state } from '../../state';
 
 export const black = {
-  name: 'Black',
-  color: { range: { primary: { h: 0, s: 0 } }, contrast: { start: 0, end: 100 } },
-  accent: { hsl: { h: 0, s: 0, l: 80 }, rgb: { r: 204, g: 204, b: 204 } },
+  name: 'Black (default)',
+  color: state.get.default().theme.color,
+  accent: { hsl: state.get.default().theme.accent.hsl, rgb: state.get.default().theme.accent.rgb },
   font: state.get.default().theme.font,
   background: state.get.default().theme.background,
   radius: state.get.default().theme.radius,
   shadow: state.get.default().theme.shadow,
-  style: 'dark',
+  style: state.get.default().theme.style,
   shade: state.get.default().theme.shade,
   opacity: state.get.default().theme.opacity,
   layout: state.get.default().theme.layout,

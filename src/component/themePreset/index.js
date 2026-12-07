@@ -25,9 +25,9 @@ const themePreset = {};
 
 themePreset.get = () => {
   return [
+    black,
     app,
     nightTab,
-    black,
     white,
     acrid,
     azure,
