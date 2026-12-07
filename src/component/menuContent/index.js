@@ -8,6 +8,7 @@ import { headerSetting } from './headerSetting';
 import { toolbarSetting } from './toolbarSetting';
 import { themeSetting } from './themeSetting';
 import { dataSetting } from './dataSetting';
+import { languageSetting } from './languageSetting';
 import { appSetting } from './appSetting';
 
 import { node } from '../../utility/node';
@@ -132,6 +133,12 @@ export const MenuContent = function({
       let formElement;
 
       switch (this.makeId(activeNavData.name)) {
+
+        case 'language':
+          menuContentItem.appendChild(this.element.header(message.get('menuNavLanguageLabel')));
+          formElement = this.element.form({ indent: true });
+          languageSetting.language(formElement);
+          break;
 
         case 'app':
 
