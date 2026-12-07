@@ -25,9 +25,10 @@ gh api --method PUT repos/han41858/deep-night/rulesets/28919192 \
 - `dev`에 반영하면 테스트와 린트 후 설치 ZIP을 생성합니다. 최초 Actions 실행의 생성 시각을 KST 기준 `YYYYMMdd_HHmmss`로 고정해 ZIP 이름과 manifest 버전에 사용합니다. 설치 ZIP과 배포 후보 아티팩트는 90일간 보관됩니다.
 - **개발 설치 ZIP** 실행의 요약에서 설치용 ZIP을 받아 설치를 확인합니다. 요약에 표시된 `Build artifact: <ID>` 한 줄을 `dev` → `main` PR 본문에 붙입니다.
 - 릴리스 PR은 아티팩트 출처, 성공한 `dev` 실행, 커밋과 소스 트리를 확인하고, 후보 ZIP 구조와 SHA-256을 검증합니다. `main` 머지 후에는 릴리스 후보 출처와 소스 트리를 다시 확인합니다.
-- 머지 후 PR에 연결한 **개발 설치 ZIP** 실행에서 검증한 ZIP을 내려받습니다. [Chrome 웹스토어 개발자 대시보드](https://chrome.google.com/webstore/devconsole)의 deepNight 항목에 업로드하고 심사에 제출합니다.
-- GitHub에 설치 ZIP을 공개할 때는 웹스토어 게시 확인 후 버전 태그와 릴리스를 직접 만들고 같은 ZIP을 첨부합니다.
+- 머지 후 PR에 연결한 **개발 설치 ZIP** 실행에서 검증한 ZIP을 내려받습니다. 업로드 전에 내려받은 ZIP의 SHA-256을 실행 요약에 표시된 값과 대조합니다. [Chrome 웹스토어 개발자 대시보드](https://chrome.google.com/webstore/devconsole)의 deepNight 항목에 업로드하고 심사에 제출합니다.
+- GitHub에 설치 ZIP을 공개할 때는 웹스토어 게시 확인 후 `v<버전>` 태그와 `🚀 deepNight <버전>` 릴리스를 직접 만들고 같은 ZIP을 첨부합니다.
 
 ## 검증 실패 시
 
 - PR을 열어 둔 동안 `dev`가 바뀌면 최신 커밋의 성공한 **개발 설치 ZIP** 실행에서 후보 ID를 가져와 PR 본문의 `Build artifact:` 줄을 갱신합니다.
+- 후보 아티팩트가 만료된 경우 `dev`에서 **개발 설치 ZIP**을 다시 실행하고 새 후보 ID로 릴리스 PR의 `Build artifact:` 줄을 갱신합니다.
