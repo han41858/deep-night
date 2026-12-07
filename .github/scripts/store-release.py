@@ -16,6 +16,7 @@ from zipfile import ZipFile
 
 VERSION = re.compile(r"[0-9]{8}_[0-9]{6}")
 BUNDLE = Path("release-bundle")
+INTENT = Path("release-intent/intent.json")
 
 
 def gh(*args):
@@ -98,13 +99,30 @@ def artifact_pin(body):
 
 def select_candidate():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-    pr = event["pull_request"]
+    target = os.environ["CHECKED_SHA"]
+    if os.environ.get("GITHUB_EVENT_NAME") == "push":
+        check(event["ref"] == "refs/heads/main" and event["after"] == target, "main의 푸시 커밋이 필요합니다")
+        pulls = api(f"repos/{repo()}/commits/{target}/pulls")
+        matches = [pr for pr in pulls if pr["merge_commit_sha"] == target and pr["head"]["ref"] == "dev"
+                   and pr["base"]["ref"] == "main" and (pr["head"].get("repo") or {}).get("full_name") == repo()]
+        if not matches:
+            summary("이 푸시는 dev → main 릴리스 PR 머지에서 발생하지 않았습니다.")
+            output("eligible", "false")
+            return
+        check(len(matches) == 1, "릴리스 PR을 하나로 확인할 수 없습니다")
+        pr = api(f"repos/{repo()}/pulls/{matches[0]['number']}")
+        check(pr["merged"] and pr["merge_commit_sha"] == target
+              and git("rev-parse", f"{target}^2") == pr["head"]["sha"],
+              "dev → main의 두 부모를 가진 머지 커밋이 필요합니다")
+    else:
+        pr = event["pull_request"]
+        if os.environ.get("REQUIRE_DEV_RELEASE") != "true" and pr["head"]["ref"] != "dev":
+            summary("dev 전환 전의 준비 PR입니다.")
+            output("eligible", "false")
+            return
     check(pr["head"]["ref"] == "dev" and pr["base"]["ref"] == "main"
           and pr["head"]["repo"]["full_name"] == repo() == pr["base"]["repo"]["full_name"],
           "이 저장소의 dev → main PR만 배포할 수 있습니다")
-    target = os.environ["CHECKED_SHA"]
-    if event["action"] == "closed":
-        check(pr["merged"] and pr["merge_commit_sha"] == target, "머지된 릴리스 PR이 필요합니다")
     artifact_id = artifact_pin(pr["body"])
     prefix = f"repos/{repo()}/actions"
     artifact = api(f"{prefix}/artifacts/{artifact_id}")
@@ -121,6 +139,7 @@ def select_candidate():
           "현재 dev 커밋에서 성공한 개발 빌드만 사용할 수 있습니다")
     tree = api(f"repos/{repo()}/git/commits/{head}")["tree"]["sha"]
     check(tree == git("rev-parse", f"{target}^{{tree}}"), "머지 결과와 검증한 dev 소스 트리가 다릅니다")
+    output("eligible", "true")
     output("run-id", run_id)
     output("artifact-id", artifact_id)
     output("version", match[1])
@@ -167,25 +186,22 @@ def store_preflight(status, version):
             continue
         check(revision.get("state") not in ("PENDING_REVIEW", "STAGED"), "심사 중 또는 게시 대기 중인 버전이 있습니다")
         channels = revision.get("distributionChannels", [])
+        if not channels and key == "submittedItemRevisionStatus" and revision.get("state") in ("REJECTED", "CANCELLED"):
+            continue
         check(channels and all(chrome_version(channel["crxVersion"]) < chrome_version(version) for channel in channels),
               "웹스토어에 같거나 더 최신인 버전이 있습니다")
 
 
-def deploy(version, head, tree):
-    path, record = read_bundle(version, head, tree)
-    # A rerun may follow an upload whose result was lost. Require dashboard
-    # reconciliation instead of re-uploading or submitting an unknown package.
-    check(os.environ.get("GITHUB_RUN_ATTEMPT") == "1", "재실행 전에 웹스토어 대시보드에서 업로드·제출 상태를 확인하세요")
-    check(api(f"repos/{repo()}/branches/main")["commit"]["sha"] == git("rev-parse", "HEAD"),
-          "main이 갱신됐습니다. 최신 릴리스 후보를 다시 확인하세요")
+def store_session(token=None):
     publisher = os.environ["CWS_PUBLISHER_ID"]
     extension = os.environ["CWS_EXTENSION_ID"]
     check(re.fullmatch(r"[A-Za-z0-9_-]+", publisher) and re.fullmatch(r"[a-p]{32}", extension),
           "웹스토어 게시자 ID 또는 확장 ID를 확인하세요")
-    credentials = {key: os.environ[f"CWS_{key.upper()}"] for key in ("client_id", "client_secret", "refresh_token")}
-    check(all(credentials.values()), "웹스토어 OAuth 설정이 필요합니다")
-    token = request("OAuth", "https://oauth2.googleapis.com/token",
-                    body=urlencode({**credentials, "grant_type": "refresh_token"}).encode())["access_token"]
+    if token is None:
+        credentials = {key: os.environ[f"CWS_{key.upper()}"] for key in ("client_id", "client_secret", "refresh_token")}
+        check(all(credentials.values()), "웹스토어 OAuth 설정이 필요합니다")
+        token = request("OAuth", "https://oauth2.googleapis.com/token",
+                        body=urlencode({**credentials, "grant_type": "refresh_token"}).encode())["access_token"]
     check(re.fullmatch(r"[A-Za-z0-9._~+/-]+={0,2}", token), "OAuth 응답의 토큰 형식 오류")
     print(f"::add-mask::{token}", flush=True)
     headers = {"Authorization": f"Bearer {token}"}
@@ -198,9 +214,69 @@ def deploy(version, head, tree):
         return result
 
     url = f"{origin}/v2/{resource}"
+    return checked_request, headers, resource, origin, url
+
+
+def verify_main():
+    check(api(f"repos/{repo()}/branches/main")["commit"]["sha"] == git("rev-parse", "HEAD"),
+          "main이 갱신됐습니다. 최신 릴리스 후보를 확인하세요")
+
+
+def submitted_state(status, version):
+    for key, states in (
+        ("publishedItemRevisionStatus", ("PUBLISHED", "PUBLISHED_TO_TESTERS")),
+        ("submittedItemRevisionStatus", ("PENDING_REVIEW",)),
+    ):
+        revision = status.get(key) or {}
+        channels = revision.get("distributionChannels") or []
+        if (revision.get("state") in states and channels
+                and all(chrome_version(channel["crxVersion"]) == chrome_version(version) for channel in channels)):
+            return revision["state"]
+    return None
+
+
+def prepare_store(version, head, tree, artifact_id):
+    _, record = read_bundle(version, head, tree)
+    checkpoint = {**record, "artifact_id": artifact_id, "target": git("rev-parse", "HEAD"),
+                  "publisher": os.environ["CWS_PUBLISHER_ID"], "extension": os.environ["CWS_EXTENSION_ID"]}
+    run_id = os.environ["GITHUB_RUN_ID"]
+    with TemporaryDirectory() as temp:
+        artifacts = api(f"repos/{repo()}/actions/runs/{run_id}/artifacts?name=store-upload-intent")
+        matches = [entry for entry in artifacts["artifacts"] if entry["name"] == "store-upload-intent"]
+        check(len(matches) <= 1, "업로드 기록이 중복되었습니다")
+        if matches:
+            check(not matches[0]["expired"], "업로드 기록이 만료됐습니다. 대시보드를 확인하세요")
+            gh("run", "download", run_id, "--repo", repo(), "--name", "store-upload-intent", "--dir", temp)
+            saved = json.loads((Path(temp) / "intent.json").read_text())
+            check(saved == checkpoint, "이전 실행 이후 승인된 배포 후보 또는 스토어 항목이 바뀌었습니다")
+
+    checked_request, headers, _, _, url = store_session()
     status = checked_request("상태 조회", url + ":fetchStatus", headers=headers)
     number = version_number(version)
+    if matches:
+        state = submitted_state(status, number)
+        check(state, "이전 업로드의 제출 상태를 확인할 수 없습니다. 대시보드를 확인하세요")
+        output("state", state)
+        summary(f"기존 Chrome 웹스토어 제출 확인: `{state}`")
+        return
+
+    verify_main()
     store_preflight(status, number)
+    token_file = Path(os.environ["RUNNER_TEMP"]) / "deepnight-store-token"
+    with os.fdopen(os.open(token_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
+        file.write(headers["Authorization"].removeprefix("Bearer "))
+    INTENT.parent.mkdir()
+    INTENT.write_text(json.dumps(checkpoint) + "\n")
+    output("upload", "true")
+
+
+def deploy(version, head, tree):
+    path, record = read_bundle(version, head, tree)
+    token_file = Path(os.environ["RUNNER_TEMP"]) / "deepnight-store-token"
+    token = token_file.read_text()
+    token_file.unlink()
+    checked_request, headers, resource, origin, url = store_session(token)
+    number = version_number(version)
     upload_headers = {**headers, "Content-Type": "application/zip"}
     blob = path.read_bytes()
     check(hashlib.sha256(blob).hexdigest() == record["sha256"], "업로드 ZIP의 SHA-256 불일치")
@@ -225,26 +301,41 @@ def deploy(version, head, tree):
     output("state", state)
 
 
-def publish_release(version, store_state):
+def publish_release(version, head, tree, store_state):
+    check(store_state == "PUBLISHED", "Chrome 웹스토어 공개 게시 확인이 필요합니다")
+    path, _ = read_bundle(version, head, tree)
     number = version_number(version)
     tag = f"v{version}"
-    filename = f"deepNight_{version}.zip"
     refs = f"repos/{repo()}/git"
     commit = git("rev-parse", "HEAD")
-    tag_object = json.loads(gh("api", "--method", "POST", f"{refs}/tags",
-                               "-f", f"tag={tag}", "-f", f"message=🔖 deepNight {version}",
-                               "-f", f"object={commit}", "-f", "type=commit"))
-    gh("api", "--method", "POST", f"{refs}/refs", "-f", f"ref=refs/tags/{tag}", "-f", f"sha={tag_object['sha']}")
-    gh("release", "create", tag, str(BUNDLE / filename), "--repo", repo(), "--verify-tag", "--latest",
-       "--title", f"🚀 deepNight {version}", "--notes", f"Chrome 웹스토어 {number} · {store_state}")
-    current = json.loads(gh("release", "view", tag, "--repo", repo(), "--json", "assets,isDraft"))
-    check(not current["isDraft"] and any(
-        asset["name"] == filename and asset["size"] == (BUNDLE / filename).stat().st_size
-        for asset in current["assets"]), "새 릴리스 ZIP을 확인할 수 없습니다")
+    matches = [item for item in api(f"{refs}/matching-refs/tags/{tag}") if item["ref"] == f"refs/tags/{tag}"]
+    if matches:
+        obj = matches[0]["object"]
+        if obj["type"] == "tag":
+            obj = api(f"{refs}/tags/{obj['sha']}")["object"]
+        check(obj["type"] == "commit" and obj["sha"] == commit, "같은 태그가 다른 커밋을 가리킵니다")
+    else:
+        tag_object = json.loads(gh("api", "--method", "POST", f"{refs}/tags",
+                                   "-f", f"tag={tag}", "-f", f"message=🔖 deepNight {version}",
+                                   "-f", f"object={commit}", "-f", "type=commit"))
+        gh("api", "--method", "POST", f"{refs}/refs", "-f", f"ref=refs/tags/{tag}", "-f", f"sha={tag_object['sha']}")
+    entries = json.loads(gh("release", "list", "--repo", repo(), "--limit", "100", "--json", "tagName,isDraft,isPrerelease"))
+    check(not any(re.fullmatch(r"v[0-9]{8}_[0-9]{6}", entry["tagName"]) and entry["tagName"] > tag
+                  and not entry["isDraft"] and not entry["isPrerelease"] for entry in entries),
+          "더 최신 GitHub 릴리스가 있습니다")
+    if not any(entry["tagName"] == tag for entry in entries):
+        gh("release", "create", tag, "--repo", repo(), "--verify-tag", "--draft",
+           "--title", f"🚀 deepNight {version}", "--notes", f"Chrome 웹스토어 {number} · {store_state}")
+    current = json.loads(gh("release", "view", tag, "--repo", repo(), "--json", "assets,isDraft,isPrerelease"))
+    check(not current["isPrerelease"], "같은 버전이 별도의 프리릴리스에 사용 중입니다")
+    if not any(asset["name"] == path.name for asset in current["assets"]):
+        check(current["isDraft"], "이미 공개된 릴리스에 검증된 ZIP이 없습니다")
+        gh("release", "upload", tag, str(path), "--repo", repo())
     with TemporaryDirectory() as directory:
-        gh("release", "download", tag, "--repo", repo(), "--pattern", filename, "--dir", directory)
-        check((Path(directory) / filename).read_bytes() == (BUNDLE / filename).read_bytes(),
-              "GitHub에서 받은 ZIP이 원본과 다릅니다")
+        gh("release", "download", tag, "--repo", repo(), "--pattern", path.name, "--dir", directory)
+        check((Path(directory) / path.name).read_bytes() == path.read_bytes(), "GitHub에서 받은 ZIP이 원본과 다릅니다")
+    if current["isDraft"]:
+        gh("release", "edit", tag, "--repo", repo(), "--draft=false", "--latest")
     releases = json.loads(gh("release", "list", "--repo", repo(), "--limit", "100", "--json", "tagName,isDraft,isPrerelease"))
     for entry in releases:
         old = entry["tagName"]
@@ -260,7 +351,7 @@ if __name__ == "__main__":
     try:
         command, *args = sys.argv[1:]
         commands = {"version": build_version, "bundle": build_bundle, "select": select_candidate,
-                    "verify": read_bundle, "deploy": deploy, "release": publish_release}
+                    "verify": read_bundle, "prepare-store": prepare_store, "deploy": deploy, "release": publish_release}
         commands[command](*args)
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:
         if type(error) is ValueError:

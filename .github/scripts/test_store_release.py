@@ -83,3 +83,74 @@ class ReleaseTests(unittest.TestCase):
                     responses[f"{prefix}/workflows/20"]["path"] = ".github/workflows/other.yml"
                     with self.assertRaisesRegex(ValueError, "개발 빌드"):
                         release.select_candidate()
+
+    def test_push_ignores_unrelated_main_updates_and_rejects_non_dev_merge_parent(self):
+        repo = "han41858/deep-night"
+        pr = {"number": 9, "merge_commit_sha": "merged", "merged": True,
+              "head": {"ref": "dev", "sha": "dev-head", "repo": {"full_name": repo}},
+              "base": {"ref": "main", "repo": {"full_name": repo}}}
+        with TemporaryDirectory() as temp:
+            event = Path(temp) / "event.json"
+            event.write_text(json.dumps({"ref": "refs/heads/main", "after": "merged"}))
+            env = {"GITHUB_EVENT_PATH": str(event), "GITHUB_REPOSITORY": repo,
+                   "CHECKED_SHA": "merged", "GITHUB_EVENT_NAME": "push"}
+            with patch.dict(os.environ, env), patch.object(release, "output") as output:
+                with patch.object(release, "api", return_value=[]), patch.object(release, "summary"):
+                    release.select_candidate()
+                    output.assert_called_once_with("eligible", "false")
+                with patch.object(release, "api", side_effect=[[pr], pr]), patch.object(release, "git", return_value="other"):
+                    with self.assertRaisesRegex(ValueError, "두 부모"):
+                        release.select_candidate()
+
+    def test_known_submission_can_resume_but_ambiguous_upload_cannot(self):
+        version = "20261207_092005"
+        record = {"version": version, "head": "dev", "tree": "tree", "sha256": "checksum"}
+        env = {"CWS_PUBLISHER_ID": "publisher", "CWS_EXTENSION_ID": "extension", "GITHUB_RUN_ID": "42",
+               "GITHUB_REPOSITORY": "han41858/deep-night"}
+        checkpoint = {**record, "artifact_id": "25", "target": "merged",
+                      "publisher": "publisher", "extension": "extension"}
+
+        def download(*args):
+            (Path(args[-1]) / "intent.json").write_text(json.dumps(checkpoint))
+
+        with patch.dict(os.environ, env), patch.object(release, "read_bundle", return_value=(None, record)):
+            with patch.object(release, "git", return_value="merged"), patch.object(release, "gh", side_effect=download):
+                with patch.object(release, "api", return_value={"artifacts": [
+                    {"name": "store-upload-intent", "expired": False},
+                ]}), patch.object(release, "summary"), patch.object(release, "output") as output:
+                    with patch.object(release, "store_session", return_value=(lambda *a, **kw: {}, {}, None, None, "url")):
+                        with self.assertRaisesRegex(ValueError, "이전 업로드"):
+                            release.prepare_store(version, "dev", "tree", "25")
+                    status = {"publishedItemRevisionStatus": {"state": "PUBLISHED",
+                              "distributionChannels": [{"crxVersion": "2026.1207.920.5"}]}}
+                    with patch.object(release, "store_session", return_value=(lambda *a, **kw: status, {}, None, None, "url")):
+                        release.prepare_store(version, "dev", "tree", "25")
+                        output.assert_called_once_with("state", "PUBLISHED")
+
+    def test_existing_tag_and_verified_zip_allow_release_job_retry(self):
+        version = "20261207_092005"
+        tag = f"v{version}"
+        entry = {"tagName": tag, "isDraft": False, "isPrerelease": False}
+        with TemporaryDirectory() as temp:
+            asset = Path(temp) / f"deepNight_{version}.zip"
+            asset.write_bytes(b"verified archive")
+
+            def run_gh(*args):
+                command = args[:2]
+                if command == ("release", "list"):
+                    return json.dumps([entry])
+                if command == ("release", "view"):
+                    return json.dumps({**entry, "assets": [{"name": asset.name}]})
+                if command == ("release", "download"):
+                    (Path(args[-1]) / asset.name).write_bytes(asset.read_bytes())
+                    return ""
+                self.fail(f"Unexpected write: {command}")
+
+            env = {"GITHUB_REPOSITORY": "han41858/deep-night"}
+            match = {"ref": f"refs/tags/{tag}", "object": {"type": "commit", "sha": "merged"}}
+            with patch.dict(os.environ, env), patch.object(release, "read_bundle", return_value=(asset, {})):
+                with patch.object(release, "api", return_value=[match]), patch.object(release, "git", return_value="merged"):
+                    with patch.object(release, "summary"), patch.object(release, "gh", side_effect=run_gh):
+                        release.publish_release(version, "dev", "tree", "PUBLISHED")
+                        with self.assertRaisesRegex(ValueError, "공개 게시"):
+                            release.publish_release(version, "dev", "tree", "PENDING_REVIEW")

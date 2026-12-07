@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     name: 검증된 개발 ZIP 확인
-    if: github.repository_id == '1483678334' && !github.event.pull_request.draft && github.head_ref == 'dev' && github.event.pull_request.head.repo.id == github.event.repository.id
+    if: github.repository_id == '1483678334'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -24,8 +24,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CHECKED_SHA: ${{ github.sha }}
+          REQUIRE_DEV_RELEASE: ${{ github.event.repository.default_branch == 'dev' || vars.CWS_DEPLOY_ENABLED == 'true' }}
         run: python3 .github/scripts/store-release.py select
       - name: 검증용 개발 후보 복원
+        if: steps.candidate.outputs.eligible == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           artifact-ids: ${{ steps.candidate.outputs.artifact-id }}
@@ -34,6 +36,7 @@ jobs:
           path: release-bundle
           merge-multiple: true
       - name: ZIP 구조와 체크섬 대조
+        if: steps.candidate.outputs.eligible == 'true'
         env:
           VERSION: ${{ steps.candidate.outputs.version }}
           SOURCE_SHA: ${{ steps.candidate.outputs.head }}
