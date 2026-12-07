@@ -7,9 +7,8 @@ import { bookmarkSetting } from './bookmarkSetting';
 import { headerSetting } from './headerSetting';
 import { toolbarSetting } from './toolbarSetting';
 import { themeSetting } from './themeSetting';
-import { languageSetting } from './languageSetting';
 import { dataSetting } from './dataSetting';
-import { supportSetting } from './supportSetting';
+import { languageSetting } from './languageSetting';
 import { appSetting } from './appSetting';
 
 import { node } from '../../utility/node';
@@ -136,23 +135,9 @@ export const MenuContent = function({
       switch (this.makeId(activeNavData.name)) {
 
         case 'language':
-
-          menuContentItem.appendChild(this.element.header(message.get(`menuNav${uppercaseFirstLetter(activeNavData.name)}Label`)));
-
+          menuContentItem.appendChild(this.element.header(message.get('menuNavLanguageLabel')));
           formElement = this.element.form({ indent: true });
-
-          languageSetting[this.makeId(activeNavData.name)](formElement);
-
-          break;
-
-        case 'support':
-
-          menuContentItem.appendChild(this.element.header(message.get(`menuNav${uppercaseFirstLetter(activeNavData.name)}Label`)));
-
-          formElement = this.element.form({ indent: true });
-
-          supportSetting[this.makeId(activeNavData.name)](formElement);
-
+          languageSetting.language(formElement);
           break;
 
         case 'app':

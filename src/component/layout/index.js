@@ -1,4 +1,5 @@
 import { state } from '../state';
+import { message } from '../message';
 
 import { node } from '../../utility/node';
 import { clearChildNode } from '../../utility/clearChildNode';
@@ -244,7 +245,7 @@ layout.title = {
 
     } else {
 
-      title.textContent = 'New Tab';
+      title.textContent = message.get('menuContentLayoutPageTitlePlaceholder');
 
     }
 

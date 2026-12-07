@@ -15,7 +15,6 @@ menu.navData = [
   { name: 'toolbar', active: false, overscroll: true, sub: ['size', 'location', 'position', 'controls'] },
   { name: 'data', active: false, overscroll: true, sub: ['restore', 'backup', 'clear'] },
   { name: 'language', active: false, overscroll: false },
-  { name: 'support', active: false, overscroll: false },
   { name: 'app', active: false, overscroll: false }
 ];
 

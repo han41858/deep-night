@@ -1,0 +1,2183 @@
+{
+  "appName": {
+    "message": "deepNight"
+  },
+  "appShortName": {
+    "message": "deepNight"
+  },
+  "appDescription": {
+    "message": "바로가기, 그룹, 테마를 꾸미고 클라우드 동기화(Cloud Sync)를 선택적으로 사용할 수 있는 Chrome 새 탭입니다."
+  },
+  "menuNavDebugLabel": {
+    "message": "디버그"
+  },
+  "menuNavDebugSubNavShowcase": {
+    "message": "미리 보기"
+  },
+  "menuNavDebugSubNavBookmark": {
+    "message": "바로가기"
+  },
+  "menuNavThemeLabel": {
+    "message": "테마"
+  },
+  "menuNavThemeSubNavPreset": {
+    "message": "프리셋"
+  },
+  "menuNavThemeSubNavSaved": {
+    "message": "저장한 테마"
+  },
+  "menuNavThemeSubNavStyle": {
+    "message": "스타일"
+  },
+  "menuNavThemeSubNavColor": {
+    "message": "색상"
+  },
+  "menuNavThemeSubNavAccent": {
+    "message": "강조색"
+  },
+  "menuNavThemeSubNavFont": {
+    "message": "글꼴"
+  },
+  "menuNavThemeSubNavRadius": {
+    "message": "모서리"
+  },
+  "menuNavThemeSubNavShadow": {
+    "message": "그림자"
+  },
+  "menuNavThemeSubNavShade": {
+    "message": "음영"
+  },
+  "menuNavThemeSubNavOpacity": {
+    "message": "불투명도"
+  },
+  "menuNavThemeSubNavBackground": {
+    "message": "배경"
+  },
+  "menuNavThemeSubNavLayout": {
+    "message": "레이아웃"
+  },
+  "menuNavThemeSubNavHeader": {
+    "message": "헤더"
+  },
+  "menuNavThemeSubNavBookmark": {
+    "message": "바로가기"
+  },
+  "menuNavLayoutLabel": {
+    "message": "레이아웃"
+  },
+  "menuNavLayoutSubNavScaling": {
+    "message": "크기 조절"
+  },
+  "menuNavLayoutSubNavArea": {
+    "message": "영역"
+  },
+  "menuNavLayoutSubNavPadding": {
+    "message": "여백"
+  },
+  "menuNavLayoutSubNavGutter": {
+    "message": "간격"
+  },
+  "menuNavLayoutSubNavAlignment": {
+    "message": "정렬"
+  },
+  "menuNavLayoutSubNavPage": {
+    "message": "페이지"
+  },
+  "menuNavHeaderLabel": {
+    "message": "헤더"
+  },
+  "menuNavHeaderSubNavAlignment": {
+    "message": "정렬"
+  },
+  "menuNavHeaderSubNavGreeting": {
+    "message": "인사말"
+  },
+  "menuNavHeaderSubNavTransitional": {
+    "message": "연결 문구"
+  },
+  "menuNavHeaderSubNavClock": {
+    "message": "시계"
+  },
+  "menuNavHeaderSubNavDate": {
+    "message": "날짜"
+  },
+  "menuNavHeaderSubNavSearch": {
+    "message": "검색"
+  },
+  "menuNavBookmarkLabel": {
+    "message": "바로가기"
+  },
+  "menuNavBookmarkSubNavGeneral": {
+    "message": "일반"
+  },
+  "menuNavBookmarkSubNavStyle": {
+    "message": "스타일"
+  },
+  "menuNavBookmarkSubNavOrientation": {
+    "message": "방향"
+  },
+  "menuNavBookmarkSubNavSort": {
+    "message": "정렬 순서"
+  },
+  "menuNavGroupLabel": {
+    "message": "그룹"
+  },
+  "menuNavGroupSubNavAlignment": {
+    "message": "정렬"
+  },
+  "menuNavGroupSubNavName": {
+    "message": "이름"
+  },
+  "menuNavGroupSubNavCollapse": {
+    "message": "접기"
+  },
+  "menuNavGroupSubNavToolbar": {
+    "message": "도구 모음"
+  },
+  "menuNavToolbarLabel": {
+    "message": "도구 모음"
+  },
+  "menuNavToolbarSubNavSize": {
+    "message": "크기"
+  },
+  "menuNavToolbarSubNavLocation": {
+    "message": "배치"
+  },
+  "menuNavToolbarSubNavPosition": {
+    "message": "위치"
+  },
+  "menuNavToolbarSubNavControls": {
+    "message": "컨트롤"
+  },
+  "menuNavDataLabel": {
+    "message": "데이터"
+  },
+  "menuNavDataSubNavSync": {
+    "message": "클라우드 동기화"
+  },
+  "cloudSyncEnable": {
+    "message": "클라우드 동기화 사용"
+  },
+  "cloudSyncHelp": {
+    "message": "각 기기에서 같은 Chrome 계정을 사용하고 확장 프로그램 동기화를 켜세요. 로컬 이미지와 임시 설정은 이 기기에 남습니다."
+  },
+  "cloudSyncStatusOff": {
+    "message": "클라우드 동기화가 꺼져 있습니다. 기기와 클라우드의 데이터는 보존됩니다."
+  },
+  "cloudSyncStatusPending": {
+    "message": "클라우드 동기화로 확인할 변경 사항이 있습니다."
+  },
+  "cloudSyncStatusWaiting": {
+    "message": "받은 변경 사항을 적용하려면 설정, 대화상자 또는 검색창을 닫으세요."
+  },
+  "cloudSyncStatusSynced": {
+    "message": "변경 사항이 Chrome 저장소에 저장되었습니다. Chrome이 다른 기기로 전달합니다."
+  },
+  "cloudSyncStatusConflict": {
+    "message": "충돌한 변경 사항을 복구용 백업에 저장했습니다."
+  },
+  "cloudSyncStatusQuota": {
+    "message": "Chrome Sync 저장 공간 또는 쓰기 한도에 도달했습니다. 변경 사항은 이 기기에 저장되었으며 다시 시도합니다."
+  },
+  "cloudSyncStatusError": {
+    "message": "클라우드 동기화를 완료하지 못했습니다. 변경 사항은 이 기기에 저장되었으며 다시 시도합니다."
+  },
+  "cloudSyncStatusChoose": {
+    "message": "이 기기와 Chrome Sync 모두에 설정이 있습니다. 사용할 설정을 선택하세요."
+  },
+  "cloudSyncUseCloud": {
+    "message": "클라우드 설정 사용"
+  },
+  "cloudSyncUseDevice": {
+    "message": "이 기기의 변경 사항 업로드"
+  },
+  "cloudSyncStatusDegraded": {
+    "message": "일부 클라우드 동기화 레코드를 사용할 수 없습니다. 호환되는 레코드는 계속 동기화할 수 있습니다."
+  },
+  "cloudSyncStatusLocalQuota": {
+    "message": "기기 저장 공간이 가득 찼습니다. 이전 클라우드 동기화 백업을 다운로드하고 삭제한 뒤 다시 시도하세요."
+  },
+  "cloudSyncClearWarning": {
+    "message": "이 기기만 초기화하고 클라우드 동기화를 끕니다. 클라우드 동기화를 다시 켜서 클라우드 설정을 가져올 수 있습니다."
+  },
+  "cloudSyncBackup": {
+    "message": "복구용 백업"
+  },
+  "cloudSyncPrevious": {
+    "message": "마지막으로 받은 변경 사항 적용 전"
+  },
+  "cloudSyncRemoveBackup": {
+    "message": "백업 삭제"
+  },
+  "cloudSyncConfirmRemoveBackup": {
+    "message": "선택한 복구용 백업을 이 기기에서 삭제할까요?"
+  },
+  "cloudSyncDownload": {
+    "message": "백업 다운로드"
+  },
+  "menuNavDataSubNavRestore": {
+    "message": "복원"
+  },
+  "menuNavDataSubNavBackup": {
+    "message": "백업"
+  },
+  "menuNavDataSubNavClear": {
+    "message": "초기화"
+  },
+  "menuNavLanguageLabel": {
+    "message": "언어"
+  },
+  "menuNavSupportLabel": {
+    "message": "지원"
+  },
+  "menuNavCoffeeLabel": {
+    "message": "커피"
+  },
+  "menuNavAppLabel": {
+    "message": "{appName}"
+  },
+  "menuContentThemePresetHelperPara1": {
+    "message": "프리셋을 적용하면 현재 색상, 강조색, 글꼴, 스타일, 모서리, 그림자, 음영과 배경 설정이 바뀝니다."
+  },
+  "menuContentThemeSavedHelperPara1": {
+    "message": "테마를 저장하면 현재 색상, 강조색, 글꼴, 스타일, 불투명도, 모서리, 그림자, 음영과 배경이 저장됩니다."
+  },
+  "menuContentThemeSavedSave": {
+    "message": "현재 테마 저장"
+  },
+  "menuContentThemeSavedEdit": {
+    "message": "저장한 테마 편집"
+  },
+  "menuContentThemeStyleDarkLabel": {
+    "message": "다크 모드"
+  },
+  "menuContentThemeStyleLightLabel": {
+    "message": "라이트 모드"
+  },
+  "menuContentThemeStyleAutomaticLabel": {
+    "message": "자동"
+  },
+  "menuContentThemeStyleAutomaticDescription": {
+    "message": "시스템의 라이트 또는 다크 모드를 따릅니다."
+  },
+  "menuContentThemeColorShadeHelperPara1": {
+    "message": "배경, 바로가기와 대화상자에는 왼쪽 색조가 적용됩니다."
+  },
+  "menuContentThemeColorShadeHelperPara2": {
+    "message": "텍스트와 양식 요소에는 오른쪽 색조가 적용됩니다."
+  },
+  "menuContentThemeColorShadeHelperPara3": {
+    "message": "밝은 화면을 원하면 라이트 모드에서 기본 색상을 고르세요. 어두운 화면에는 다크 모드를 사용하세요."
+  },
+  "menuContentThemeColorRangePrimaryH": {
+    "message": "기본 색상"
+  },
+  "menuContentThemeColorRangePrimaryS": {
+    "message": "채도"
+  },
+  "menuContentThemeColorContrastLabel": {
+    "message": "대비 범위"
+  },
+  "menuContentThemeColorContrastLeft": {
+    "message": "대비 시작점"
+  },
+  "menuContentThemeColorContrastRight": {
+    "message": "대비 끝점"
+  },
+  "menuContentThemeColorContrastHelperPara1": {
+    "message": "대비 조절점을 서로 가까이 두면 부드러운 색감이 됩니다."
+  },
+  "menuContentThemeColorContrastHelperPara2": {
+    "message": "대비 조절점을 멀리 두면 선명한 색감이 됩니다."
+  },
+  "menuContentThemeAccentPresetColorGrey": {
+    "message": "회색"
+  },
+  "menuContentThemeAccentPresetColorRed": {
+    "message": "빨간색"
+  },
+  "menuContentThemeAccentPresetColorOrange": {
+    "message": "주황색"
+  },
+  "menuContentThemeAccentPresetColorYellow": {
+    "message": "노란색"
+  },
+  "menuContentThemeAccentPresetColorLime": {
+    "message": "연두색"
+  },
+  "menuContentThemeAccentPresetColorGreen": {
+    "message": "초록색"
+  },
+  "menuContentThemeAccentPresetColorAqua": {
+    "message": "물빛"
+  },
+  "menuContentThemeAccentPresetColorCyan": {
+    "message": "청록색"
+  },
+  "menuContentThemeAccentPresetColorTeal": {
+    "message": "짙은 청록색"
+  },
+  "menuContentThemeAccentPresetColorBlue": {
+    "message": "파란색"
+  },
+  "menuContentThemeAccentPresetColorPurple": {
+    "message": "보라색"
+  },
+  "menuContentThemeAccentPresetColorMagenta": {
+    "message": "자홍색"
+  },
+  "menuContentThemeAccentPresetColorFuchsia": {
+    "message": "선홍색"
+  },
+  "menuContentThemeAccentPresetModifierLightLevel3": {
+    "message": "가장 밝게"
+  },
+  "menuContentThemeAccentPresetModifierLightLevel2": {
+    "message": "매우 밝게"
+  },
+  "menuContentThemeAccentPresetModifierLightLevel1": {
+    "message": "밝게"
+  },
+  "menuContentThemeAccentPresetModifierDarkLevel3": {
+    "message": "가장 어둡게"
+  },
+  "menuContentThemeAccentPresetModifierDarkLevel2": {
+    "message": "매우 어둡게"
+  },
+  "menuContentThemeAccentPresetModifierDarkLevel1": {
+    "message": "어둡게"
+  },
+  "menuContentThemeAccentColor": {
+    "message": "강조색"
+  },
+  "menuContentThemeAccentRandomActive": {
+    "message": "페이지를 열거나 새로고침할 때 무작위 강조색 적용"
+  },
+  "menuContentThemeAccentRandomStyleAny": {
+    "message": "제한 없음"
+  },
+  "menuContentThemeAccentRandomStyleLight": {
+    "message": "밝은 색"
+  },
+  "menuContentThemeAccentRandomStyleDark": {
+    "message": "어두운 색"
+  },
+  "menuContentThemeAccentRandomStylePastel": {
+    "message": "파스텔 색"
+  },
+  "menuContentThemeAccentRandomStyleSaturated": {
+    "message": "채도 높은 색"
+  },
+  "menuContentThemeAccentRandomRandomise": {
+    "message": "지금 무작위로 변경"
+  },
+  "menuContentThemeAccentCycleActive": {
+    "message": "강조색 색조 자동 변경"
+  },
+  "menuContentThemeAccentCycleSpeed": {
+    "message": "변경 간격"
+  },
+  "menuContentThemeAccentCycleStep": {
+    "message": "변경 단계"
+  },
+  "menuContentThemeAccentCycleAlert": {
+    "message": "강조색을 너무 빠르게 바꾸면 성능에 영향을 줄 수 있습니다."
+  },
+  "menuContentThemeAccentCycleHelperPara1": {
+    "message": "강조색이 회색 또는 검은색이면 색조를 자동으로 변경할 수 없습니다."
+  },
+  "menuContentThemeFontDisplayNameLabel": {
+    "message": "표시 글꼴"
+  },
+  "menuContentThemeFontDisplayNamePlaceholder": {
+    "message": "Google Fonts 글꼴 이름"
+  },
+  "menuContentThemeFontDisplayNameHelperPara1": {
+    "message": "Google Fonts 글꼴로 시계, 날짜, 그룹 이름과 바로가기 문자를 꾸밀 수 있습니다."
+  },
+  "menuContentThemeFontDisplayNameHelperLink": {
+    "message": "Google Fonts에서 찾기"
+  },
+  "menuContentThemeFontDisplayNameHelperPara2": {
+    "message": "대문자와 공백을 포함해 Google Fonts에 표시된 이름을 그대로 입력하세요. 예: Fredoka One, Kanit"
+  },
+  "menuContentThemeFontDisplayNameHelperPara3": {
+    "message": "기본 글꼴인 Fjalla One을 사용하려면 비워 두세요."
+  },
+  "menuContentThemeFontDisplayWeightLabel": {
+    "message": "글꼴 굵기"
+  },
+  "menuContentThemeFontDisplayWeightLight": {
+    "message": "가는 글씨"
+  },
+  "menuContentThemeFontDisplayWeightRegular": {
+    "message": "보통"
+  },
+  "menuContentThemeFontDisplayWeightBold": {
+    "message": "굵은 글씨"
+  },
+  "menuContentThemeFontDisplayWeightHelperPara1": {
+    "message": "지원하는 굵기는 글꼴마다 다릅니다. Google Fonts에서 확인하세요."
+  },
+  "menuContentThemeFontDisplayStyleNormal": {
+    "message": "일반"
+  },
+  "menuContentThemeFontDisplayStyleItalic": {
+    "message": "기울임"
+  },
+  "menuContentThemeFontUiNameLabel": {
+    "message": "인터페이스 글꼴"
+  },
+  "menuContentThemeFontUiNamePlaceholder": {
+    "message": "Google Fonts 글꼴 이름"
+  },
+  "menuContentThemeFontUiNameHelperPara1": {
+    "message": "Google Fonts 글꼴로 바로가기 이름, URL과 양식 요소를 꾸밀 수 있습니다."
+  },
+  "menuContentThemeFontUiNameHelperLink": {
+    "message": "Google Fonts에서 찾기"
+  },
+  "menuContentThemeFontUiNameHelperPara2": {
+    "message": "대문자와 공백을 포함해 Google Fonts에 표시된 이름을 그대로 입력하세요. 예: Roboto, Source Sans Pro, Noto Sans"
+  },
+  "menuContentThemeFontUiNameHelperPara3": {
+    "message": "기본 글꼴인 Open Sans를 사용하려면 비워 두세요."
+  },
+  "menuContentThemeFontUiWeightLabel": {
+    "message": "글꼴 굵기"
+  },
+  "menuContentThemeFontUiWeightLight": {
+    "message": "가는 글씨"
+  },
+  "menuContentThemeFontUiWeightRegular": {
+    "message": "보통"
+  },
+  "menuContentThemeFontUiWeightBold": {
+    "message": "굵은 글씨"
+  },
+  "menuContentThemeFontUiWeightHelperPara1": {
+    "message": "지원하는 굵기는 글꼴마다 다릅니다. Google Fonts에서 확인하세요."
+  },
+  "menuContentThemeFontUiStyleNormal": {
+    "message": "일반"
+  },
+  "menuContentThemeFontUiStyleItalic": {
+    "message": "기울임"
+  },
+  "menuContentThemeRadius": {
+    "message": "모서리 둥글기"
+  },
+  "menuContentThemeShadow": {
+    "message": "그림자 크기"
+  },
+  "menuContentThemeShadeOpacity": {
+    "message": "음영 불투명도"
+  },
+  "menuContentThemeShadeBlurLabel": {
+    "message": "음영 흐림"
+  },
+  "menuContentThemeShadeBlurHelperPara1": {
+    "message": "일부 브라우저에서는 지원되지 않습니다."
+  },
+  "menuContentThemeOpacityGeneralLabel": {
+    "message": "전체 불투명도"
+  },
+  "menuContentThemeOpacityGeneralHelperPara1": {
+    "message": "검색창, 바로가기, 그룹 컨트롤과 도구 모음의 불투명도를 변경합니다."
+  },
+  "menuContentThemeOpacityGeneralHelperPara2": {
+    "message": "각 바로가기를 편집할 때도 불투명도를 바꿀 수 있습니다."
+  },
+  "menuContentThemeOpacityToolbar": {
+    "message": "도구 모음"
+  },
+  "menuContentThemeOpacityBookmark": {
+    "message": "바로가기"
+  },
+  "menuContentThemeOpacitySearch": {
+    "message": "검색창"
+  },
+  "menuContentThemeOpacityGroupToolbar": {
+    "message": "그룹 도구 모음"
+  },
+  "menuContentThemeBackgroundTypeThemeLabel": {
+    "message": "테마 배경"
+  },
+  "menuContentThemeBackgroundTypeThemeDescription": {
+    "message": "테마에 지정된 배경색을 사용합니다."
+  },
+  "menuContentThemeBackgroundTypeAccentLabel": {
+    "message": "강조색 배경"
+  },
+  "menuContentThemeBackgroundTypeAccentDescription": {
+    "message": "강조색을 배경색으로 사용합니다."
+  },
+  "menuContentThemeBackgroundTypeColor": {
+    "message": "사용자 지정 색상"
+  },
+  "menuContentThemeBackgroundTypeGradient": {
+    "message": "그라데이션"
+  },
+  "menuContentThemeBackgroundTypeImage": {
+    "message": "이미지"
+  },
+  "menuContentThemeBackgroundTypeVideo": {
+    "message": "동영상"
+  },
+  "menuContentThemeBackgroundColor": {
+    "message": "배경색"
+  },
+  "menuContentThemeBackgroundGradientAngle": {
+    "message": "그라데이션 각도"
+  },
+  "menuContentThemeBackgroundGradientLeft": {
+    "message": "그라데이션 시작 색상"
+  },
+  "menuContentThemeBackgroundGradientRight": {
+    "message": "그라데이션 끝 색상"
+  },
+  "menuContentThemeBackgroundImageAlertPara1": {
+    "message": "로컬 이미지는 사용할 수 없습니다. 온라인에 게시된 이미지가 필요합니다."
+  },
+  "menuContentThemeBackgroundImageAlertPara2": {
+    "message": "왜 바뀌었나요?"
+  },
+  "menuContentThemeBackgroundImageUrlLabel": {
+    "message": "URL"
+  },
+  "menuContentThemeBackgroundImageUrlPlaceholder": {
+    "message": "https://www.example.com/image.jpg"
+  },
+  "menuContentThemeBackgroundImageUrlHelperPara1": {
+    "message": "공백이나 줄바꿈으로 URL을 여러 개 입력하면 페이지를 열 때 무작위 배경 이미지가 표시됩니다."
+  },
+  "menuContentThemeBackgroundImageUrlHelperPara2": {
+    "message": "Unsplash에서 무작위 이미지를 가져올 수 있습니다. 예:"
+  },
+  "menuContentThemeBackgroundImageUrlHelperPara3": {
+    "message": "https://source.unsplash.com/random/1920x1080/?night,day,sky"
+  },
+  "menuContentThemeBackgroundImageUrlHelperPara4": {
+    "message": "옵션을 바꾸려면 .../random/ 뒤의 값을 변경하세요. 로딩 시간은 다를 수 있습니다."
+  },
+  "menuContentThemeBackgroundImageBlur": {
+    "message": "흐림"
+  },
+  "menuContentThemeBackgroundImageGrayscale": {
+    "message": "회색조"
+  },
+  "menuContentThemeBackgroundImageScale": {
+    "message": "크기"
+  },
+  "menuContentThemeBackgroundImageAccent": {
+    "message": "강조색"
+  },
+  "menuContentThemeBackgroundImageOpacity": {
+    "message": "불투명도"
+  },
+  "menuContentThemeBackgroundImageVignetteOpacity": {
+    "message": "가장자리 음영"
+  },
+  "menuContentThemeBackgroundImageVignetteRangeLabel": {
+    "message": "음영 시작과 끝"
+  },
+  "menuContentThemeBackgroundImageVignetteRangeLeft": {
+    "message": "음영 끝"
+  },
+  "menuContentThemeBackgroundImageVignetteRangeRight": {
+    "message": "음영 시작"
+  },
+  "menuContentThemeBackgroundVideoAlertPara1": {
+    "message": "YouTube 페이지 주소는 사용할 수 없습니다."
+  },
+  "menuContentThemeBackgroundVideoAlertPara2": {
+    "message": "동영상 파일 링크를 사용하는 방법입니다."
+  },
+  "menuContentThemeBackgroundVideoUrlLabel": {
+    "message": "URL"
+  },
+  "menuContentThemeBackgroundVideoUrlPlaceholder": {
+    "message": "https://www.example.com/video.mp4"
+  },
+  "menuContentThemeBackgroundVideoUrlHelperPara1": {
+    "message": "배경 동영상에는 MP4 또는 WebM 파일의 직접 링크만 사용할 수 있습니다."
+  },
+  "menuContentThemeBackgroundVideoUrlHelperPara2": {
+    "message": "공백이나 줄바꿈으로 URL을 여러 개 입력하면 페이지를 열 때 무작위 배경 동영상이 표시됩니다."
+  },
+  "menuContentThemeBackgroundVideoBlur": {
+    "message": "흐림"
+  },
+  "menuContentThemeBackgroundVideoGrayscale": {
+    "message": "회색조"
+  },
+  "menuContentThemeBackgroundVideoScale": {
+    "message": "크기"
+  },
+  "menuContentThemeBackgroundVideoAccent": {
+    "message": "강조색"
+  },
+  "menuContentThemeBackgroundVideoOpacity": {
+    "message": "불투명도"
+  },
+  "menuContentThemeBackgroundVideoVignetteOpacity": {
+    "message": "가장자리 음영"
+  },
+  "menuContentThemeBackgroundVideoVignetteRangeLabel": {
+    "message": "음영 시작과 끝"
+  },
+  "menuContentThemeBackgroundVideoVignetteRangeLeft": {
+    "message": "음영 끝"
+  },
+  "menuContentThemeBackgroundVideoVignetteRangeRight": {
+    "message": "음영 시작"
+  },
+  "menuContentThemeLayoutColorLabel": {
+    "message": "레이아웃 배경색"
+  },
+  "menuContentThemeLayoutColorByTransparentLabel": {
+    "message": "투명"
+  },
+  "menuContentThemeLayoutColorByTransparentDescription": {
+    "message": "레이아웃 뒤에 배경색을 표시하지 않습니다."
+  },
+  "menuContentThemeLayoutColorByCustomLabel": {
+    "message": "사용자 지정 색상"
+  },
+  "menuContentThemeLayoutColorByCustomDescription": {
+    "message": "레이아웃 뒤에 사용자 지정 색상을 표시합니다."
+  },
+  "menuContentThemeLayoutColorColor": {
+    "message": "레이아웃 배경색"
+  },
+  "menuContentThemeLayoutColorOpacity": {
+    "message": "배경 불투명도"
+  },
+  "menuContentThemeLayoutColorBlurLabel": {
+    "message": "배경 흐림"
+  },
+  "menuContentThemeLayoutColorBlurHelperPara1": {
+    "message": "일부 브라우저에서는 지원되지 않습니다."
+  },
+  "menuContentThemeLayoutDivider": {
+    "message": "헤더와 바로가기 영역 사이 구분선"
+  },
+  "menuContentThemeHeaderColorLabel": {
+    "message": "헤더 배경색"
+  },
+  "menuContentThemeHeaderColorByTransparentLabel": {
+    "message": "투명"
+  },
+  "menuContentThemeHeaderColorByTransparentDescription": {
+    "message": "헤더 영역 뒤에 배경색을 표시하지 않습니다."
+  },
+  "menuContentThemeHeaderColorByCustomLabel": {
+    "message": "사용자 지정 색상"
+  },
+  "menuContentThemeHeaderColorByCustomDescription": {
+    "message": "헤더 영역 뒤에 사용자 지정 색상을 표시합니다."
+  },
+  "menuContentThemeHeaderColorColor": {
+    "message": "헤더 배경색"
+  },
+  "menuContentThemeHeaderColorOpacity": {
+    "message": "배경 불투명도"
+  },
+  "menuContentThemeBookmarkColorLabel": {
+    "message": "바로가기 배경색"
+  },
+  "menuContentThemeBookmarkColorByTransparentLabel": {
+    "message": "투명"
+  },
+  "menuContentThemeBookmarkColorByTransparentDescription": {
+    "message": "바로가기 영역 뒤에 배경색을 표시하지 않습니다."
+  },
+  "menuContentThemeBookmarkColorByCustomLabel": {
+    "message": "사용자 지정 색상"
+  },
+  "menuContentThemeBookmarkColorByCustomDescription": {
+    "message": "바로가기 영역 뒤에 사용자 지정 색상을 표시합니다."
+  },
+  "menuContentThemeBookmarkColorColor": {
+    "message": "바로가기 배경색"
+  },
+  "menuContentThemeBookmarkColorOpacity": {
+    "message": "배경 불투명도"
+  },
+  "menuContentThemeBookmarkItemBorderLabel": {
+    "message": "바로가기 테두리"
+  },
+  "menuContentThemeBookmarkItemBorderHelperPara1": {
+    "message": "각 바로가기를 편집할 때도 테두리를 바꿀 수 있습니다."
+  },
+  "menuContentThemeBookmarkItemBorderHelperPara2": {
+    "message": "테두리 색상은 강조색을 따르며, 각 바로가기에서 바꿀 수 있습니다."
+  },
+  "menuContentThemeBookmarkItemRainbowAdd": {
+    "message": "각 바로가기에 서로 다른 강조색 적용"
+  },
+  "menuContentThemeBookmarkItemRainbowRemove": {
+    "message": "개별 강조색 모두 제거"
+  },
+  "menuContentThemeBookmarkItemRainbowHelperPara1": {
+    "message": "각 바로가기를 편집할 때도 강조색을 바꿀 수 있습니다."
+  },
+  "menuContentLayoutScalingSize": {
+    "message": "전체 크기"
+  },
+  "menuContentLayoutAreaWidth": {
+    "message": "레이아웃 영역 너비"
+  },
+  "menuContentLayoutAreaHeaderWidth": {
+    "message": "헤더 영역 너비"
+  },
+  "menuContentLayoutAreaHeaderJustifyLabel": {
+    "message": "헤더 영역 정렬"
+  },
+  "menuContentLayoutAreaHeaderJustifyLeft": {
+    "message": "왼쪽"
+  },
+  "menuContentLayoutAreaHeaderJustifyCenter": {
+    "message": "가운데"
+  },
+  "menuContentLayoutAreaHeaderJustifyRight": {
+    "message": "오른쪽"
+  },
+  "menuContentLayoutAreaHeaderJustifyHelper1Para1": {
+    "message": "헤더가 전체 너비를 사용하면 차이가 보이지 않을 수 있습니다."
+  },
+  "menuContentLayoutAreaHeaderJustifyHelper2Para1": {
+    "message": "레이아웃 방향이 세로이고 헤더 항목이 표시될 때만 사용할 수 있습니다."
+  },
+  "menuContentLayoutAreaBookmarkWidth": {
+    "message": "바로가기 영역 너비"
+  },
+  "menuContentLayoutAreaBookmarkJustifyLabel": {
+    "message": "바로가기 영역 정렬"
+  },
+  "menuContentLayoutAreaBookmarkJustifyLeft": {
+    "message": "왼쪽"
+  },
+  "menuContentLayoutAreaBookmarkJustifyCenter": {
+    "message": "가운데"
+  },
+  "menuContentLayoutAreaBookmarkJustifyRight": {
+    "message": "오른쪽"
+  },
+  "menuContentLayoutAreaBookmarkJustifyHelper1Para1": {
+    "message": "바로가기 영역이 전체 너비를 사용하면 차이가 보이지 않을 수 있습니다."
+  },
+  "menuContentLayoutAreaBookmarkJustifyHelper2Para1": {
+    "message": "레이아웃 방향이 세로이고 헤더 항목이 표시될 때만 사용할 수 있습니다."
+  },
+  "menuContentLayoutPadding": {
+    "message": "헤더와 바로가기 영역 바깥 여백"
+  },
+  "menuContentLayoutGutter": {
+    "message": "헤더와 바로가기 항목 사이 간격"
+  },
+  "menuContentLayoutAlignmentLabel": {
+    "message": "영역 정렬"
+  },
+  "menuContentLayoutAlignmentTopLeft": {
+    "message": "왼쪽 위"
+  },
+  "menuContentLayoutAlignmentTopCenter": {
+    "message": "가운데 위"
+  },
+  "menuContentLayoutAlignmentTopRight": {
+    "message": "오른쪽 위"
+  },
+  "menuContentLayoutAlignmentCenterLeft": {
+    "message": "왼쪽 가운데"
+  },
+  "menuContentLayoutAlignmentCenterCenter": {
+    "message": "정중앙"
+  },
+  "menuContentLayoutAlignmentCenterRight": {
+    "message": "오른쪽 가운데"
+  },
+  "menuContentLayoutAlignmentBottomLeft": {
+    "message": "왼쪽 아래"
+  },
+  "menuContentLayoutAlignmentBottomCenter": {
+    "message": "가운데 아래"
+  },
+  "menuContentLayoutAlignmentBottomRight": {
+    "message": "오른쪽 아래"
+  },
+  "menuContentLayoutDirectionHorizontalLabel": {
+    "message": "가로 정렬"
+  },
+  "menuContentLayoutDirectionHorizontalDescription": {
+    "message": "헤더와 바로가기 영역을 좌우로 배치합니다."
+  },
+  "menuContentLayoutDirectionVerticalLabel": {
+    "message": "세로 정렬"
+  },
+  "menuContentLayoutDirectionVerticalDescription": {
+    "message": "헤더와 바로가기 영역을 위아래로 배치합니다."
+  },
+  "menuContentLayoutOrderHeaderBookmarkLabel": {
+    "message": "헤더 다음 바로가기"
+  },
+  "menuContentLayoutOrderHeaderBookmarkDescription": {
+    "message": "헤더 영역을 바로가기 영역 앞에 표시합니다."
+  },
+  "menuContentLayoutOrderBookmarkHeaderLabel": {
+    "message": "바로가기 다음 헤더"
+  },
+  "menuContentLayoutOrderBookmarkHeaderDescription": {
+    "message": "바로가기 영역을 헤더 영역 앞에 표시합니다."
+  },
+  "menuContentLayoutPageTitleLabel": {
+    "message": "제목"
+  },
+  "menuContentLayoutPageTitlePlaceholder": {
+    "message": "새 탭"
+  },
+  "menuContentLayoutPageFaviconLabel": {
+    "message": "파비콘 URL"
+  },
+  "menuContentLayoutPageFaviconPlaceholder": {
+    "message": "https://www.example.com/favicon.svg"
+  },
+  "menuContentLayoutPageFaviconHelperPara1": {
+    "message": "일부 브라우저에서는 지원되지 않습니다."
+  },
+  "menuContentLayoutPageScrollbarLabel": {
+    "message": "스크롤 막대"
+  },
+  "menuContentLayoutPageScrollbarAuto": {
+    "message": "자동"
+  },
+  "menuContentLayoutPageScrollbarThin": {
+    "message": "얇게"
+  },
+  "menuContentLayoutPageScrollbarNone": {
+    "message": "숨김"
+  },
+  "menuContentLayoutPageScrollbarHelperPara1": {
+    "message": "일부 브라우저에서는 지원되지 않습니다."
+  },
+  "menuContentLayoutPageOverscrollActive": {
+    "message": "페이지 끝까지 넘겨 스크롤"
+  },
+  "menuContentLayoutPageOverscrollUnblurLabel": {
+    "message": "배경 이미지나 동영상의 흐림 해제"
+  },
+  "menuContentLayoutPageOverscrollUnblurDescriptionPara1": {
+    "message": "페이지 맨 아래로 스크롤하면 배경 이미지나 동영상이 선명해집니다."
+  },
+  "menuContentLayoutPageOverscrollUnblurDescriptionPara2": {
+    "message": "이미지나 동영상 흐림은 테마의 배경 설정에서 바꿀 수 있습니다."
+  },
+  "menuContentHeaderAlignmentJustifyLabel": {
+    "message": "헤더 항목 정렬"
+  },
+  "menuContentHeaderAlignmentJustifyLeft": {
+    "message": "왼쪽"
+  },
+  "menuContentHeaderAlignmentJustifyCenter": {
+    "message": "가운데"
+  },
+  "menuContentHeaderAlignmentJustifyRight": {
+    "message": "오른쪽"
+  },
+  "menuContentHeaderAlignmentHelperPara1": {
+    "message": "검색창 너비가 자동으로 설정되어 빈 공간을 채우면 차이가 보이지 않을 수 있습니다."
+  },
+  "menuContentHeaderGreetingShow": {
+    "message": "인사말 표시"
+  },
+  "menuContentHeaderGreetingSize": {
+    "message": "크기"
+  },
+  "menuContentHeaderGreetingNewLineLabel": {
+    "message": "새 줄"
+  },
+  "menuContentHeaderGreetingNewLineDescription": {
+    "message": "다른 헤더 항목과 분리해 새 줄에 표시합니다."
+  },
+  "menuContentHeaderGreetingTypeLabel": {
+    "message": "문구"
+  },
+  "menuContentHeaderGreetingTypeGood": {
+    "message": "“좋은 아침이에요…”"
+  },
+  "menuContentHeaderGreetingTypeHello": {
+    "message": "“안녕하세요…”"
+  },
+  "menuContentHeaderGreetingTypeHi": {
+    "message": "“반가워요…”"
+  },
+  "menuContentHeaderGreetingTypeNoneLabel": {
+    "message": "없음"
+  },
+  "menuContentHeaderGreetingTypeNoneDescription": {
+    "message": "이름만 표시할 때 사용할 수 있습니다."
+  },
+  "menuContentHeaderGreetingTypeCustomLabel": {
+    "message": "사용자 지정"
+  },
+  "menuContentHeaderGreetingTypeCustomDescriptionPara1": {
+    "message": "직접 인사말을 입력합니다."
+  },
+  "menuContentHeaderGreetingTypeCustomDescriptionPara2": {
+    "message": "비워 두면 “좋은 아침이에요…”가 표시됩니다."
+  },
+  "menuContentHeaderGreetingCustomLabel": {
+    "message": "사용자 지정 인사말"
+  },
+  "menuContentHeaderGreetingCustomPlaceholder": {
+    "message": "반가워요"
+  },
+  "menuContentHeaderGreetingNameLabel": {
+    "message": "이름"
+  },
+  "menuContentHeaderGreetingNamePlaceholder": {
+    "message": "별명이나 닉네임"
+  },
+  "menuContentHeaderTransitionalShowLabel": {
+    "message": "연결 문구 표시"
+  },
+  "menuContentHeaderTransitionalShowHelperPara1": {
+    "message": "날짜나 시간이 표시될 때만 사용할 수 있습니다."
+  },
+  "menuContentHeaderTransitionalTypeLabel": {
+    "message": "문구"
+  },
+  "menuContentHeaderTransitionalTypeTimeAndDate": {
+    "message": "“현재 날짜와 시간은”"
+  },
+  "menuContentHeaderTransitionalTypeIts": {
+    "message": "“지금은”"
+  },
+  "menuContentHeaderTransitionalSize": {
+    "message": "크기"
+  },
+  "menuContentHeaderTransitionalNewLineLabel": {
+    "message": "새 줄"
+  },
+  "menuContentHeaderTransitionalNewLineDescription": {
+    "message": "다른 헤더 항목과 분리해 새 줄에 표시합니다."
+  },
+  "menuContentHeaderClockHourShow": {
+    "message": "시 표시"
+  },
+  "menuContentHeaderClockHourDisplayNumber": {
+    "message": "숫자"
+  },
+  "menuContentHeaderClockHourDisplayWord": {
+    "message": "글자"
+  },
+  "menuContentHeaderClockMinuteShow": {
+    "message": "분 표시"
+  },
+  "menuContentHeaderClockMinuteDisplayNumber": {
+    "message": "숫자"
+  },
+  "menuContentHeaderClockMinuteDisplayWord": {
+    "message": "글자"
+  },
+  "menuContentHeaderClockSecondShow": {
+    "message": "초 표시"
+  },
+  "menuContentHeaderClockSecondDisplayNumber": {
+    "message": "숫자"
+  },
+  "menuContentHeaderClockSecondDisplayWord": {
+    "message": "글자"
+  },
+  "menuContentHeaderClockSeparatorShow": {
+    "message": "구분 기호 표시"
+  },
+  "menuContentHeaderClockSeparatorLabel": {
+    "message": "구분 문자"
+  },
+  "menuContentHeaderClockSeparatorPlaceholder": {
+    "message": ":"
+  },
+  "menuContentHeaderClockHour24": {
+    "message": "24시간제"
+  },
+  "menuContentHeaderClockMeridiem": {
+    "message": "오전 / 오후"
+  },
+  "menuContentHeaderClockSize": {
+    "message": "크기"
+  },
+  "menuContentHeaderClockNewLineLabel": {
+    "message": "새 줄"
+  },
+  "menuContentHeaderClockNewLineDescription": {
+    "message": "다른 헤더 항목과 분리해 새 줄에 표시합니다."
+  },
+  "menuContentHeaderDateDayShow": {
+    "message": "요일 표시"
+  },
+  "menuContentHeaderDateDayDisplayNumber": {
+    "message": "숫자"
+  },
+  "menuContentHeaderDateDayDisplayWord": {
+    "message": "글자"
+  },
+  "menuContentHeaderDateDayDisplayWeekStartLabel": {
+    "message": "한 주의 시작"
+  },
+  "menuContentHeaderDateDayDisplayWeekStartMonday": {
+    "message": "월요일"
+  },
+  "menuContentHeaderDateDayDisplayWeekStartSunday": {
+    "message": "일요일"
+  },
+  "menuContentHeaderDateDayDisplayLengthLabel": {
+    "message": "표기 길이"
+  },
+  "menuContentHeaderDateDayDisplayLengthLong": {
+    "message": "길게"
+  },
+  "menuContentHeaderDateDayDisplayLengthShort": {
+    "message": "짧게"
+  },
+  "menuContentHeaderDateDateShow": {
+    "message": "일 표시"
+  },
+  "menuContentHeaderDateDateDisplayNumber": {
+    "message": "숫자"
+  },
+  "menuContentHeaderDateDateDisplayWord": {
+    "message": "글자"
+  },
+  "menuContentHeaderDateDateDisplayOrdinal": {
+    "message": "서수"
+  },
+  "menuContentHeaderDateMonthShow": {
+    "message": "월 표시"
+  },
+  "menuContentHeaderDateMonthDisplayNumber": {
+    "message": "숫자"
+  },
+  "menuContentHeaderDateMonthDisplayWord": {
+    "message": "글자"
+  },
+  "menuContentHeaderDateMonthDisplayOrdinal": {
+    "message": "서수"
+  },
+  "menuContentHeaderDateMonthDisplayLengthLabel": {
+    "message": "표기 길이"
+  },
+  "menuContentHeaderDateMonthDisplayLengthLong": {
+    "message": "길게"
+  },
+  "menuContentHeaderDateMonthDisplayLengthShort": {
+    "message": "짧게"
+  },
+  "menuContentHeaderDateYearShow": {
+    "message": "연도 표시"
+  },
+  "menuContentHeaderDateYearDisplayNumber": {
+    "message": "숫자"
+  },
+  "menuContentHeaderDateYearDisplayWord": {
+    "message": "글자"
+  },
+  "menuContentHeaderDateSeparatorShow": {
+    "message": "구분 기호 표시"
+  },
+  "menuContentHeaderDateSeparatorLabel": {
+    "message": "구분 문자"
+  },
+  "menuContentHeaderDateSeparatorPlaceholder": {
+    "message": "/"
+  },
+  "menuContentHeaderDateModeLabel": {
+    "message": "날짜 표시 방식"
+  },
+  "menuContentHeaderDateModeLocale": {
+    "message": "로캘"
+  },
+  "menuContentHeaderDateModeCustom": {
+    "message": "사용자 지정"
+  },
+  "menuContentHeaderDateLocaleLabel": {
+    "message": "날짜 로캘"
+  },
+  "menuContentHeaderDateLocaleSystem": {
+    "message": "시스템"
+  },
+  "menuContentHeaderDateLocaleHelp": {
+    "message": "이 브라우저의 언어를 사용하려면 비워 두세요. ko-KR 또는 en-GB를 입력할 수도 있습니다. 로캘 모드는 브라우저의 날짜 형식을 사용합니다."
+  },
+  "menuContentHeaderDateFormatLabel": {
+    "message": "순서"
+  },
+  "menuContentHeaderDateFormatDateMonth": {
+    "message": "일 / 월"
+  },
+  "menuContentHeaderDateFormatMonthDate": {
+    "message": "월 / 일"
+  },
+  "menuContentHeaderDateSize": {
+    "message": "크기"
+  },
+  "menuContentHeaderDateNewLineLabel": {
+    "message": "새 줄"
+  },
+  "menuContentHeaderDateNewLineDescription": {
+    "message": "다른 헤더 항목과 분리해 새 줄에 표시합니다."
+  },
+  "menuContentHeaderSearchShow": {
+    "message": "검색창 표시"
+  },
+  "menuContentHeaderSearchWidthLabel": {
+    "message": "검색창 너비"
+  },
+  "menuContentHeaderSearchWidthAutoLabel": {
+    "message": "자동 너비"
+  },
+  "menuContentHeaderSearchWidthAutoDescription": {
+    "message": "검색창이 사용 가능한 공간을 채웁니다."
+  },
+  "menuContentHeaderSearchWidthCustomLabel": {
+    "message": "사용자 지정 너비"
+  },
+  "menuContentHeaderSearchWidthCustomDescription": {
+    "message": "헤더 영역 안에서 검색창의 너비를 정합니다."
+  },
+  "menuContentHeaderSearchWidthSize": {
+    "message": "너비"
+  },
+  "menuContentHeaderSearchSize": {
+    "message": "크기"
+  },
+  "menuContentHeaderSearchNewLineLabel": {
+    "message": "새 줄"
+  },
+  "menuContentHeaderSearchNewLineDescription": {
+    "message": "다른 헤더 항목과 분리해 새 줄에 표시합니다."
+  },
+  "menuContentHeaderSearchEngineSelectedLabel": {
+    "message": "검색 엔진"
+  },
+  "menuContentHeaderSearchEngineSelectedCustom": {
+    "message": "사용자 지정"
+  },
+  "menuContentHeaderSearchEngineCustomNameLabel": {
+    "message": "이름"
+  },
+  "menuContentHeaderSearchEngineCustomNamePlaceholder": {
+    "message": "검색 엔진 이름"
+  },
+  "menuContentHeaderSearchEngineCustomUrlLabel": {
+    "message": "URL"
+  },
+  "menuContentHeaderSearchEngineCustomUrlPlaceholder": {
+    "message": "https://"
+  },
+  "menuContentHeaderSearchEngineCustomUrlHelperPara1": {
+    "message": "검색 매개변수를 포함한 웹 주소를 입력하세요. 예: https://vimeo.com/search?q="
+  },
+  "menuContentHeaderSearchEngineCustomUrlHelperPara2": {
+    "message": "{appName}은 검색창에 입력한 검색어를 위 주소 끝에 붙입니다."
+  },
+  "menuContentHeaderSearchEngineCustomQueryNameLabel": {
+    "message": "이름 속성"
+  },
+  "menuContentHeaderSearchEngineCustomQueryNamePlaceholder": {
+    "message": "q"
+  },
+  "menuContentHeaderSearchEngineCustomQueryNameHelperPara1": {
+    "message": "검색 입력란의 이름 속성을 설정합니다."
+  },
+  "menuContentHeaderSearchEngineCustomQueryNameHelperPara2": {
+    "message": "검색할 때 검색 엔진에 전달하는 매개변수 이름입니다. 잘 모르겠다면 비워 두세요."
+  },
+  "menuContentHeaderSearchEngineTextJustifyLabel": {
+    "message": "검색 텍스트 정렬"
+  },
+  "menuContentHeaderSearchEngineTextJustifyLeft": {
+    "message": "왼쪽"
+  },
+  "menuContentHeaderSearchEngineTextJustifyCenter": {
+    "message": "가운데"
+  },
+  "menuContentHeaderSearchEngineTextJustifyRight": {
+    "message": "오른쪽"
+  },
+  "menuContentHeaderSearchNewTab": {
+    "message": "검색 결과를 새 탭에서 열기"
+  },
+  "menuContentBookmarkGeneralShow": {
+    "message": "바로가기 표시"
+  },
+  "menuContentBookmarkGeneralUrlShow": {
+    "message": "마우스를 올리면 URL 표시"
+  },
+  "menuContentBookmarkGeneralLineShow": {
+    "message": "바로가기 밑줄 표시"
+  },
+  "menuContentBookmarkGeneralShadowShowLabel": {
+    "message": "마우스를 올리면 그림자 표시"
+  },
+  "menuContentBookmarkGeneralShadowShowDescription": {
+    "message": "테마의 그림자 크기가 0이면 차이가 보이지 않을 수 있습니다."
+  },
+  "menuContentBookmarkGeneralHoverScaleShow": {
+    "message": "마우스를 올리면 확대"
+  },
+  "menuContentBookmarkGeneralNewTab": {
+    "message": "새 탭에서 바로가기 열기"
+  },
+  "menuContentBookmarkGeneralSize": {
+    "message": "바로가기 크기"
+  },
+  "menuContentBookmarkStyleBlockLabel": {
+    "message": "타일"
+  },
+  "menuContentBookmarkStyleBlockDescription": {
+    "message": "정사각형 바로가기 타일입니다."
+  },
+  "menuContentBookmarkStyleListLabel": {
+    "message": "목록"
+  },
+  "menuContentBookmarkStyleListDescription": {
+    "message": "짧고 넓은 바로가기 타일입니다."
+  },
+  "menuContentBookmarkOrientationTop": {
+    "message": "위"
+  },
+  "menuContentBookmarkOrientationBottom": {
+    "message": "아래"
+  },
+  "menuContentBookmarkOrientationHelperPara1": {
+    "message": "URL과 컨트롤을 바로가기 타일 위나 아래에 표시합니다."
+  },
+  "menuContentBookmarkSortLetter": {
+    "message": "문자순"
+  },
+  "menuContentBookmarkSortIcon": {
+    "message": "아이콘순"
+  },
+  "menuContentBookmarkSortName": {
+    "message": "이름순"
+  },
+  "menuContentGroupAlignmentJustifyLabel": {
+    "message": "그룹 정보 영역 정렬"
+  },
+  "menuContentGroupAlignmentJustifyLeft": {
+    "message": "왼쪽"
+  },
+  "menuContentGroupAlignmentJustifyCenter": {
+    "message": "가운데"
+  },
+  "menuContentGroupAlignmentJustifyRight": {
+    "message": "오른쪽"
+  },
+  "menuContentGroupAlignmentOrderLabel": {
+    "message": "그룹 정보 순서"
+  },
+  "menuContentGroupAlignmentOrderHeaderBodyLabel": {
+    "message": "그룹 정보 다음 바로가기"
+  },
+  "menuContentGroupAlignmentOrderHeaderBodyDescription": {
+    "message": "그룹 정보 영역을 바로가기 영역 앞에 표시합니다."
+  },
+  "menuContentGroupAlignmentOrderBodyHeaderLabel": {
+    "message": "바로가기 다음 그룹 정보"
+  },
+  "menuContentGroupAlignmentOrderBodyHeaderDescription": {
+    "message": "바로가기 영역을 그룹 정보 영역 앞에 표시합니다."
+  },
+  "menuContentGroupNameSize": {
+    "message": "이름 크기"
+  },
+  "menuContentGroupNameShow": {
+    "message": "모두 표시"
+  },
+  "menuContentGroupNameHide": {
+    "message": "모두 숨기기"
+  },
+  "menuContentGroupNameHelperPara1": {
+    "message": "각 그룹을 편집할 때도 그룹 이름을 바꿀 수 있습니다."
+  },
+  "menuContentGroupCollapseShow": {
+    "message": "모든 그룹 펼치기"
+  },
+  "menuContentGroupCollapseHide": {
+    "message": "모든 그룹 접기"
+  },
+  "menuContentGroupToolbarSize": {
+    "message": "그룹 도구 모음 크기"
+  },
+  "menuContentGroupToolbarCollapseLabel": {
+    "message": "그룹 접기 버튼"
+  },
+  "menuContentGroupToolbarCollapseShow": {
+    "message": "모두 표시"
+  },
+  "menuContentGroupToolbarCollapseHide": {
+    "message": "모두 숨기기"
+  },
+  "menuContentGroupToolbarCollapseHelperPara1": {
+    "message": "각 그룹을 편집할 때도 접기 버튼을 바꿀 수 있습니다."
+  },
+  "menuContentGroupToolbarOpenAllLabel": {
+    "message": "그룹 모두 열기 버튼"
+  },
+  "menuContentGroupToolbarOpenAllShow": {
+    "message": "모두 표시"
+  },
+  "menuContentGroupToolbarOpenAllHide": {
+    "message": "모두 숨기기"
+  },
+  "menuContentGroupToolbarOpenAllHelperPara1": {
+    "message": "각 그룹을 편집할 때도 모두 열기 버튼을 바꿀 수 있습니다."
+  },
+  "menuContentToolbarSize": {
+    "message": "도구 모음 크기"
+  },
+  "menuContentToolbarLocationCorner": {
+    "message": "모서리"
+  },
+  "menuContentToolbarLocationHeader": {
+    "message": "헤더"
+  },
+  "menuContentToolbarLocationHelperPara1": {
+    "message": "도구 모음을 헤더 안이나 창 모서리에 배치합니다."
+  },
+  "menuContentToolbarLocationNewLineLabel": {
+    "message": "새 줄"
+  },
+  "menuContentToolbarLocationNewLineDescription": {
+    "message": "다른 헤더 항목과 분리해 새 줄에 표시합니다."
+  },
+  "menuContentToolbarLocationNewLineHelperPara1": {
+    "message": "도구 모음이 헤더 안에 있을 때만 사용할 수 있습니다."
+  },
+  "menuContentToolbarPositionLabel": {
+    "message": "도구 모음 위치"
+  },
+  "menuContentToolbarPositionTopLeft": {
+    "message": "왼쪽 위"
+  },
+  "menuContentToolbarPositionTopRight": {
+    "message": "오른쪽 위"
+  },
+  "menuContentToolbarPositionBottomLeft": {
+    "message": "왼쪽 아래"
+  },
+  "menuContentToolbarPositionBottomRight": {
+    "message": "오른쪽 아래"
+  },
+  "menuContentToolbarPositionHelper1Para1": {
+    "message": "도구 모음을 창의 네 모서리 중 한 곳에 배치합니다."
+  },
+  "menuContentToolbarPositionHelper2Para1": {
+    "message": "도구 모음이 모서리에 있을 때만 사용할 수 있습니다."
+  },
+  "menuContentToolbarControlsAccent": {
+    "message": "강조색 버튼 표시"
+  },
+  "menuContentToolbarControlsAdd": {
+    "message": "추가 버튼 표시"
+  },
+  "menuContentToolbarControlsEdit": {
+    "message": "편집 버튼 표시"
+  },
+  "menuContentDataRestoreFile": {
+    "message": "파일에서 가져오기"
+  },
+  "menuContentDataRestoreClipboard": {
+    "message": "클립보드에서 가져오기"
+  },
+  "menuContentDataRestoreHelperPara1": {
+    "message": "이전에 내보낸 {appName} 백업을 복원합니다."
+  },
+  "menuContentDataRestoreDrop": {
+    "message": "또는 여기에 {appName} 백업 파일을 놓으세요."
+  },
+  "menuContentDataBackupFile": {
+    "message": "데이터 내보내기"
+  },
+  "menuContentDataBackupClipboard": {
+    "message": "클립보드에 복사"
+  },
+  "menuContentDataBackupHelperPara1": {
+    "message": "{appName} 바로가기와 설정의 백업을 다운로드합니다."
+  },
+  "menuContentDataBackupHelperPara2": {
+    "message": "이 파일을 나중에 이 기기나 다른 기기에서 가져올 수 있습니다."
+  },
+  "menuContentDataClearAll": {
+    "message": "모든 데이터 지우기"
+  },
+  "menuContentDataClearPartial": {
+    "message": "바로가기 외 데이터 지우기"
+  },
+  "menuContentDataClearAlertPara": {
+    "message": "모든 데이터를 지우면 바로가기도 삭제됩니다."
+  },
+  "menuContentDataClearAlertLink": {
+    "message": "데이터 백업"
+  },
+  "menuContentDataClearHelperPara1": {
+    "message": "모든 데이터를 지우면 {appName}이 기본 상태로 돌아갑니다."
+  },
+  "menuContentDataClearHelperPara2": {
+    "message": "현재 바로가기와 그룹을 유지하고 설정만 지울 수도 있습니다."
+  },
+  "menuContentLanguageSelect": {
+    "message": "언어"
+  },
+  "menuContentLanguageSystem": {
+    "message": "시스템 언어 사용"
+  },
+  "menuContentLanguageAlertPara": {
+    "message": "번역이 어색한 곳을 발견하셨나요?"
+  },
+  "menuContentLanguageAlertLink": {
+    "message": "{appName} 번역에 참여하기"
+  },
+  "menuContentSupportPageApplyToAll": {
+    "message": "바로가기 설정을 모두에 적용하기"
+  },
+  "menuContentSupportPageBrowser": {
+    "message": "브라우저 지원"
+  },
+  "menuContentSupportPageCookies": {
+    "message": "쿠키와 캐시"
+  },
+  "menuContentSupportPageData": {
+    "message": "데이터 백업 및 복원"
+  },
+  "menuContentSupportPageLocalBackgroundImage": {
+    "message": "로컬 배경 이미지"
+  },
+  "menuContentSupportPageProtectedUrl": {
+    "message": "보호된 URL"
+  },
+  "menuContentSupportPageRecovering": {
+    "message": "설정 및 바로가기 복구"
+  },
+  "menuContentSupportPageResetting": {
+    "message": "브라우저를 열 때 초기화"
+  },
+  "menuContentSupportPagePrivacy": {
+    "message": "개인정보 보호"
+  },
+  "menuContentSupportPageBackgroundImageVideo": {
+    "message": "배경 동영상 또는 이미지 설정"
+  },
+  "menuContentSupportPageFirefox": {
+    "message": "{appName}을 Firefox 홈페이지로 설정하기"
+  },
+  "menuContentSupportPara": {
+    "message": "도움이나 의견이 필요하신가요?"
+  },
+  "menuContentSupportLink1": {
+    "message": "이슈 등록"
+  },
+  "menuContentSupportLink2": {
+    "message": "위키 보기"
+  },
+  "menuContentCoffeePara": {
+    "message": "{appName}은 무료입니다. 커피로 후원할 수 있습니다."
+  },
+  "menuContentCoffeeButton": {
+    "message": "커피 한 잔 후원하기"
+  },
+  "menuContentAppPara1": {
+    "message": "커뮤니티에 설정을 공유하세요."
+  },
+  "menuContentAppLink1": {
+    "message": "Reddit의 r/nightTab에서 보기"
+  },
+  "menuContentAppPara2": {
+    "message": "이 프로젝트는 오픈 소스입니다."
+  },
+  "menuContentAppLink2": {
+    "message": "GitHub에서 보기"
+  },
+  "menuContentAppLink3": {
+    "message": "GNU 일반 공중 사용 허가서 v3.0."
+  },
+  "bookmarkTileControlLeft": {
+    "message": "이 바로가기를 왼쪽으로 이동"
+  },
+  "bookmarkTileControlSort": {
+    "message": "드래그하여 바로가기 순서 변경"
+  },
+  "bookmarkTileControlRight": {
+    "message": "이 바로가기를 오른쪽으로 이동"
+  },
+  "bookmarkTileControlEdit": {
+    "message": "이 바로가기 편집"
+  },
+  "bookmarkTileControlRemove": {
+    "message": "이 바로가기 삭제"
+  },
+  "bookmarkAddHeading": {
+    "message": "새 바로가기 추가"
+  },
+  "bookmarkAddSuccessText": {
+    "message": "추가"
+  },
+  "bookmarkAddCancelText": {
+    "message": "취소"
+  },
+  "bookmarkRemoveHeadingName": {
+    "message": "삭제"
+  },
+  "bookmarkRemoveHeadingUnnamed": {
+    "message": "이름 없는 바로가기 삭제"
+  },
+  "bookmarkRemoveContent": {
+    "message": "이 바로가기를 삭제할까요? 이 작업은 되돌릴 수 없습니다."
+  },
+  "bookmarkRemoveSuccessText": {
+    "message": "삭제"
+  },
+  "bookmarkRemoveCancelText": {
+    "message": "취소"
+  },
+  "bookmarkEditHeadingName": {
+    "message": "편집"
+  },
+  "bookmarkEditHeadingUnnamed": {
+    "message": "이름 없는 바로가기 편집"
+  },
+  "bookmarkEditSuccessText": {
+    "message": "저장"
+  },
+  "bookmarkEditCancelText": {
+    "message": "취소"
+  },
+  "bookmarkFormTabVisual": {
+    "message": "모양과 이름"
+  },
+  "bookmarkFormTabAddress": {
+    "message": "주소"
+  },
+  "bookmarkFormTabPosition": {
+    "message": "위치"
+  },
+  "bookmarkFormTabLayout": {
+    "message": "레이아웃"
+  },
+  "bookmarkFormTabTheme": {
+    "message": "테마"
+  },
+  "bookmarkFormSectionVisualHeading": {
+    "message": "모양과 이름"
+  },
+  "bookmarkFormSectionVisualDescription": {
+    "message": "이 바로가기 타일에 문자, 아이콘, 이미지와 이름을 표시합니다."
+  },
+  "bookmarkFormSectionAddressHeading": {
+    "message": "주소"
+  },
+  "bookmarkFormSectionAddressDescription": {
+    "message": "https://로 시작하는 전체 URL을 입력하세요."
+  },
+  "bookmarkFormSectionPositionHeading": {
+    "message": "위치"
+  },
+  "bookmarkFormSectionPositionDescription": {
+    "message": "이 바로가기를 넣을 그룹입니다."
+  },
+  "bookmarkFormSectionLayoutHeading": {
+    "message": "레이아웃"
+  },
+  "bookmarkFormSectionLayoutDescription": {
+    "message": "모양과 이름의 위치, 크기, 방향을 바꿉니다."
+  },
+  "bookmarkFormSectionThemeHeading": {
+    "message": "테마"
+  },
+  "bookmarkFormSectionThemeDescription": {
+    "message": "테마와 강조색을 개별 설정합니다."
+  },
+  "bookmarkFormUrlLabel": {
+    "message": "URL"
+  },
+  "bookmarkFormUrlPlaceholder": {
+    "message": "https://www.example.com/"
+  },
+  "bookmarkFormDisplayAlignmentLabel": {
+    "message": "모양과 이름 정렬"
+  },
+  "bookmarkFormDisplayAlignmentTopLeft": {
+    "message": "왼쪽 위"
+  },
+  "bookmarkFormDisplayAlignmentTopCenter": {
+    "message": "가운데 위"
+  },
+  "bookmarkFormDisplayAlignmentTopRight": {
+    "message": "오른쪽 위"
+  },
+  "bookmarkFormDisplayAlignmentCenterLeft": {
+    "message": "왼쪽 가운데"
+  },
+  "bookmarkFormDisplayAlignmentCenterCenter": {
+    "message": "정중앙"
+  },
+  "bookmarkFormDisplayAlignmentCenterRight": {
+    "message": "오른쪽 가운데"
+  },
+  "bookmarkFormDisplayAlignmentBottomLeft": {
+    "message": "왼쪽 아래"
+  },
+  "bookmarkFormDisplayAlignmentBottomCenter": {
+    "message": "가운데 아래"
+  },
+  "bookmarkFormDisplayAlignmentBottomRight": {
+    "message": "오른쪽 아래"
+  },
+  "bookmarkFormDisplayDirectionVerticalLabel": {
+    "message": "세로"
+  },
+  "bookmarkFormDisplayDirectionVerticalDescription": {
+    "message": "모양과 이름을 위아래로 배치합니다."
+  },
+  "bookmarkFormDisplayDirectionHorizontalLabel": {
+    "message": "가로"
+  },
+  "bookmarkFormDisplayDirectionHorizontalDescription": {
+    "message": "모양과 이름을 나란히 배치합니다."
+  },
+  "bookmarkFormDisplayOrderVisualNameLabel": {
+    "message": "모양 다음 이름"
+  },
+  "bookmarkFormDisplayOrderVisualNameDescription": {
+    "message": "모양을 이름 앞에 배치합니다."
+  },
+  "bookmarkFormDisplayOrderNameVisualLabel": {
+    "message": "이름 다음 모양"
+  },
+  "bookmarkFormDisplayOrderNameVisualDescription": {
+    "message": "이름을 모양 앞에 배치합니다."
+  },
+  "bookmarkFormDisplayRotate": {
+    "message": "회전"
+  },
+  "bookmarkFormDisplayTranslateLabel": {
+    "message": "모양 위치 조절"
+  },
+  "bookmarkFormDisplayTranslateX": {
+    "message": "가로"
+  },
+  "bookmarkFormDisplayTranslateY": {
+    "message": "세로"
+  },
+  "bookmarkFormDisplayGutter": {
+    "message": "간격"
+  },
+  "bookmarkFormDisplayVisualShowLabel": {
+    "message": "모양 표시"
+  },
+  "bookmarkFormDisplayVisualShowDescription": {
+    "message": "이 바로가기에 문자, 아이콘 또는 이미지를 표시합니다."
+  },
+  "bookmarkFormDisplayVisualTypeLetter": {
+    "message": "문자"
+  },
+  "bookmarkFormDisplayVisualTypeIcon": {
+    "message": "아이콘"
+  },
+  "bookmarkFormDisplayVisualTypeImage": {
+    "message": "이미지"
+  },
+  "bookmarkFormDisplayVisualSize": {
+    "message": "모양 크기"
+  },
+  "bookmarkFormDisplayVisualLetterTextLabel": {
+    "message": "바로가기 문자"
+  },
+  "bookmarkFormDisplayVisualLetterTextPlaceholder": {
+    "message": "E"
+  },
+  "bookmarkFormDisplayVisualIconTextLabel": {
+    "message": "바로가기 아이콘"
+  },
+  "bookmarkFormDisplayVisualIconTextPlaceholder": {
+    "message": "Font Awesome 브랜드 또는 아이콘"
+  },
+  "bookmarkFormDisplayVisualIconRemove": {
+    "message": "아이콘 제거"
+  },
+  "bookmarkFormDisplayVisualImageUrlLabel": {
+    "message": "바로가기 이미지"
+  },
+  "bookmarkFormDisplayVisualImageUrlPlaceholder": {
+    "message": "https://www.example.com/image.jpg"
+  },
+  "bookmarkFormDisplayVisualShadowSize": {
+    "message": "모양 그림자"
+  },
+  "bookmarkFormDisplayVisualShadowHelperPara1": {
+    "message": "그림자는 문자와 아이콘에만 적용됩니다."
+  },
+  "bookmarkFormDisplayNameShow": {
+    "message": "이름 표시"
+  },
+  "bookmarkFormDisplayNameTextLabel": {
+    "message": "바로가기 이름"
+  },
+  "bookmarkFormDisplayNameTextPlaceholder": {
+    "message": "예시"
+  },
+  "bookmarkFormDisplayNameSize": {
+    "message": "이름 크기"
+  },
+  "bookmarkFormAccentByThemeLabel": {
+    "message": "테마 강조색"
+  },
+  "bookmarkFormAccentByThemeDescription": {
+    "message": "테마에 지정된 강조색을 사용합니다."
+  },
+  "bookmarkFormAccentByCustomLabel": {
+    "message": "사용자 지정 강조색"
+  },
+  "bookmarkFormAccentByCustomDescription": {
+    "message": "테마 강조색 대신 지정한 색상을 사용합니다."
+  },
+  "bookmarkFormAccentColor": {
+    "message": "강조색"
+  },
+  "bookmarkFormColorByThemeLabel": {
+    "message": "테마 색상"
+  },
+  "bookmarkFormColorByThemeDescription": {
+    "message": "테마에 지정된 색상을 사용합니다."
+  },
+  "bookmarkFormColorByCustomLabel": {
+    "message": "사용자 지정 색상"
+  },
+  "bookmarkFormColorByCustomDescription": {
+    "message": "테마 색상 대신 지정한 색상을 사용합니다."
+  },
+  "bookmarkFormColorColor": {
+    "message": "색상"
+  },
+  "bookmarkFormColorOpacity": {
+    "message": "불투명도"
+  },
+  "bookmarkFormBackgroundShowLabel": {
+    "message": "배경 표시"
+  },
+  "bookmarkFormBackgroundShowDescription": {
+    "message": "이 바로가기 타일에 이미지 또는 동영상 배경을 표시합니다."
+  },
+  "bookmarkFormBackgroundTypeImage": {
+    "message": "이미지"
+  },
+  "bookmarkFormBackgroundTypeVideo": {
+    "message": "동영상"
+  },
+  "bookmarkFormBackgroundOpacity": {
+    "message": "불투명도"
+  },
+  "bookmarkFormBackgroundImageLabel": {
+    "message": "배경 이미지 URL"
+  },
+  "bookmarkFormBackgroundImagePlaceholder": {
+    "message": "https://www.example.com/image.jpg"
+  },
+  "bookmarkFormBackgroundImageHelperPara1": {
+    "message": "배경 이미지에는 이미지 파일의 직접 링크만 사용할 수 있습니다."
+  },
+  "bookmarkFormBackgroundVideoLabel": {
+    "message": "배경 동영상 URL"
+  },
+  "bookmarkFormBackgroundVideoPlaceholder": {
+    "message": "https://www.example.com/video.mp4"
+  },
+  "bookmarkFormBackgroundVideoHelperPara1": {
+    "message": "배경 동영상에는 MP4 또는 WebM 파일의 직접 링크만 사용할 수 있습니다."
+  },
+  "bookmarkFormBackgroundVideoHelperPara2": {
+    "message": "YouTube 페이지 주소는 사용할 수 없습니다."
+  },
+  "bookmarkFormBorder": {
+    "message": "테두리"
+  },
+  "bookmarkFormShapeWideLabel": {
+    "message": "가로로 넓은 타일"
+  },
+  "bookmarkFormShapeWideDescription": {
+    "message": "바로가기 타일이 두 열을 차지합니다."
+  },
+  "bookmarkFormShapeTallLabel": {
+    "message": "세로로 긴 타일"
+  },
+  "bookmarkFormShapeTallDescription": {
+    "message": "바로가기 타일이 두 행을 차지합니다."
+  },
+  "bookmarkFormGroupDestinationExisting": {
+    "message": "기존 그룹"
+  },
+  "bookmarkFormGroupDestinationNew": {
+    "message": "새 그룹"
+  },
+  "bookmarkFormGroupNameLabel": {
+    "message": "URL"
+  },
+  "bookmarkFormGroupNamePlaceholder": {
+    "message": "예시 그룹"
+  },
+  "bookmarkFormGroupRandom": {
+    "message": "무작위 그룹 이름"
+  },
+  "bookmarkFormSplitPartner": {
+    "message": "분할 탭 상대"
+  },
+  "bookmarkFormSplitPartnerInUse": {
+    "message": "{bookmark} (현재 연결: {partner})"
+  },
+  "bookmarkFormSplitPartnerNone": {
+    "message": "없음"
+  },
+  "bookmarkFormGroupPositionGroup": {
+    "message": "그룹"
+  },
+  "bookmarkFormGroupPositionItem": {
+    "message": "위치"
+  },
+  "bookmarkFormPropagateVisualLabel": {
+    "message": "다른 바로가기에 모양 및 이름 표시 설정 적용"
+  },
+  "bookmarkFormPropagateVisualDescriptionPara1": {
+    "message": "문자, 아이콘, 이미지와 이름 자체는 공유되지 않습니다."
+  },
+  "bookmarkFormPropagateVisualDescriptionPara2": {
+    "message": "모든 바로가기의 모양이나 이름을 숨길 때 사용할 수 있습니다."
+  },
+  "bookmarkFormPropagateLayoutLabel": {
+    "message": "다른 바로가기에 레이아웃 적용"
+  },
+  "bookmarkFormPropagateLayoutDescriptionPara1": {
+    "message": "저장하면 위 레이아웃을 다른 모든 바로가기에 적용합니다."
+  },
+  "bookmarkFormPropagateLayoutDescriptionPara2": {
+    "message": "모양과 이름의 크기, 정렬, 순서, 위치와 간격만 전체에 적용합니다."
+  },
+  "bookmarkFormPropagateThemeLabel": {
+    "message": "다른 바로가기에 테마 적용"
+  },
+  "bookmarkFormPropagateThemeDescriptionPara1": {
+    "message": "저장하면 위 테마를 다른 모든 바로가기에 적용합니다."
+  },
+  "bookmarkFormPropagateThemeDescriptionPara2": {
+    "message": "색상, 강조색, 불투명도, 테두리와 모양 그림자만 전체에 적용합니다."
+  },
+  "bookmarkPreviewFull": {
+    "message": "미리 보기"
+  },
+  "bookmarkPreviewHalf": {
+    "message": "미리 보기 (50% 크기)"
+  },
+  "groupAreaControlUp": {
+    "message": "이 그룹을 위로 이동"
+  },
+  "groupAreaControlSort": {
+    "message": "드래그하여 그룹 순서 변경"
+  },
+  "groupAreaControlDown": {
+    "message": "이 그룹을 아래로 이동"
+  },
+  "groupAreaControlEdit": {
+    "message": "이 그룹 편집"
+  },
+  "groupAreaControlRemove": {
+    "message": "이 그룹 삭제"
+  },
+  "groupAreaControlOpenChromeGroup": {
+    "message": "Chrome 탭 그룹으로 열기"
+  },
+  "groupAreaOpenChromeGroupError": {
+    "message": "Chrome에서 이 바로가기를 탭 그룹으로 열지 못했습니다."
+  },
+  "groupAreaControlOpenChromeSplit": {
+    "message": "Chrome 분할 탭으로 열기"
+  },
+  "groupAreaControlOpenChromeGroupSplit": {
+    "message": "Chrome 탭 그룹 및 분할 탭으로 열기"
+  },
+  "groupAreaOpenChromeSplitError": {
+    "message": "Chrome에서 이 바로가기를 분할 탭으로 열지 못했습니다."
+  },
+  "groupAreaControlOpenAll": {
+    "message": "이 그룹의 바로가기 모두 열기"
+  },
+  "groupAreaControlCollapse": {
+    "message": "이 그룹 접기"
+  },
+  "groupAddHeading": {
+    "message": "새 그룹 추가"
+  },
+  "groupAddSuccessText": {
+    "message": "추가"
+  },
+  "groupAddCancelText": {
+    "message": "취소"
+  },
+  "groupRemoveHeadingName": {
+    "message": "삭제"
+  },
+  "groupRemoveHeadingUnnamed": {
+    "message": "이름 없는 그룹 삭제"
+  },
+  "groupRemoveContent": {
+    "message": "이 그룹과 안에 있는 모든 바로가기를 삭제할까요? 이 작업은 되돌릴 수 없습니다."
+  },
+  "groupRemoveSuccessText": {
+    "message": "삭제"
+  },
+  "groupRemoveCancelText": {
+    "message": "취소"
+  },
+  "groupEditHeadingName": {
+    "message": "편집"
+  },
+  "groupEditHeadingUnnamed": {
+    "message": "이름 없는 그룹 편집"
+  },
+  "groupEditSuccessText": {
+    "message": "저장"
+  },
+  "groupEditCancelText": {
+    "message": "취소"
+  },
+  "groupFormSectionNameHeading": {
+    "message": "이름"
+  },
+  "groupFormSectionNameDescription": {
+    "message": "그룹 위에 이름을 표시합니다."
+  },
+  "groupFormSectionToolbarHeading": {
+    "message": "도구 모음"
+  },
+  "groupFormSectionToolbarDescription": {
+    "message": "그룹의 바로가기를 모두 열거나 펼치고 접는 버튼을 표시합니다."
+  },
+  "groupFormSectionOrderingHeading": {
+    "message": "순서"
+  },
+  "groupFormSectionOrderingDescription": {
+    "message": "이 그룹의 위치입니다."
+  },
+  "groupFormNameShow": {
+    "message": "그룹 이름 표시"
+  },
+  "groupFormNameTextLabel": {
+    "message": "그룹 이름"
+  },
+  "groupFormNameTextPlaceholder": {
+    "message": "예시 그룹"
+  },
+  "groupFormNameRandom": {
+    "message": "무작위 그룹 이름"
+  },
+  "groupFormCollapseShowLabel": {
+    "message": "접기 버튼 표시"
+  },
+  "groupFormCollapseShowDescription": {
+    "message": "접기 버튼으로 그룹의 바로가기를 표시하거나 숨깁니다."
+  },
+  "groupFormOpenAllShowLabel": {
+    "message": "탭 열기 버튼 표시"
+  },
+  "groupFormOpenAllShowDescription": {
+    "message": "바로가기가 있는 그룹에 열기 버튼을 표시합니다. Chrome 탭 그룹 버튼은 지원되는 경우에 표시합니다."
+  },
+  "groupFormDestination": {
+    "message": "위치"
+  },
+  "themeCustomTileControlEdit": {
+    "message": "이 저장 테마 편집"
+  },
+  "themeCustomTileControlRemove": {
+    "message": "이 저장 테마 삭제"
+  },
+  "themeCustomFormNameLabel": {
+    "message": "이름"
+  },
+  "themeCustomFormNamePlaceholder": {
+    "message": "예시 테마"
+  },
+  "themeCustomFormRandom": {
+    "message": "무작위 테마 이름"
+  },
+  "themeCustomAddHeading": {
+    "message": "현재 테마 저장"
+  },
+  "themeCustomAddSuccessText": {
+    "message": "저장"
+  },
+  "themeCustomAddCancelText": {
+    "message": "취소"
+  },
+  "themeCustomRemoveHeadingName": {
+    "message": "삭제"
+  },
+  "themeCustomRemoveHeadingUnnamed": {
+    "message": "이름 없는 사용자 테마 삭제"
+  },
+  "themeCustomRemoveContent": {
+    "message": "이 사용자 테마를 삭제할까요? 이 작업은 되돌릴 수 없습니다."
+  },
+  "themeCustomRemoveSuccessText": {
+    "message": "저장"
+  },
+  "themeCustomRemoveCancelText": {
+    "message": "취소"
+  },
+  "themeCustomEditHeadingName": {
+    "message": "편집"
+  },
+  "themeCustomEditHeadingUnnamed": {
+    "message": "이름 없는 사용자 테마 편집"
+  },
+  "themeCustomEditSuccessText": {
+    "message": "삭제"
+  },
+  "themeCustomEditCancelText": {
+    "message": "취소"
+  },
+  "toolbarAccent": {
+    "message": "강조색"
+  },
+  "toolbarAddLabel": {
+    "message": "추가"
+  },
+  "toolbarAddGroup": {
+    "message": "새 그룹"
+  },
+  "toolbarAddBookmark": {
+    "message": "새 바로가기"
+  },
+  "toolbarEdit": {
+    "message": "그룹 및 바로가기 편집"
+  },
+  "toolbarSetting": {
+    "message": "설정 메뉴 열기"
+  },
+  "dataFormDescription": {
+    "message": "백업 파일의 전체 또는 일부를 복원할 수 있습니다. 다음 데이터를 복원합니다."
+  },
+  "dataFormBookmarkIncludeLabel": {
+    "message": "바로가기"
+  },
+  "dataFormBookmarkIncludeDescriptionPara1": {
+    "message": "모든 그룹과 바로가기가 포함됩니다."
+  },
+  "dataFormBookmarkIncludeDescriptionPara2": {
+    "message": "가져온 바로가기는 사용자 지정 색상, 강조색과 테두리를 유지합니다."
+  },
+  "dataFormBookmarkTypeRestore": {
+    "message": "기존 바로가기 교체"
+  },
+  "dataFormBookmarkTypeAppend": {
+    "message": "기존 바로가기에 추가"
+  },
+  "dataFormThemeIncludeLabel": {
+    "message": "테마"
+  },
+  "dataFormThemeIncludeDescription": {
+    "message": "색상, 강조색, 글꼴, 배경과 저장한 사용자 테마가 포함됩니다."
+  },
+  "dataFormSetupIncludeLabel": {
+    "message": "설정"
+  },
+  "dataFormSetupIncludeDescription": {
+    "message": "레이아웃의 크기와 위치, 헤더와 바로가기 영역의 크기 및 기타 사용자 설정이 포함됩니다."
+  },
+  "dataRestoreHeading": {
+    "message": "{appName} 백업에서 복원"
+  },
+  "dataRestoreSuccessText": {
+    "message": "가져오기"
+  },
+  "dataRestoreCancelText": {
+    "message": "취소"
+  },
+  "dataClearAllHeading": {
+    "message": "{appName}의 모든 데이터를 지울까요?"
+  },
+  "dataClearAllContentPara1": {
+    "message": "{appName}의 바로가기와 설정을 모두 지울까요? {appName}이 기본 상태로 돌아갑니다."
+  },
+  "dataClearAllContentPara2": {
+    "message": "이 작업은 되돌릴 수 없습니다."
+  },
+  "dataClearAllSuccessText": {
+    "message": "모든 데이터 지우기"
+  },
+  "dataClearAllCancelText": {
+    "message": "취소"
+  },
+  "dataClearPartialHeading": {
+    "message": "바로가기를 제외한 {appName} 데이터를 지울까요?"
+  },
+  "dataClearPartialContentPara1": {
+    "message": "{appName}의 모든 설정을 지울까요? {appName}은 기본 상태로 돌아가고 바로가기와 그룹은 유지됩니다."
+  },
+  "dataClearPartialContentPara2": {
+    "message": "이 작업은 되돌릴 수 없습니다."
+  },
+  "dataClearPartialSuccessText": {
+    "message": "바로가기 외 데이터 지우기"
+  },
+  "dataClearPartialCancelText": {
+    "message": "취소"
+  },
+  "dataExportBackup": {
+    "message": "백업"
+  },
+  "dataFeedbackEmpty": {
+    "message": "가져올 항목을 선택하지 않았습니다."
+  },
+  "dataFeedbackSuccess": {
+    "message": "{appName} 바로가기와 설정을 복원했습니다."
+  },
+  "dataFeedbackFailNotJson": {
+    "message": "JSON 파일이 아닙니다. {appName}에서 만든 파일인지 확인하세요."
+  },
+  "dataFeedbackFailNotAppJson": {
+    "message": "올바른 JSON 형식이 아닙니다. {appName}에서 만든 파일인지 확인하세요."
+  },
+  "dataFeedbackFailNotClipboardJson": {
+    "message": "올바른 데이터가 아닙니다. 클립보드에 {appName} 백업 JSON이 들어 있는지 확인하세요."
+  },
+  "controlGeneralReset": {
+    "message": "기본값으로 복원"
+  },
+  "controlColorTextPlaceholder": {
+    "message": "16진수 색상 코드"
+  },
+  "controlColorRandom": {
+    "message": "무작위 색상"
+  },
+  "controlColorMixerMoreControls": {
+    "message": "추가 조절"
+  },
+  "controlColorMixerSliderH": {
+    "message": "색조"
+  },
+  "controlColorMixerSliderS": {
+    "message": "채도"
+  },
+  "controlColorMixerSliderL": {
+    "message": "밝기"
+  },
+  "controlColorMixerSliderR": {
+    "message": "빨강"
+  },
+  "controlColorMixerSliderG": {
+    "message": "초록"
+  },
+  "controlColorMixerSliderB": {
+    "message": "파랑"
+  }
+}

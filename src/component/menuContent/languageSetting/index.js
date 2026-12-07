@@ -1,75 +1,27 @@
 import { message } from '../../message';
-
 import { state } from '../../state';
+import { data } from '../../data';
+import { Control_select } from '../../control/select';
 
-import { PROJECT_URL } from '../../../constant';
+const languages = ['system', 'en_GB', 'ko'];
 
-import { Alert } from '../../alert';
-import { Link } from '../../link';
+export const languageSetting = {
+  language: (parent) => {
+    const current = state.get.current();
+    const selected = Math.max(0, languages.indexOf(current.language));
+    const control = new Control_select({
+      object: false,
+      id: 'language-selected',
+      labelText: message.get('menuContentLanguageSelect'),
+      option: [message.get('menuContentLanguageSystem'), 'English (UK)', '한국어'],
+      selected,
+      action: () => {
+        current.language = languages[control.selected()];
+        data.save();
+        data.reload.render();
+      }
+    });
 
-
-import { node } from '../../../utility/node';
-
-const languageSetting = {};
-
-languageSetting.control = {
-  language: {}
+    parent.appendChild(control.wrap());
+  }
 };
-
-languageSetting.language = (parent) => {
-
-  const selectedLanguageIndex = () => {
-
-    let index = 0;
-
-    index = message.language.code().indexOf(state.get.current().language);
-
-    return index;
-
-  };
-
-  // languageSetting.control.language.selected = new Control_select({
-  //   path: 'language.selected',
-  //   id: 'language-selected',
-  //   labelText: message.get('menuContentLanguageSelect'),
-  //   srOnly: true,
-  //   option: message.language.list(),
-  //   selected: selectedLanguageIndex(),
-  //   action: () => {
-  //
-  //     state.get.current().language = message.language.code()[languageSetting.control.language.selected.selected()];
-  //     data.save();
-  //     toolbar.bar.render();
-  //     header.item.clear();
-  //     header.item.render();
-  //     groupAndBookmark.render();
-  //     menu.close();
-  //     menu.open();
-  //
-  //   }
-  // });
-
-  languageSetting.control.link = new Link({
-    text: message.get('menuContentLanguageAlertLink'),
-    href: `${PROJECT_URL}/issues`,
-    openNew: true
-  });
-
-  languageSetting.control.alert = new Alert({
-    iconName: 'globe',
-    children: [
-      node(`p:${message.get('menuContentLanguageAlertPara') || 'Text'}`),
-      node('p', languageSetting.control.link.link())
-    ]
-  });
-
-  parent.appendChild(
-    node('div', [
-      // languageSetting.control.language.selected.wrap(),
-      languageSetting.control.alert.wrap()
-    ])
-  );
-
-};
-
-export { languageSetting };
