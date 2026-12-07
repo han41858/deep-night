@@ -2,6 +2,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -154,3 +155,58 @@ class ReleaseTests(unittest.TestCase):
                         release.publish_release(version, "dev", "tree", "PUBLISHED")
                         with self.assertRaisesRegex(ValueError, "공개 게시"):
                             release.publish_release(version, "dev", "tree", "PENDING_REVIEW")
+
+    def test_push_accepts_exact_dev_merge_in_a_depth_one_checkout(self):
+        repo = "han41858/deep-night"
+        with TemporaryDirectory() as temp:
+            path = Path(temp)
+            source = path / "source"
+            shallow = path / "shallow"
+
+            def git_at(directory, *args):
+                return subprocess.check_output(["git", "-C", str(directory), *args], text=True).strip()
+
+            source.mkdir()
+            git_at(source, "init", "-b", "main", "-q")
+            git_at(source, "config", "user.name", "Release test")
+            git_at(source, "config", "user.email", "release@example.invalid")
+            git_at(source, "commit", "--allow-empty", "-qm", "Base")
+            git_at(source, "switch", "-qc", "dev")
+            (source / "app.txt").write_text("candidate")
+            git_at(source, "add", "app.txt")
+            git_at(source, "commit", "-qm", "Candidate")
+            dev = git_at(source, "rev-parse", "HEAD")
+            tree = git_at(source, "rev-parse", "HEAD^{tree}")
+            git_at(source, "switch", "-q", "main")
+            git_at(source, "merge", "--no-ff", "-qm", "Release", "dev")
+            merged = git_at(source, "rev-parse", "HEAD")
+            git_at(path, "clone", "-q", "--depth", "1", source.as_uri(), str(shallow))
+            self.assertEqual(git_at(shallow, "rev-parse", "--is-shallow-repository"), "true")
+            parent_check = subprocess.run(["git", "-C", str(shallow), "cat-file", "-e", "HEAD^2"],
+                                          capture_output=True, check=False)
+            self.assertNotEqual(parent_check.returncode, 0)
+
+            pr = {"number": 9, "body": "Build artifact: 10", "merge_commit_sha": merged, "merged": True,
+                  "head": {"ref": "dev", "sha": dev, "repo": {"full_name": repo}},
+                  "base": {"ref": "main", "repo": {"full_name": repo}}}
+            prefix = f"repos/{repo}"
+            responses = {
+                f"{prefix}/commits/{merged}/pulls": [pr],
+                f"{prefix}/pulls/9": pr,
+                f"{prefix}/actions/artifacts/10": {"name": "release-bundle-20261207_092005", "expired": False,
+                                                  "workflow_run": {"id": 12}},
+                f"{prefix}/actions/runs/12": {"conclusion": "success", "head_sha": dev, "head_branch": "dev",
+                                             "event": "push", "head_repository": {"full_name": repo}, "workflow_id": 20},
+                f"{prefix}/actions/workflows/20": {"path": ".github/workflows/dev-build.yml"},
+                f"{prefix}/git/commits/{dev}": {"tree": {"sha": tree}},
+            }
+            event = path / "event.json"
+            event.write_text(json.dumps({"ref": "refs/heads/main", "after": merged}))
+            env = {"GITHUB_EVENT_PATH": str(event), "GITHUB_REPOSITORY": repo,
+                   "CHECKED_SHA": merged, "GITHUB_EVENT_NAME": "push"}
+            with patch.dict(os.environ, env), patch.object(release, "api", side_effect=responses.__getitem__):
+                with patch.object(release, "git", side_effect=lambda *args: git_at(shallow, *args)):
+                    with patch.object(release, "output") as output:
+                        release.select_candidate()
+                        output.assert_any_call("eligible", "true")
+                        output.assert_any_call("artifact-id", "10")

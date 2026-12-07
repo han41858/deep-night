@@ -111,8 +111,11 @@ def select_candidate():
             return
         check(len(matches) == 1, "릴리스 PR을 하나로 확인할 수 없습니다")
         pr = api(f"repos/{repo()}/pulls/{matches[0]['number']}")
+        # The raw commit contains parent IDs even in a depth-one checkout.
+        headers = git("cat-file", "commit", target).split("\n\n", 1)[0]
+        parents = [line.removeprefix("parent ") for line in headers.splitlines() if line.startswith("parent ")]
         check(pr["merged"] and pr["merge_commit_sha"] == target
-              and git("rev-parse", f"{target}^2") == pr["head"]["sha"],
+              and len(parents) == 2 and parents[1] == pr["head"]["sha"],
               "dev → main의 두 부모를 가진 머지 커밋이 필요합니다")
     else:
         pr = event["pull_request"]

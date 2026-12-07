@@ -6,7 +6,7 @@
 
 1. 자동화 PR을 `main`에 반영한 뒤 그 커밋에서 `dev`를 만들고 기본 브랜치를 `dev`로 변경합니다. 일반 기능과 AI 개발 PR은 `dev`로 보냅니다. 기존 `ai-development` 환경의 허용 브랜치도 `dev`로 옮깁니다.
 2. `main`은 직접 푸시를 막고 승인과 **검증된 개발 ZIP 확인** 검사를 요구합니다. 릴리스 PR은 이 저장소의 `dev`에서 열고 **Create a merge commit**으로 머지합니다. 워크플로 소유자와 배포 담당자의 리뷰를 지정합니다.
-3. 자동화 PR 머지 후 첫 `main` push에서 **머지된 릴리스 후보 확인** 잡이 시작되는지 확인합니다. 이 첫 실행은 자격 증명과 배포 설정 없이 확인할 수 있습니다.
+3. 자동화 PR 머지 후 첫 `main` push에서 **머지된 릴리스 후보 확인** 잡이 시작되는지 확인합니다. 이 첫 실행은 트리거만 확인합니다. dev 전환 후 배포 토글을 켜기 전에 실제 dev → main 머지로 후보 검증까지 시험합니다.
 4. GitHub 환경 `chrome-web-store`를 만들고 `main`에서만 사용할 수 있게 제한합니다. 변수 `CWS_PUBLISHER_ID`와 `CWS_EXTENSION_ID`에는 기존 스토어 항목의 게시자·확장 ID를 씁니다.
 5. Chrome Web Store API v2를 사용하도록 Google Cloud 프로젝트를 설정하고, 해당 항목의 게시 권한과 `https://www.googleapis.com/auth/chromewebstore` 범위를 가진 OAuth 자격 증명을 준비합니다. 환경 시크릿 `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`에 등록합니다.
 6. 배포 환경 접근 범위와 기존 스토어 항목을 확인한 뒤 저장소 변수 `CWS_DEPLOY_ENABLED`를 `true`로 설정합니다. 심사 제출마다 승인하려면 환경 검토자를 지정합니다.
@@ -21,7 +21,7 @@
 ## 실패와 재개
 
 - OAuth 또는 사전 상태 확인에서 실패하면 원인을 해결하고 **Re-run failed jobs**로 다시 실행합니다. 이 시점에는 업로드 시도 기록이 없으므로 같은 검증 ZIP을 사용할 수 있습니다.
-- 업로드 직전에 이 실행의 후보·대상·체크섬을 기록합니다. 기록이 있다면 Chrome이 같은 버전의 심사 대기 또는 게시를 확인할 때만 이어서 처리합니다. 제출 상태가 불분명하면 대시보드에서 직접 확인합니다.
-- Chrome 심사가 끝나면 같은 실행의 **Re-run all jobs**로 게시 상태를 확인합니다. 기존 제출을 다시 보내지 않으며 공개 게시가 확인되면 GitHub 릴리스를 만듭니다. Actions 재실행 기간이 지나면 운영자가 대시보드와 원본 ZIP을 직접 대조합니다.
+- 업로드 직전에 이 실행의 후보·대상·체크섬을 기록합니다. 기록이 있다면 Chrome이 같은 버전의 심사 대기 또는 게시를 확인할 때만 이어서 처리합니다. 제출 상태가 불분명하면 대시보드에서 직접 확인합니다. 업로드되지 않았음을 확인한 경우 운영자가 같은 후보의 ZIP과 SHA-256을 대조한 뒤 대시보드에서 수동 제출하고 기존 Actions 실행을 재실행할 수 있습니다.
+- Chrome 심사가 끝나면 같은 실행의 **Re-run all jobs**로 게시 상태를 확인합니다. 기존 제출을 다시 보내지 않으며 공개 게시가 확인되면 GitHub 릴리스를 만듭니다. Actions 재실행 기간이 지나면 운영자가 대시보드와 원본 ZIP을 직접 대조합니다. 첫 운영 전 웹스토어에 접근하지 않는 시험에서 테스트 파일을 아티팩트로 올리고, 같은 run의 재실행에서 이전 시도 파일을 조회할 수 있는지 확인합니다. 단계적 출시로 채널 버전이 다르면 자동 공개는 보류됩니다. 여러 릴리스 PR은 한 건씩 머지합니다.
 - GitHub 릴리스 단계만 실패하면 **Re-run failed jobs**로 재개합니다. 태그가 같은 커밋을 가리키고 ZIP의 바이트가 일치하면 기존 결과를 사용합니다.
 - API 요청 및 응답 필드는 [Chrome Web Store API v2 공개 Discovery 스키마](https://github.com/googleapis/google-api-go-client/blob/main/chromewebstore/v2/chromewebstore-api.json)와 대조했습니다.
