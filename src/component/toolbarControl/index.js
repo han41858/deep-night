@@ -6,6 +6,8 @@ import { data } from '../data';
 import { bookmark } from '../bookmark';
 import { group } from '../group';
 import { header } from '../header';
+import { saveTabGroup } from '../savedTabGroup';
+import { canSaveTabGroup } from '../savedTabGroup/model.mjs';
 
 import * as form from '../form';
 
@@ -63,7 +65,12 @@ export const ToolbarControl = function() {
       iconName: 'add',
       menuItem: [
         { text: message.get('toolbarAddGroup'), iconName: 'addGroup', action: () => { group.add.render(); } },
-        { text: message.get('toolbarAddBookmark'), iconName: 'addBookmark', action: () => { bookmark.add.render(); } }
+        { text: message.get('toolbarAddBookmark'), iconName: 'addBookmark', action: () => { bookmark.add.render(); } },
+        ...(canSaveTabGroup(globalThis.chrome) ? [{
+          text: message.get('savedTabGroupAdd'),
+          iconName: 'group',
+          action: () => { saveTabGroup(globalThis.chrome); }
+        }] : [])
       ]
     }),
     edit: new Button({
@@ -244,7 +251,7 @@ export const ToolbarControl = function() {
 
           switch (state.get.current().toolbar.location) {
             case 'corner': {
-              let angle = state.get.current().theme.background.gradient.angle;
+              const angle = state.get.current().theme.background.gradient.angle;
 
               switch (state.get.current().toolbar.position) {
 

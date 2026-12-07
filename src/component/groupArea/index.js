@@ -187,7 +187,7 @@ export const GroupArea = function({
     }),
     open: () => {
 
-      const items = groupData.group.items;
+      const items = groupData.group.items.filter(item => !item.savedTabGroup);
 
       if (items.length === 0) {
         return;
@@ -216,7 +216,11 @@ export const GroupArea = function({
 
   const chromeActions = [];
   const chromeGroupAvailable = canOpenChromeGroup(globalThis.chrome);
-  const splitAvailable = canOpenChromeSplit(globalThis.chrome) && Object.keys(validSplitPairs(groupData.group)).length > 0;
+  const chromeGroup = () => ({
+    ...groupData.group,
+    items: groupData.group.items.filter(item => !item.savedTabGroup)
+  });
+  const splitAvailable = canOpenChromeSplit(globalThis.chrome) && Object.keys(validSplitPairs(chromeGroup())).length > 0;
   const addChromeAction = ({ labelKey, iconName, className, open, errorKey }) => {
     const label = message.get(labelKey);
     chromeActions.push(new Button({
@@ -244,12 +248,12 @@ export const GroupArea = function({
     }));
   };
 
-  if (chromeGroupAvailable) {
+  if (chromeGroupAvailable && chromeGroup().items.length > 0) {
     addChromeAction({
       labelKey: 'groupAreaControlOpenChromeGroup',
       iconName: 'group',
       className: 'group-toolbar-open-chrome-group',
-      open: () => openChromeGroup(globalThis.chrome, groupData.group.items, groupData.group.name.text),
+      open: () => openChromeGroup(globalThis.chrome, chromeGroup().items, groupData.group.name.text),
       errorKey: 'groupAreaOpenChromeGroupError'
     });
   }
@@ -259,7 +263,7 @@ export const GroupArea = function({
       labelKey: 'groupAreaControlOpenChromeSplit',
       iconName: 'splitView',
       className: 'group-toolbar-open-chrome-split',
-      open: () => openChromeSplit(globalThis.chrome, groupData.group),
+      open: () => openChromeSplit(globalThis.chrome, chromeGroup()),
       errorKey: 'groupAreaOpenChromeSplitError'
     });
     if (chromeGroupAvailable) {
@@ -267,7 +271,7 @@ export const GroupArea = function({
         labelKey: 'groupAreaControlOpenChromeGroupSplit',
         iconName: 'splitGroup',
         className: 'group-toolbar-open-chrome-group-split',
-        open: () => openChromeSplit(globalThis.chrome, groupData.group, { grouped: true }),
+        open: () => openChromeSplit(globalThis.chrome, chromeGroup(), { grouped: true }),
         errorKey: 'groupAreaOpenChromeSplitError'
       });
     }
@@ -322,7 +326,7 @@ export const GroupArea = function({
       this.element.group.classList.add('is-group-header');
     }
 
-    if (groupData.group.toolbar.collapse.show || (groupData.group.toolbar.openAll.show && groupData.group.items.length > 0)) {
+    if (groupData.group.toolbar.collapse.show || (groupData.group.toolbar.openAll.show && chromeGroup().items.length > 0)) {
       this.element.group.classList.add('is-group-toolbar');
     }
 
@@ -390,12 +394,12 @@ export const GroupArea = function({
       this.element.toolbar.group.appendChild(this.collapse.button.button);
     }
 
-    if (groupData.group.toolbar.openAll.show && groupData.group.items.length > 0) {
+    if (groupData.group.toolbar.openAll.show && chromeGroup().items.length > 0) {
       this.element.toolbar.group.appendChild(this.openAll.button.button);
       chromeActions.forEach(button => this.element.toolbar.group.appendChild(button.button));
     }
 
-    if (groupData.group.toolbar.collapse.show || (groupData.group.toolbar.openAll.show && groupData.group.items.length > 0)) {
+    if (groupData.group.toolbar.collapse.show || (groupData.group.toolbar.openAll.show && chromeGroup().items.length > 0)) {
 
       this.element.toolbar.toolbar.appendChild(this.element.toolbar.group);
 

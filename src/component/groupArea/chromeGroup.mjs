@@ -54,7 +54,7 @@ export async function openChromeSplit(browser, group, { grouped = false } = {}) 
   return openChromeTabs(browser, units, { grouped, title: group.name.text });
 }
 
-async function openChromeTabs(browser, units, { grouped, title }) {
+export async function openChromeTabs(browser, units, { grouped, title }) {
   const { tabs, tabGroups } = browser;
   const source = await tabs.getCurrent();
   if (!source || !Number.isInteger(source.windowId) || source.windowId < 0) {

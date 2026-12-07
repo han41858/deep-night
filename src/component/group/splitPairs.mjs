@@ -1,4 +1,5 @@
 export function splitBookmarkId(item) {
+  if (item?.savedTabGroup) return undefined;
   const timestamp = item?.timestamp;
   if (Number.isSafeInteger(timestamp) && timestamp >= 0) return String(timestamp);
   if (typeof timestamp === 'string' && /^\d+$/.test(timestamp)) return timestamp;

@@ -594,3 +594,42 @@ test('overlapping concurrent split pair edits keep the alternative available for
   assert.deepEqual(apply(before, independent.winners).bookmark[0].splitPairs, { [b]: a, [d]: c });
   assert.equal(independent.conflicts.length, 0);
 });
+
+test('only changed settings and the new saved tab group are sent and can be restored together', async () => {
+  const snapshot = copy();
+  snapshot.state.language = 'ko';
+  snapshot.bookmark[0].items.push({
+    timestamp: 103,
+    url: 'https://example.net/',
+    savedTabGroup: {
+      title: 'Research',
+      units: [
+        [{ url: 'https://example.net/' }, { url: 'https://example.org/right' }],
+        [{ url: 'https://example.com/notes' }]
+      ]
+    }
+  });
+  const backup = JSON.parse(JSON.stringify(snapshot));
+  assert.deepEqual(hydrate(copy(), backup).bookmark, snapshot.bookmark);
+  const record = writer(base, project(snapshot, defaults));
+  assert.deepEqual(Object.keys(record.fields).sort(), ['["bookmark"]', '["state","language"]']);
+  const remote = await unpack(await pack(deviceA, record, {}));
+  const restored = hydrate(copy(), apply(base, resolve(remote).winners));
+  assert.equal(restored.state.language, 'ko');
+  assert.deepEqual(restored.bookmark, snapshot.bookmark);
+});
+
+test('an oversized saved tab group hits the sync quota without mutating its local snapshot', async () => {
+  const snapshot = copy();
+  const urls = Array.from({ length: 140 }, () => 'https://example.com/' + randomBytes(1024).toString('hex'));
+  const saved = {
+    timestamp: 103,
+    url: urls[0],
+    savedTabGroup: { title: 'Large group', units: urls.map(url => [{ url }]) }
+  };
+  snapshot.bookmark[0].items.push(saved);
+  const before = structuredClone(snapshot);
+  const record = writer(base, project(snapshot, defaults));
+  await assert.rejects(pack(deviceA, record, {}), { code: 'quota' });
+  assert.deepEqual(snapshot, before);
+});
