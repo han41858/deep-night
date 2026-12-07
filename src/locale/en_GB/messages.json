@@ -1995,6 +1995,9 @@
     "message": "Move this bookmark left",
     "description": "Button for bookmark tile move left control."
   },
+  "bookmarkTileControlReorder": {
+    "message": "Use Left or Up to move this bookmark one place earlier, or Right or Down to move it one place later, within the group."
+  },
   "bookmarkTileControlSort": {
     "message": "Drag bookmark to reorder",
     "description": "Button for bookmark tile drag to sort control."
@@ -2925,5 +2928,86 @@
   },
   "savedTabGroupFixedTabs": {
     "message": "The tabs and split pairs are saved together. To change them, save the Chrome tab group again."
+  },
+  "composeTabHeading": {
+    "message": "Create tab group"
+  },
+  "composeTabTitle": {
+    "message": "Group name"
+  },
+  "composeTabUrl": {
+    "message": "Tab URL"
+  },
+  "composeTabLeft": {
+    "message": "Left tab URL"
+  },
+  "composeTabRight": {
+    "message": "Right tab URL"
+  },
+  "composeTabUp": {
+    "message": "Move up"
+  },
+  "composeTabDown": {
+    "message": "Move down"
+  },
+  "composeTabRemove": {
+    "message": "Remove"
+  },
+  "composeTabRemoveLeft": {
+    "message": "Remove left tab"
+  },
+  "composeTabRemoveRight": {
+    "message": "Remove right tab"
+  },
+  "composeTabSwap": {
+    "message": "Swap left and right"
+  },
+  "composeTabUnpair": {
+    "message": "Unpair tabs"
+  },
+  "composeTabPair": {
+    "message": "Pair with next tab"
+  },
+  "composeTabAdd": {
+    "message": "Add tab"
+  },
+  "composeTabSave": {
+    "message": "Save"
+  },
+  "composeTabSaveOpen": {
+    "message": "Save and open"
+  },
+  "composeTabInvalid": {
+    "message": "Add at least one tab and enter a valid HTTP or HTTPS URL for every tab."
+  },
+  "composeTabEditConflict": {
+    "message": "This tile changed while you were editing it. Close the editor and open the tile again."
+  },
+  "composeTabSaveError": {
+    "message": "Could not save the tab group."
+  },
+  "backupInvalid": {
+    "message": "This backup is invalid or is not a supported backup."
+  },
+  "backupGzip": {
+    "message": "The compressed backup is damaged."
+  },
+  "backupVersion": {
+    "message": "This backup format or data version is not supported."
+  },
+  "backupTooLarge": {
+    "message": "The backup exceeds the supported size."
+  },
+  "backupUnavailable": {
+    "message": "This browser cannot decompress gzip backups."
+  },
+  "backupExportError": {
+    "message": "Could not export the backup."
+  },
+  "backupClipboardSource": {
+    "message": "Clipboard data"
+  },
+  "backupSyncWarning": {
+    "message": "Cloud Sync is on. Restored changes may also appear on your other devices."
   }
 }

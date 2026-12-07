@@ -1,3 +1,4 @@
+from base64 import b64decode
 from datetime import datetime, timezone
 import importlib.util
 from http.client import IncompleteRead
@@ -16,6 +17,43 @@ spec.loader.exec_module(pilot)
 
 
 class PilotTests(unittest.TestCase):
+    def test_agentopia_comment_matches_current_run_and_verified_pull(self):
+        state = {"issue": "43", "request": {"developer": "codex"}}
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"):
+            body = pilot.agentopia_comment(state, "waiting_ci", 1234, 2, pull_number=50, head="a" * 40)
+            local_review = pilot.agentopia_comment(state, "reviewing", 1234, 2)
+
+        def record(comment):
+            marker = comment.splitlines()[-1]
+            self.assertTrue(marker.startswith("<!-- deep-night-ai-state:"))
+            self.assertTrue(marker.endswith(" -->"))
+            return json.loads(b64decode(marker.removeprefix("<!-- deep-night-ai-state:").removesuffix(" -->")))
+
+        self.assertEqual(record(body), {
+            "issue": 43, "runId": 1234, "attempt": 2, "status": "waiting_ci",
+            "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40
+        })
+        self.assertIn("/actions/runs/1234/attempts/2", body)
+        self.assertNotIn("pullNumber", record(local_review))
+        self.assertNotIn("reviewInProgress", record(local_review))
+
+    def test_agentopia_updates_one_comment_per_attempt_using_actions_token(self):
+        state = {"issue": "43", "request": {"developer": "claude"}}
+        env = {"AI_STATUS_TOKEN": "actions-test-token", "GH_TOKEN": "publisher-test-token", "GITHUB_RUN_ID": "1234"}
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+                patch.object(pilot, "save_state"), patch.object(pilot.subprocess, "run") as call, \
+                patch.dict(os.environ, env):
+            call.return_value.stdout = '{"id": 77}'
+            with patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": "1"}):
+                pilot.record_agentopia(state, "developing")
+                pilot.record_agentopia(state, "reviewing")
+            with patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": "2"}):
+                pilot.record_agentopia(state, "developing")
+        requests = call.call_args_list
+        self.assertEqual([request.args[0][3] for request in requests], ["POST", "PATCH", "POST"])
+        self.assertTrue(requests[1].args[0][4].endswith("/issues/comments/77"))
+        self.assertTrue(all(request.kwargs["env"]["GH_TOKEN"] == "actions-test-token" for request in requests))
+
     def test_automation_records_use_kst_across_the_utc_day_boundary(self):
         utc = datetime(2026, 12, 6, 16, 5, 7, tzinfo=timezone.utc)
         stamp = "2026-12-07 01:05:07 KST"
@@ -71,6 +109,64 @@ class PilotTests(unittest.TestCase):
                 self.assertFalse(pilot.allowed(path))
         for path in ("src/foo.js", "docs/foo.md", "test/cloudSync.test.mjs"):
             self.assertTrue(pilot.allowed(path))
+
+    def test_new_module_and_translation_require_explicit_approval(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            existing = "src/locale/ko/messages.json"
+            (root / existing).parent.mkdir(parents=True)
+            (root / existing).write_text("{}")
+            with patch.object(pilot, "ROOT", root), patch.object(pilot, "run", return_value=Mock(stdout=existing)):
+                new = "src/component/data/backup.mjs"
+                self.assertEqual(pilot.approved_paths(existing, new), ([existing], [new]))
+                for forbidden in (existing, "src/manifest.json", ".github/workflows/new.yml",
+                                  "test/support/setup.mjs", "src/component/../secret.mjs"):
+                    with self.subTest(forbidden=forbidden), self.assertRaises(pilot.PilotError):
+                        pilot.approved_paths(existing, forbidden)
+
+    def test_file_creation_and_translation_validation(self):
+        new = "src/component/data/backup.mjs"
+        locale = "src/locale/en_GB/messages.json"
+        creation = {"path": new, "before": "", "after": "export const version = 1;\n"}
+        payload = {"status": "completed", "edits": [creation]}
+        self.assertEqual(pilot.file_edits(payload, {}, [new]), {new: creation["after"]})
+        with self.assertRaises(pilot.EditError):
+            pilot.file_edits(payload, {})
+        with self.assertRaises(pilot.EditError):
+            pilot.file_edits({**payload, "edits": [creation, creation]}, {}, [new])
+        translation = {"path": locale, "before": "{}", "after": "[]"}
+        with self.assertRaisesRegex(pilot.EditError, "JSON object"):
+            pilot.file_edits({**payload, "edits": [translation]}, {locale: "{}"})
+
+    def test_new_candidate_file_is_visible_to_git_and_hash_validation(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            pilot.run("git", "init", "-q", cwd=root)
+            original = root / "tracked.mjs"
+            original.write_text("old\n")
+            pilot.run("git", "add", ".", cwd=root)
+            pilot.run("git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                      "commit", "-qm", "base", cwd=root)
+            original.write_text("updated\n")
+            created = "new.mjs"
+            (root / created).write_text("new\n")
+            pilot.run("git", "add", "--intent-to-add", "--", created, cwd=root)
+            with patch.object(pilot, "WORK", root):
+                paths = [created, original.name]
+                digest = pilot.candidate_hash(paths, [created])
+                with self.assertRaises(pilot.PilotError):
+                    pilot.candidate_hash(paths)
+                (root / created).write_text("tampered\n")
+                self.assertNotEqual(pilot.candidate_hash(paths, [created]), digest)
+
+    def test_transient_http_failure_retries_once_but_auth_failure_does_not(self):
+        for code, expected_calls in ((503, 2), (401, 1)):
+            fault = pilot.HTTPError("https://example.org", code, "error", {}, None)
+            with patch.object(pilot, "urlopen", side_effect=fault) as fetch, patch.object(pilot.time, "sleep"):
+                with self.assertRaises(pilot.ModelAPIError) as error:
+                    pilot.invoke("https://example.org", {}, {}, "development")
+                self.assertEqual(fetch.call_count, expected_calls)
+                self.assertEqual(error.exception.retryable, code == 503)
 
     def test_claude_requests_json_schema_without_forced_tools(self):
         for model in ("claude-opus-5-5", "claude-opus-4-8"):
@@ -215,6 +311,53 @@ class PilotTests(unittest.TestCase):
             self.assertIn("Inspection is finished", ask.call_args.args[2])
             self.assertEqual(context["file_line_counts"], {"src/a.js": 1})
             self.assertEqual(context["inspection_results"][0]["lines"], ["let first = 1;"])
+
+    def approve_context_fixture(self, context, files):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for path, contents in files.items():
+                file = root / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(contents, encoding="utf-8")
+            with patch.object(pilot, "ROOT", root):
+                return pilot.approved_context(context, list(files))
+
+    def test_issue_context_rejects_ranges_past_the_end_of_the_approved_file(self):
+        files = {"src/a.js": "first\nsecond\n"}
+        for context in ("AI context: `src/a.js:3-4`", "AI context: `src/a.js:2-3`"):
+            with self.subTest(context=context), self.assertRaisesRegex(pilot.PilotError, "line count"):
+                self.approve_context_fixture(context, files)
+
+    def test_issue_context_preloads_only_approved_ranges_before_the_first_call(self):
+        path = "src/component/bookmark/index.css"
+        small = "src/utility/small.mjs"
+        files = {path: "\n".join(f"line {number}" for number in range(1, 301)), small: "export const small = 1;\n"}
+        ranges = self.approve_context_fixture(f"AI context: `{path}:298-299`", files)
+        initial = pilot.initial_inspection(files, ranges)
+        with patch.object(pilot, "ask_model", return_value={"status": "completed"}) as ask:
+            pilot.explore("codex", "development", "Rules.", {}, files, 100, Mock(),
+                          initial_evidence=initial)
+        evidence = ask.call_args.args[3]["inspection_results"]
+        self.assertEqual(evidence[0]["lines"], ["line 298", "line 299"])
+        self.assertEqual(evidence[1]["lines"], ["export const small = 1;"])
+        self.assertEqual(ask.call_count, 1)
+
+    def test_issue_context_rejects_protected_paths_and_excessive_ranges(self):
+        for context in ("AI context: `.github/workflows/ci.yml:1-2`",
+                        "AI context: `src/a.js:1-81`",
+                        "AI context: `src/a.js:9-8`"):
+            with self.subTest(context=context), self.assertRaises(pilot.PilotError):
+                pilot.approved_context(context, ["src/a.js"])
+
+    def test_initial_context_budget_counts_utf8_and_skips_large_unpinned_files(self):
+        pinned = "src/a.js"
+        files = {pinned: ("한" * 100 + "\n") * 80, "src/b.js": "keep\n", "src/c.js": "other\n" * 81}
+        requests = self.approve_context_fixture(f"AI context: `{pinned}:1-80`", files)
+        evidence = pilot.initial_inspection(files, requests)
+        self.assertLessEqual(sum(len(line.encode()) + 1 for result in evidence for line in result.get("lines", [])),
+                             pilot.INSPECTION_BYTES)
+        self.assertTrue(evidence[0]["limited"])
+        self.assertNotIn("src/c.js", [result["path"] for result in evidence])
 
     def test_changed_issue_and_base_stop_publication(self):
         request = {"title": "Title", "body": "Original"}
@@ -397,8 +540,41 @@ class PilotTests(unittest.TestCase):
                     with self.assertRaisesRegex(pilot.PilotError, category) as caught:
                         pilot.invoke("https://example.com/private", {"Authorization": "private token"},
                                      {"max_output_tokens": 80}, "Codex development")
-                    self.assertIn("80", diagnostic.call_args.args[0])
+                    self.assertIn("80", diagnostic.call_args_list[0].args[0])
                     self.assertNotIn("private", diagnostic.call_args.args[0] + str(caught.exception))
+
+    def test_provider_preflight_reports_missing_setting_names_only(self):
+        with patch.dict(os.environ, {"AI_OPENAI_API_KEY": "secret value", "AI_OPENAI_MODEL": "codex"}, clear=True):
+            with self.assertRaises(pilot.ProviderConfigError) as caught:
+                pilot.check_model_settings()
+        self.assertEqual(caught.exception.code, "provider_config")
+        self.assertIn("AI_ANTHROPIC_API_KEY, AI_ANTHROPIC_MODEL", str(caught.exception))
+        self.assertNotIn("secret value", str(caught.exception))
+
+    def test_rate_limit_uses_retry_after_and_quota_has_no_retry(self):
+        for code, retry_after, delays in (
+            ("rate_limit_exceeded", "6", [6]),
+            ("rate_limit_exceeded", "120", []),
+            ("rate_limit_exceeded", "untrusted header", []),
+            ("insufficient_quota", "6", []),
+        ):
+            with self.subTest(code=code, retry_after=retry_after):
+                def fail(*args, **kwargs):
+                    response = BytesIO(json.dumps({"error": {"code": code, "message": "private body"}}).encode())
+                    raise pilot.HTTPError("https://example.org", 429, "private status", {"Retry-After": retry_after}, response)
+
+                with patch.object(pilot, "urlopen", side_effect=fail) as fetch, patch.object(pilot.time, "sleep") as sleep:
+                    with patch.object(pilot, "model_diagnostic") as diagnostic, self.assertRaises(pilot.ModelAPIError) as caught:
+                        pilot.invoke("https://example.org", {}, {}, "Codex review")
+                logs = " ".join(call.args[0] for call in diagnostic.call_args_list)
+                if code == "rate_limit_exceeded" and not delays:
+                    self.assertIn("자동 재시도 생략", logs)
+                self.assertNotIn("untrusted header", logs)
+                self.assertEqual(fetch.call_count, 1 + len(delays))
+                self.assertEqual([call.args[0] for call in sleep.call_args_list], delays)
+                self.assertEqual(caught.exception.detail, f"Codex review · HTTP 429 ({code})")
+                self.assertNotIn("private", str(caught.exception))
+                self.assertEqual(caught.exception.retryable, code != "insufficient_quota")
 
     def test_model_body_read_errors_keep_network_failure_diagnostics(self):
         for error in (IncompleteRead(b"private response"), ConnectionResetError("private response")):

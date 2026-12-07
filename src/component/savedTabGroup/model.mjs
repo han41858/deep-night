@@ -9,6 +9,14 @@ const isWebUrl = value => {
   }
 };
 
+export function composeTabGroup(title, units) {
+  const urls = units.map(unit => unit.map(url => url.trim()));
+  if (!urls.length || urls.some(unit => ![1, 2].includes(unit.length) || !unit.every(isWebUrl))) {
+    return null;
+  }
+  return { title: title.trim(), units: urls.map(unit => unit.map(url => ({ url }))) };
+}
+
 export function canSaveTabGroup(browser) {
   return canOpenChromeGroup(browser)
     && canOpenChromeSplit(browser)

@@ -243,9 +243,7 @@ export const Modal = function ({
     classList: ['modal-control-button'],
     func: () => {
 
-      if (successAction) {
-        successAction();
-      }
+      if (successAction && successAction() === false) return;
 
       this.close();
 
@@ -306,7 +304,7 @@ export const Modal = function ({
 
     this.element.control.appendChild(this.cancelButton.button);
 
-    this.element.control.appendChild(this.successButton.button);
+    if (successText !== false) this.element.control.appendChild(this.successButton.button);
 
     this.element.modal.appendChild(this.element.control);
 

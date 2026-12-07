@@ -40,7 +40,8 @@ jobs:
   store:
     name: 검증 ZIP을 Chrome 심사에 제출
     needs: candidate
-    if: needs.candidate.outputs.eligible == 'true' && vars.CWS_DEPLOY_ENABLED == 'true'
+    # Keep candidate verification active while Chrome Web Store submissions are paused.
+    if: ${{ false && needs.candidate.outputs.eligible == 'true' && vars.CWS_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: chrome-web-store

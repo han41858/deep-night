@@ -1,4 +1,6 @@
 name: "AI 개발 & 리뷰"
+run-name: >-
+  ${{ (github.event.issue.number || inputs.issue) && format('AI 자동 개발 · 이슈 #{0}', github.event.issue.number || inputs.issue) || 'AI 순차 개발 · 다음 작업 확인' }}
 
 on:
   issues:
@@ -71,6 +73,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: ai-development
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: read
     env:
       AI_NODE_IMAGE: node:20.20.2-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
     steps:
@@ -88,6 +95,14 @@ jobs:
           APPROVED_PATHS: ${{ inputs.paths }}
           CONFIRM_PLAN: ${{ inputs.confirm_plan }}
         run: python3 .github/scripts/ai-development.py prepare
+      - name: 개발 및 리뷰 모델 설정 확인
+        if: steps.prepare.outputs.ready == 'true'
+        env:
+          AI_OPENAI_API_KEY: ${{ secrets.AI_OPENAI_API_KEY }}
+          AI_OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
+          AI_ANTHROPIC_API_KEY: ${{ secrets.AI_ANTHROPIC_API_KEY }}
+          AI_ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
+        run: python3 .github/scripts/ai-development.py check-model-settings
       - name: Node.js 설정
         if: steps.prepare.outputs.ready == 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -103,6 +118,7 @@ jobs:
         timeout-minutes: 11
         env:
           GH_TOKEN: ${{ github.token }}
+          AI_STATUS_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ steps.prepare.outputs.developer == 'codex' && secrets.AI_OPENAI_API_KEY || '' }}
           OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
           ANTHROPIC_API_KEY: ${{ steps.prepare.outputs.developer == 'claude' && secrets.AI_ANTHROPIC_API_KEY || '' }}
@@ -116,18 +132,21 @@ jobs:
         timeout-minutes: 8
         env:
           GH_TOKEN: ${{ github.token }}
+          AI_STATUS_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ steps.prepare.outputs.developer == 'claude' && secrets.AI_OPENAI_API_KEY || '' }}
           OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
           ANTHROPIC_API_KEY: ${{ steps.prepare.outputs.developer == 'codex' && secrets.AI_ANTHROPIC_API_KEY || '' }}
           ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
         run: python3 .github/scripts/ai-development.py review
-      - name: 승인과 기준을 다시 확인하고 Draft PR 게시
+      - name: 승인과 기준을 다시 확인하고 PR 게시
         if: steps.prepare.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
+          AI_STATUS_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/ai-development.py publish
       - name: 중단된 순차 실행 상태 기록
         if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
+          AI_STATUS_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/ai-development.py record-failure
