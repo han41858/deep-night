@@ -1,4 +1,4 @@
-import { state } from '../../state';
+import { state } from '../../state/index.js';
 
 export const black = {
   name: 'Black (default)',
@@ -8,7 +8,7 @@ export const black = {
   background: state.get.default().theme.background,
   radius: state.get.default().theme.radius,
   shadow: state.get.default().theme.shadow,
-  style: state.get.default().theme.style,
+  style: 'dark',
   shade: state.get.default().theme.shade,
   opacity: state.get.default().theme.opacity,
   layout: state.get.default().theme.layout,

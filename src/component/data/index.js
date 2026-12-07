@@ -414,8 +414,11 @@ data.feedback.animation = {
 };
 
 data.init = () => {
-  data.restore(data.load());
+  const stored = data.load();
+  const autoEnable = !stored && window.localStorage.getItem(APP_NAME) === null;
+  data.restore(stored);
   initCloudSync({
+    autoEnable,
     defaults: defaultSnapshot(),
     read: () => data.load() || defaultSnapshot(),
     write: snapshot => data.set(APP_NAME, JSON.stringify(snapshot)),

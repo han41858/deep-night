@@ -105,7 +105,7 @@ state.default = {
     bookmark: { color: { by: 'theme', opacity: 10, hsl: { h: 0, s: 0, l: 0 }, rgb: { r: 0, g: 0, b: 0 } }, item: { border: 0, opacity: 100 } },
     group: { toolbar: { opacity: 100 } },
     toolbar: { opacity: 100 },
-    style: 'dark',
+    style: 'system',
     radius: 25,
     shadow: 75,
     shade: { opacity: 30, blur: 0 },

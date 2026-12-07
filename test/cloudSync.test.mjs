@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import { state } from '../src/component/state/index.js';
+import { black } from '../src/component/themePreset/black/index.js';
 import { createCloudSync } from '../src/component/cloudSync/controller.mjs';
 import { isDateSeparator, localeDateParts } from '../src/component/date/locale.mjs';
 import { apply, diff, hydrate, project, resolve } from '../src/component/cloudSync/model.mjs';
@@ -730,3 +731,112 @@ test('a fresh empty bookmark list pulls an existing cloud list without publishin
   assert.equal(reloads, 1);
   assert.deepEqual(await unpack(storage, { version: emptyDefaults.version }), { [deviceA]: incoming });
 });
+
+function mockStartup({ defaults, snapshot = structuredClone(defaults), autoEnable, metadata, online, get = async () => ({}) }) {
+  const metaKey = 'nightTab.cloudSync.v1';
+  const journal = new Map();
+  if (metadata !== undefined) journal.set(metaKey, JSON.stringify(metadata));
+  let scheduled;
+  let cloudWrites = 0;
+  const sync = createCloudSync({
+    defaults,
+    autoEnable,
+    online,
+    local: {
+      getItem: key => journal.get(key) ?? null,
+      setItem: (key, value) => journal.set(key, value)
+    },
+    area: {
+      get,
+      set: async () => { cloudWrites++; }
+    },
+    changes: { addListener() {} },
+    locks: { request: async (_, action) => action() },
+    read: () => snapshot,
+    write: next => { snapshot = next; },
+    busy: () => false,
+    reload: () => {},
+    setTimer: callback => { scheduled = callback; },
+    clearTimer: () => { scheduled = undefined; }
+  });
+  return {
+    sync,
+    snapshot: () => snapshot,
+    metadata: () => JSON.parse(journal.get(metaKey) ?? null),
+    cloudWrites: () => cloudWrites,
+    hasScheduled: () => Boolean(scheduled),
+    run: () => scheduled()
+  };
+}
+
+test('fresh installs auto-enable and wait for the cloud when the first sync cache is offline', async () => {
+  const initial = { ...copy(), bookmark: [] };
+  initial.state.theme.style = state.get.default().theme.style;
+  const remote = copy();
+  remote.state.theme.style = 'light';
+  const incoming = writer(project(initial, initial), project(remote, initial));
+  const storage = await pack(deviceA, incoming, {}, initial.version);
+  let connected = false;
+  const app = mockStartup({
+    defaults: initial,
+    autoEnable: true,
+    online: () => connected,
+    get: async () => connected ? storage : {}
+  });
+
+  assert.equal(app.sync.status().enabled, true);
+  await app.run();
+  assert.equal(app.metadata().joining, true);
+  assert.deepEqual(app.snapshot(), initial);
+  assert.equal(app.cloudWrites(), 0);
+
+  connected = true;
+  app.sync.schedule(0);
+  await app.run();
+  assert.equal(app.metadata().joining, false);
+  assert.deepEqual(app.snapshot().bookmark, remote.bookmark);
+  assert.equal(app.snapshot().state.theme.style, 'light');
+  assert.equal(app.cloudWrites(), 0);
+});
+
+test('startup leaves a legacy device without metadata and an explicitly disabled device off', () => {
+  const legacy = mockStartup({ defaults, snapshot: copy(), autoEnable: false });
+  assert.equal(legacy.sync.status().enabled, false);
+  assert.equal(legacy.metadata(), null);
+  assert.equal(legacy.hasScheduled(), false);
+
+  const disabled = { enabled: false, writer: deviceB };
+  const optedOut = mockStartup({ defaults, autoEnable: true, metadata: disabled });
+  assert.equal(optedOut.sync.status().enabled, false);
+  assert.deepEqual(optedOut.metadata(), disabled);
+  assert.equal(optedOut.hasScheduled(), false);
+});
+
+test('the default theme follows the system and the Black preset still selects dark', () => {
+  assert.equal(state.get.default().theme.style, 'system');
+  assert.equal(black.style, 'dark');
+});
+
+for (const style of ['dark', 'light', 'system']) {
+  test(`an existing synced ${style} theme survives startup without a cloud theme edit`, async () => {
+    const initial = copy();
+    initial.state.theme.style = state.get.default().theme.style;
+    const saved = structuredClone(initial);
+    saved.state.theme.style = style;
+    const app = mockStartup({
+      defaults: initial,
+      snapshot: saved,
+      autoEnable: false,
+      metadata: {
+        enabled: true,
+        writer: deviceB,
+        baseline: project(saved, initial)
+      }
+    });
+
+    assert.equal(app.sync.status().enabled, true);
+    await app.run();
+    assert.equal(app.snapshot().state.theme.style, style);
+    assert.equal(app.cloudWrites(), 0);
+  });
+}

@@ -11,6 +11,7 @@ const retryInterval = 30000;
 
 export function createCloudSync({
   local, area, changes, locks, read, write, defaults, busy, reload,
+  autoEnable = false, online = () => true,
   setTimer = setTimeout, clearTimer = clearTimeout
 }) {
   const base = project(defaults, defaults);
@@ -160,9 +161,15 @@ export function createCloudSync({
     const snapshot = read();
     const settings = project(snapshot, defaults);
     if (current.joining) {
+      // An empty sync cache while offline does not mean the cloud is empty.
+      if (!online()) {
+        report('pending');
+        schedule(retryInterval);
+        return;
+      }
       const cloud = resolve(incoming);
       const hasLocalEdits = !equal(settings, base);
-      if (hasLocalEdits && unavailable.size && !cloud.winners.length) {
+      if (unavailable.size && !cloud.winners.length) {
         report('degraded', [...new Set(unavailable.values())].join('. '));
         schedule(retryInterval);
         return;
@@ -196,7 +203,17 @@ export function createCloudSync({
     }
     if (journal.record) records[journal.writer] = journal.record;
     const { winners, conflicts, seen } = resolve(records);
-    const merged = apply(base, winners);
+    // A saved mode may have been the old default and have no sync record.
+    // Use it as the fallback, but still apply any winning cloud theme edit.
+    const style = settings.state?.theme?.style;
+    const mergeBase = ['dark', 'light', 'system'].includes(style) ? {
+      ...base,
+      state: {
+        ...base.state,
+        theme: { ...base.state.theme, style }
+      }
+    } : base;
+    const merged = apply(mergeBase, winners);
     const next = hydrate(snapshot, merged);
     const projected = project(next, defaults);
     const changed = !equal(settings, projected);
@@ -325,7 +342,9 @@ export function createCloudSync({
     if (areaName === 'sync' && Object.keys(changed).some(key => key.startsWith(prefix))) schedule();
   });
 
-  if (meta().enabled) {
+  if (autoEnable && local.getItem(metaKey) === null) {
+    enable(true);
+  } else if (meta().enabled) {
     report('pending');
     schedule(0);
   }

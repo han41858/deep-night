@@ -18,7 +18,8 @@ export function initCloudSync(options) {
     local: window.localStorage,
     area: chrome.storage.sync,
     changes: chrome.storage.onChanged,
-    locks: navigator.locks
+    locks: navigator.locks,
+    online: () => navigator.onLine
   });
   window.addEventListener('storage', event => {
     if (event.key === APP_NAME) cloudSync.schedule();
