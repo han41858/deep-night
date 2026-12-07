@@ -72,6 +72,64 @@ class PilotTests(unittest.TestCase):
         for path in ("src/foo.js", "docs/foo.md", "test/cloudSync.test.mjs"):
             self.assertTrue(pilot.allowed(path))
 
+    def test_new_module_and_translation_require_explicit_approval(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            existing = "src/locale/ko/messages.json"
+            (root / existing).parent.mkdir(parents=True)
+            (root / existing).write_text("{}")
+            with patch.object(pilot, "ROOT", root), patch.object(pilot, "run", return_value=Mock(stdout=existing)):
+                new = "src/component/data/backup.mjs"
+                self.assertEqual(pilot.approved_paths(existing, new), ([existing], [new]))
+                for forbidden in (existing, "src/manifest.json", ".github/workflows/new.yml",
+                                  "test/support/setup.mjs", "src/component/../secret.mjs"):
+                    with self.subTest(forbidden=forbidden), self.assertRaises(pilot.PilotError):
+                        pilot.approved_paths(existing, forbidden)
+
+    def test_file_creation_and_translation_validation(self):
+        new = "src/component/data/backup.mjs"
+        locale = "src/locale/en_GB/messages.json"
+        creation = {"path": new, "before": "", "after": "export const version = 1;\n"}
+        payload = {"status": "completed", "edits": [creation]}
+        self.assertEqual(pilot.file_edits(payload, {}, [new]), {new: creation["after"]})
+        with self.assertRaises(pilot.EditError):
+            pilot.file_edits(payload, {})
+        with self.assertRaises(pilot.EditError):
+            pilot.file_edits({**payload, "edits": [creation, creation]}, {}, [new])
+        translation = {"path": locale, "before": "{}", "after": "[]"}
+        with self.assertRaisesRegex(pilot.EditError, "JSON object"):
+            pilot.file_edits({**payload, "edits": [translation]}, {locale: "{}"})
+
+    def test_new_candidate_file_is_visible_to_git_and_hash_validation(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            pilot.run("git", "init", "-q", cwd=root)
+            original = root / "tracked.mjs"
+            original.write_text("old\n")
+            pilot.run("git", "add", ".", cwd=root)
+            pilot.run("git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                      "commit", "-qm", "base", cwd=root)
+            original.write_text("updated\n")
+            created = "new.mjs"
+            (root / created).write_text("new\n")
+            pilot.run("git", "add", "--intent-to-add", "--", created, cwd=root)
+            with patch.object(pilot, "WORK", root):
+                paths = [created, original.name]
+                digest = pilot.candidate_hash(paths, [created])
+                with self.assertRaises(pilot.PilotError):
+                    pilot.candidate_hash(paths)
+                (root / created).write_text("tampered\n")
+                self.assertNotEqual(pilot.candidate_hash(paths, [created]), digest)
+
+    def test_transient_http_failure_retries_once_but_auth_failure_does_not(self):
+        for code, expected_calls in ((503, 2), (401, 1)):
+            fault = pilot.HTTPError("https://example.org", code, "error", {}, None)
+            with patch.object(pilot, "urlopen", side_effect=fault) as fetch, patch.object(pilot.time, "sleep"):
+                with self.assertRaises(pilot.ModelAPIError) as error:
+                    pilot.invoke("https://example.org", {}, {}, "development")
+                self.assertEqual(fetch.call_count, expected_calls)
+                self.assertEqual(error.exception.retryable, code == 503)
+
     def test_claude_requests_json_schema_without_forced_tools(self):
         for model in ("claude-opus-5-5", "claude-opus-4-8"):
             for role, expected in [
