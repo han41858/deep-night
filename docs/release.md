@@ -13,14 +13,16 @@
 
 ## 브랜치 보호 설정
 
-- `main`은 기존 활성 룰셋(ID `28818310`)을 [main.json](../.github/rulesets/main.json)으로 업데이트합니다. 저장소 관리자 권한으로 아래 명령을 실행하면 기존 삭제·강제 푸시 방지를 유지하면서 같은 룰셋에 PR과 필수 검사를 추가합니다.
-- `dev`는 저장소의 **Settings → Rules → Rulesets → New ruleset → Import a ruleset**에서 [dev.json](../.github/rulesets/dev.json)을 가져옵니다.
+- `main`은 활성 룰셋(ID `28919187`)에 [main.json](../.github/rulesets/main.json)을, `dev`는 활성 룰셋(ID `28919192`)에 [dev.json](../.github/rulesets/dev.json)을 적용합니다. 파일을 바꾼 뒤에는 저장소 관리자 권한으로 아래 명령을 실행해 같은 룰셋을 갱신합니다.
+- 룰셋을 새로 만들어야 하면 **Settings → Rules → Rulesets → New ruleset → Import a ruleset**에서 해당 JSON을 가져온 뒤, 이 문서의 룰셋 ID를 새 ID로 바꿉니다.
 - 두 브랜치 모두 PR, 리뷰 스레드 해결, **동기화 테스트 및 빌드** 통과가 필수입니다. 단독 유지보수를 위해 필수 승인 수는 0명이며 우회 주체는 지정하지 않습니다.
 - `main`은 **검증된 개발 ZIP 확인** 통과를 추가로 요구합니다. 릴리스 PR은 이 저장소의 `dev`에서 열고 **Create a merge commit**으로 머지합니다. `dev`의 일반 작업 PR은 squash로, `main` → `dev`처럼 장기 브랜치 간 이력을 연결할 때는 merge commit으로 머지합니다.
 
 ```sh
-gh api --method PUT repos/han41858/deep-night/rulesets/28818310 \
+gh api --method PUT repos/han41858/deep-night/rulesets/28919187 \
   --input .github/rulesets/main.json
+gh api --method PUT repos/han41858/deep-night/rulesets/28919192 \
+  --input .github/rulesets/dev.json
 ```
 
 적용 후 Rulesets 화면에서 두 룰셋이 활성 상태이며 대상 브랜치와 필수 검사 이름이 파일과 일치하는지 확인합니다.
