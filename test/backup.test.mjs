@@ -39,8 +39,24 @@ test('plain fallback and legacy nightTab JSON use the same restore snapshot', as
   assert.equal(backup.filename, 'deepNight-backup-20261207_235959_KST.json');
   assert.deepEqual(await readBackup(await backupClipboard(backup), defaults, empty.version), empty);
   assert.deepEqual(await readBackup(new Blob([JSON.stringify(empty)]), defaults, empty.version), empty);
-  const nextDefaults = { ...defaults, theme: { ...defaults.theme, style: 'light' } };
-  assert.equal((await readBackup(backup.blob, nextDefaults, empty.version)).state.theme.style, 'light');
+});
+
+test('version 1 keeps the original dark fallback and preserves all explicit theme modes', async () => {
+  const oldBackup = {
+    format: 'deepNight-backup', formatVersion: 1, dataVersion: empty.version,
+    createdAt: '2026-12-07T23:59:59+09:00', state: {}, bookmark: []
+  };
+  assert.equal((await readBackup(JSON.stringify(oldBackup), defaults, empty.version)).state.theme.style, 'dark');
+
+  for (const style of ['system', 'dark', 'light']) {
+    const snapshot = structuredClone(empty);
+    snapshot.state.theme.style = style;
+    const backup = await createBackup(snapshot, defaults, new Date(), null);
+    const archived = JSON.parse(await backup.blob.text());
+    assert.equal(archived.formatVersion, 1);
+    assert.equal(archived.state.theme?.style, style === 'dark' ? undefined : style);
+    assert.deepEqual(await readBackup(backup.blob, defaults, empty.version), snapshot);
+  }
 });
 
 test('unsupported versions, damaged gzip, dangerous keys and oversized payloads are rejected', async () => {

@@ -24,6 +24,12 @@ function validateTree(value, depth = 0) {
   }
 }
 
+function versionOneDefaults(defaults) {
+  // Existing v1 backups omit the original dark default. Keep the same omission
+  // baseline when exporting so a system theme is recorded explicitly.
+  return { ...defaults, theme: { ...defaults.theme, style: 'dark' } };
+}
+
 function compact(current, defaults) {
   return Object.fromEntries(Object.entries(current).flatMap(([key, value]) => {
     const initial = Object.hasOwn(defaults, key) ? defaults[key] : undefined;
@@ -88,7 +94,7 @@ export async function createBackup(snapshot, defaults, date = new Date(), compre
   const { createdAt, stem } = timestamp(date);
   const bytes = encoder.encode(JSON.stringify({
     format, formatVersion: 1, dataVersion: snapshot.version, createdAt,
-    state: compact(snapshot.state, defaults), bookmark: snapshot.bookmark
+    state: compact(snapshot.state, versionOneDefaults(defaults)), bookmark: snapshot.bookmark
   }));
   if (bytes.byteLength > sizeLimit) throw new BackupError('backupTooLarge');
   const json = new Blob([bytes], { type: 'application/json' });
@@ -112,15 +118,13 @@ function readSnapshot(text, defaults, dataVersion, gzip) {
   if (!object(value)) throw new BackupError('backupInvalid');
   validateTree(value);
   if (value.format === format) {
-    // Version 1 expands against the current defaults. A different data schema
-    // needs its own conversion before defaults are filled in.
     if (value.formatVersion !== 1 || value.dataVersion !== dataVersion) throw new BackupError('backupVersion');
     if (!object(value.state) || !Array.isArray(value.bookmark)
         || value.bookmark.some(group => !object(group) || !Array.isArray(group.items)
           || group.items.some(item => !object(item)))
         || typeof value.createdAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00$/.test(value.createdAt)
         || !Number.isFinite(Date.parse(value.createdAt))) throw new BackupError('backupInvalid');
-    return { nightTab: true, version: value.dataVersion, state: expand(defaults, value.state), bookmark: value.bookmark };
+    return { nightTab: true, version: value.dataVersion, state: expand(versionOneDefaults(defaults), value.state), bookmark: value.bookmark };
   }
   if (!gzip && (value.nightTab || value.nighttab) && typeof value.version === 'string') return value;
   throw new BackupError('backupInvalid');
