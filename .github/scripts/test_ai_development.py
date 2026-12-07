@@ -493,12 +493,12 @@ class PilotTests(unittest.TestCase):
                     with self.assertRaisesRegex(pilot.PilotError, category) as caught:
                         pilot.invoke("https://example.com/private", {"Authorization": "private token"},
                                      {"max_output_tokens": 80}, "Codex development")
-                    self.assertIn("80", diagnostic.call_args.args[0])
+                    self.assertIn("80", diagnostic.call_args_list[0].args[0])
                     self.assertNotIn("private", diagnostic.call_args.args[0] + str(caught.exception))
 
     def test_provider_preflight_reports_missing_setting_names_only(self):
         with patch.dict(os.environ, {"AI_OPENAI_API_KEY": "secret value", "AI_OPENAI_MODEL": "codex"}, clear=True):
-            with self.assertRaises(pilot.PilotError) as caught:
+            with self.assertRaises(pilot.ProviderConfigError) as caught:
                 pilot.check_model_settings()
         self.assertEqual(caught.exception.code, "provider_config")
         self.assertIn("AI_ANTHROPIC_API_KEY, AI_ANTHROPIC_MODEL", str(caught.exception))
@@ -508,6 +508,7 @@ class PilotTests(unittest.TestCase):
         for code, retry_after, delays in (
             ("rate_limit_exceeded", "6", [6]),
             ("rate_limit_exceeded", "120", []),
+            ("rate_limit_exceeded", "untrusted header", []),
             ("insufficient_quota", "6", []),
         ):
             with self.subTest(code=code, retry_after=retry_after):
@@ -516,8 +517,12 @@ class PilotTests(unittest.TestCase):
                     raise pilot.HTTPError("https://example.org", 429, "private status", {"Retry-After": retry_after}, response)
 
                 with patch.object(pilot, "urlopen", side_effect=fail) as fetch, patch.object(pilot.time, "sleep") as sleep:
-                    with self.assertRaises(pilot.ModelAPIError) as caught:
+                    with patch.object(pilot, "model_diagnostic") as diagnostic, self.assertRaises(pilot.ModelAPIError) as caught:
                         pilot.invoke("https://example.org", {}, {}, "Codex review")
+                logs = " ".join(call.args[0] for call in diagnostic.call_args_list)
+                if code == "rate_limit_exceeded" and not delays:
+                    self.assertIn("자동 재시도 생략", logs)
+                self.assertNotIn("untrusted header", logs)
                 self.assertEqual(fetch.call_count, 1 + len(delays))
                 self.assertEqual([call.args[0] for call in sleep.call_args_list], delays)
                 self.assertEqual(caught.exception.detail, f"Codex review · HTTP 429 ({code})")

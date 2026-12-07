@@ -56,6 +56,10 @@ class ModelAPIError(PilotError):
         self.detail = detail
 
 
+class ProviderConfigError(PilotError):
+    code = "provider_config"
+
+
 class ModelResultError(PilotError):
     code = "model_result"
 
@@ -586,9 +590,7 @@ def check_model_settings():
         if not os.environ.get(name, "").strip()
     ]
     if missing:
-        error = PilotError("Missing AI environment settings: " + ", ".join(missing))
-        error.code = "provider_config"
-        raise error
+        raise ProviderConfigError("Missing AI environment settings: " + ", ".join(missing))
 
 
 def provider_error_code(error):
@@ -620,6 +622,7 @@ def invoke(endpoint, headers, payload, role, *, retry=True):
     })
     retryable = False
     retry_delay = 2
+    retry_skip = None
     try:
         with urlopen(request, timeout=150) as response:
             data = json.loads(response.read(1_000_000))
@@ -632,9 +635,12 @@ def invoke(endpoint, headers, payload, role, *, retry=True):
         retry_after = str((error.headers or {}).get("Retry-After", "")).strip()
         if re.fullmatch(r"[0-9]{1,9}", retry_after):
             retry_delay = max(2, int(retry_after))
+            if retry_delay > 20:
+                retry_skip = f"Retry-After {retry_delay}초가 20초 상한을 초과"
         elif retry_after:
             # A date or unknown value should not trigger an earlier retry.
             retry_delay = None
+            retry_skip = "숫자 초 형식이 아닌 Retry-After"
     except (OSError, HTTPException) as error:
         timed_out = isinstance(error, TimeoutError) or (
             isinstance(error, URLError) and isinstance(error.reason, TimeoutError)
@@ -642,6 +648,7 @@ def invoke(endpoint, headers, payload, role, *, retry=True):
         failure = "socket timeout" if timed_out else "connection failure"
         retryable = True
         retry_delay = None
+        retry_skip = "타임아웃 또는 연결 실패는 수동 재실행 대상"
     except ValueError:
         failure = "invalid response JSON"
     else:
@@ -651,6 +658,8 @@ def invoke(endpoint, headers, payload, role, *, retry=True):
             model_diagnostic(f"{role}: {failure}, {retry_delay}초 후 1회 재시도")
             time.sleep(retry_delay)
             return invoke(endpoint, headers, payload, role, retry=False)
+        if retry and retryable and retry_skip:
+            model_diagnostic(f"{role}: {retry_skip} · 자동 재시도 생략")
         raise ModelAPIError(f"{role} API: {failure} after {time.monotonic() - start:.1f}s.",
                             retryable, f"{role} · {failure}") from None
     usage = data.get("usage") or {}
