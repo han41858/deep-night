@@ -138,7 +138,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ steps.prepare.outputs.developer == 'codex' && secrets.AI_ANTHROPIC_API_KEY || '' }}
           ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
         run: python3 .github/scripts/ai-development.py review
-      - name: 승인과 기준을 다시 확인하고 Draft PR 게시
+      - name: 승인과 기준을 다시 확인하고 PR 게시
         if: steps.prepare.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
