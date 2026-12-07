@@ -184,6 +184,34 @@ def issue_new_paths(body):
     return match[1]
 
 
+def approved_context(body, paths):
+    lines = [line for line in body.splitlines() if line.startswith("AI context:")]
+    if not lines:
+        return []
+    match = re.fullmatch(r"AI context: `([^`]+)`[ \t]*", lines[0])
+    if len(lines) != 1 or not match:
+        raise PilotError("Use one AI context line with backtick-delimited path:start-end ranges.")
+    ranges = [value.strip() for value in match[1].split(",")]
+    if not 1 <= len(ranges) <= 6 or len(set(ranges)) != len(ranges):
+        raise PilotError("Choose up to six distinct AI context ranges.")
+    requests = []
+    line_counts = {}
+    for value in ranges:
+        span = re.fullmatch(r"([^:]+):([1-9][0-9]{0,5})-([1-9][0-9]{0,5})", value)
+        if not span or span[1] not in paths:
+            raise PilotError("AI context can only reference explicitly approved existing files.")
+        start, end = int(span[2]), int(span[3])
+        if not 0 <= end - start < 80:
+            raise PilotError("AI context ranges must include between one and 80 lines.")
+        path = span[1]
+        if path not in line_counts:
+            line_counts[path] = len((ROOT / path).read_text(encoding="utf-8").splitlines())
+        if end > line_counts[path]:
+            raise PilotError("AI context range exceeds the file's line count at the approved revision.")
+        requests.append({"path": path, "op": "read", "start": start, "end": end})
+    return requests
+
+
 def allowed(path):
     parsed = PurePosixPath(path)
     if str(parsed) != path or any(part.startswith(".") for part in parsed.parts):
@@ -487,6 +515,7 @@ def prepare():
             raise PilotError(f"{path} is {size:,} bytes; the per-file limit is {MAX_FILE:,} bytes.")
     if sum(sizes.values()) > MAX_APPROVED:
         raise PilotError(f"Approved files exceed the {MAX_APPROVED:,}-byte combined limit.")
+    context_ranges = approved_context(request["body"], paths)
     sha = run("git", "rev-parse", "HEAD").stdout.strip()
     if sha != current_base() or remote_branch(branch) or remote_prs(branch):
         raise PilotError("The base advanced or this Issue already has a branch or PR. Continue after human review.")
@@ -500,7 +529,8 @@ def prepare():
         write_plan(sequence["parent"], comment_id, plan, f"이슈 #{issue} 개발 중")
     STATE.mkdir(mode=0o700)
     save_state({"sequence": sequence, "issue": issue, "branch": branch, "sha": sha, "paths": paths,
-                "new_paths": new_paths, "issue_hash": fingerprint(request), "request": request})
+                "new_paths": new_paths, "context_ranges": context_ranges,
+                "issue_hash": fingerprint(request), "request": request})
     outputs(ready="true", developer=request["developer"])
     summary(f"- 저장소 `{repo}`, 대상 Issue #{issue}, 기준 `{sha}`, 수정 승인 {len(paths)}개, 생성 승인 {len(new_paths)}개")
 
@@ -842,9 +872,25 @@ def inspect_sources(requests, files, budget):
     return results
 
 
-def explore(provider, role, instructions, content, files, output_limit, recheck):
+def initial_inspection(files, pinned):
+    # Give hand-selected ranges first access to one bounded inspection budget.
+    budget = INSPECTION_BYTES
+    results = inspect_sources(pinned, files, budget) if pinned else []
+    budget -= sum(len(line.encode("utf-8")) + 1 for result in results for line in result.get("lines", []))
+    pinned_files = {item["path"] for item in pinned}
+    for path, text in files.items():
+        lines = text.splitlines()
+        size = sum(len(line.encode("utf-8")) + 1 for line in lines)
+        if path in pinned_files or not 1 <= len(lines) <= 80 or size > min(budget, 4_000):
+            continue
+        results.extend(inspect_sources([{"path": path, "op": "read", "start": 1}], files, budget))
+        budget -= size
+    return results
+
+
+def explore(provider, role, instructions, content, files, output_limit, recheck, *, initial_evidence=()):
     catalog = {path: len(text.splitlines()) for path, text in files.items()}
-    evidence = []
+    evidence = list(initial_evidence)
     context = {"file_line_counts": catalog, "inspection_results": evidence}
     for attempt in range(3):
         can_inspect = attempt < 2
@@ -989,7 +1035,8 @@ def develop():
                "new_paths": new_paths}
     record_agentopia(state, "developing")
     proposal, context = explore(
-        provider, "development", instructions, content, files, MAX_OUTPUT_TOKENS, lambda: check_request(state)
+        provider, "development", instructions, content, files, MAX_OUTPUT_TOKENS, lambda: check_request(state),
+        initial_evidence=initial_inspection(files, state.get("context_ranges", []))
     )
     try:
         edits = file_edits(proposal, files, new_paths)

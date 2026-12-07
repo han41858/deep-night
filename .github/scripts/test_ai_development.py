@@ -312,6 +312,53 @@ class PilotTests(unittest.TestCase):
             self.assertEqual(context["file_line_counts"], {"src/a.js": 1})
             self.assertEqual(context["inspection_results"][0]["lines"], ["let first = 1;"])
 
+    def approve_context_fixture(self, context, files):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for path, contents in files.items():
+                file = root / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(contents, encoding="utf-8")
+            with patch.object(pilot, "ROOT", root):
+                return pilot.approved_context(context, list(files))
+
+    def test_issue_context_rejects_ranges_past_the_end_of_the_approved_file(self):
+        files = {"src/a.js": "first\nsecond\n"}
+        for context in ("AI context: `src/a.js:3-4`", "AI context: `src/a.js:2-3`"):
+            with self.subTest(context=context), self.assertRaisesRegex(pilot.PilotError, "line count"):
+                self.approve_context_fixture(context, files)
+
+    def test_issue_context_preloads_only_approved_ranges_before_the_first_call(self):
+        path = "src/component/bookmark/index.css"
+        small = "src/utility/small.mjs"
+        files = {path: "\n".join(f"line {number}" for number in range(1, 301)), small: "export const small = 1;\n"}
+        ranges = self.approve_context_fixture(f"AI context: `{path}:298-299`", files)
+        initial = pilot.initial_inspection(files, ranges)
+        with patch.object(pilot, "ask_model", return_value={"status": "completed"}) as ask:
+            pilot.explore("codex", "development", "Rules.", {}, files, 100, Mock(),
+                          initial_evidence=initial)
+        evidence = ask.call_args.args[3]["inspection_results"]
+        self.assertEqual(evidence[0]["lines"], ["line 298", "line 299"])
+        self.assertEqual(evidence[1]["lines"], ["export const small = 1;"])
+        self.assertEqual(ask.call_count, 1)
+
+    def test_issue_context_rejects_protected_paths_and_excessive_ranges(self):
+        for context in ("AI context: `.github/workflows/ci.yml:1-2`",
+                        "AI context: `src/a.js:1-81`",
+                        "AI context: `src/a.js:9-8`"):
+            with self.subTest(context=context), self.assertRaises(pilot.PilotError):
+                pilot.approved_context(context, ["src/a.js"])
+
+    def test_initial_context_budget_counts_utf8_and_skips_large_unpinned_files(self):
+        pinned = "src/a.js"
+        files = {pinned: ("한" * 100 + "\n") * 80, "src/b.js": "keep\n", "src/c.js": "other\n" * 81}
+        requests = self.approve_context_fixture(f"AI context: `{pinned}:1-80`", files)
+        evidence = pilot.initial_inspection(files, requests)
+        self.assertLessEqual(sum(len(line.encode()) + 1 for result in evidence for line in result.get("lines", [])),
+                             pilot.INSPECTION_BYTES)
+        self.assertTrue(evidence[0]["limited"])
+        self.assertNotIn("src/c.js", [result["path"] for result in evidence])
+
     def test_changed_issue_and_base_stop_publication(self):
         request = {"title": "Title", "body": "Original"}
         state = {"issue": "1", "sha": "old", "issue_hash": pilot.fingerprint(request)}
