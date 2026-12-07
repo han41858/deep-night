@@ -461,7 +461,8 @@ bookmark.sort = {
     group.area.current.forEach((item) => {
 
       bookmark.sort.sortable.push(Sortable.create(item.element.body, {
-        handle: '.bookmark-control-sort',
+        draggable: '.bookmark',
+        handle: '.bookmark-drag-handle',
         group: 'bookmark-sort',
         ghostClass: 'bookmark-sort-placeholder',
         animation: 500,
@@ -478,11 +479,11 @@ bookmark.sort = {
 
           newBookmarkData.position.origin.group = event.from.position.origin;
 
-          newBookmarkData.position.origin.item = event.oldIndex;
+          newBookmarkData.position.origin.item = event.oldDraggableIndex;
 
           newBookmarkData.position.destination.group = event.to.position.origin;
 
-          newBookmarkData.position.destination.item = event.newIndex;
+          newBookmarkData.position.destination.item = event.newDraggableIndex;
 
           newBookmarkData.type.existing = true;
 

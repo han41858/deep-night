@@ -63,6 +63,27 @@ const BookmarkTile = function({
 
   if (preview) { this.element.bookmark.classList.add('bookmark-preview'); }
 
+  if (!preview) {
+    this.element.content.link.addEventListener('keydown', event => {
+      if (!state.get.current().bookmark.edit || state.get.current().search
+        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const offset = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+      if (offset === undefined) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const { group: groupIndex, item } = bookmarkData.position.origin;
+      const items = bookmark.all[groupIndex]?.items;
+      const destination = item + offset;
+      if (items?.[item] !== bookmarkData.link || destination < 0 || destination >= items.length) return;
+
+      bookmarkData.position.destination.item = destination;
+      bookmark.item.mod.move(bookmarkData);
+      groupAndBookmark.render();
+      bookmark.tile.current.find(tile => tile.data.link === bookmarkData.link)?.element.content.link.focus();
+      data.save();
+    });
+  }
+
   if (!preview && bookmarkData.link.savedTabGroup) {
     let opening = false;
     this.element.content.link.addEventListener('click', async event => {
@@ -87,60 +108,6 @@ const BookmarkTile = function({
   this.control = {};
 
   this.control.button = {
-    left: new Button({
-      text: message.get('bookmarkTileControlLeft'),
-      srOnly: true,
-      iconName: 'arrowKeyboardLeft',
-      style: ['link'],
-      title: message.get('bookmarkTileControlLeft'),
-      classList: ['bookmark-control-button', 'bookmark-control-left'],
-      func: () => {
-
-        bookmarkData.position.destination.item--;
-
-        if (bookmarkData.position.destination.item < 0) {
-          bookmarkData.position.destination.item = 0;
-        }
-
-        bookmark.item.mod.move(bookmarkData);
-
-        groupAndBookmark.render();
-
-        data.save();
-
-      }
-    }),
-    sort: new Button({
-      text: message.get('bookmarkTileControlSort'),
-      srOnly: true,
-      iconName: 'drag',
-      style: ['link'],
-      title: message.get('bookmarkTileControlSort'),
-      classList: ['bookmark-control-button', 'bookmark-control-sort']
-    }),
-    right: new Button({
-      text: message.get('bookmarkTileControlRight'),
-      srOnly: true,
-      iconName: 'arrowKeyboardRight',
-      style: ['link'],
-      title: message.get('bookmarkTileControlRight'),
-      classList: ['bookmark-control-button', 'bookmark-control-right'],
-      func: () => {
-
-        bookmarkData.position.destination.item++;
-
-        if (bookmarkData.position.destination.item > bookmark.all[bookmarkData.position.destination.group].items.length - 1) {
-          bookmarkData.position.destination.item = bookmark.all[bookmarkData.position.destination.group].items.length - 1;
-        }
-
-        bookmark.item.mod.move(bookmarkData);
-
-        groupAndBookmark.render();
-
-        data.save();
-
-      }
-    }),
     edit: new Button({
       text: message.get('bookmarkTileControlEdit'),
       srOnly: true,
@@ -270,7 +237,7 @@ const BookmarkTile = function({
       this.control.button[key].disable();
     }
 
-    this.control.searchState();
+    updateLink();
 
   };
 
@@ -280,22 +247,39 @@ const BookmarkTile = function({
       this.control.button[key].enable();
     }
 
-    this.control.searchState();
+    updateLink();
 
   };
 
-  this.control.searchState = () => {
-
-    if (state.get.current().search) {
-      this.control.button.left.disable();
-      this.control.button.right.disable();
-      this.control.button.sort.disable();
-    } else if (state.get.current().bookmark.edit && !state.get.current().search) {
-      this.control.button.left.enable();
-      this.control.button.right.enable();
-      this.control.button.sort.enable();
+  const updateLink = () => {
+    const link = this.element.content.link;
+    const editing = !preview && state.get.current().bookmark.edit;
+    const canMove = editing && !state.get.current().search;
+    const hasUrl = !preview && !bookmarkData.link.savedTabGroup && isValidString(bookmarkData.link.url);
+    link.classList.toggle('bookmark-drag-handle', canMove);
+    if (editing) {
+      link.removeAttribute('href');
+      link.removeAttribute('target');
+      link.draggable = false;
+      link.setAttribute('role', 'group');
+      link.setAttribute('aria-label', bookmarkData.link.display.name.text || bookmarkData.link.url);
+      if (canMove) {
+        link.setAttribute('aria-description', message.get('bookmarkTileControlReorder'));
+      } else {
+        link.removeAttribute('aria-description');
+      }
+    } else {
+      link.removeAttribute('role');
+      link.removeAttribute('aria-label');
+      link.removeAttribute('aria-description');
+      link.removeAttribute('draggable');
+      link.setAttribute('href', hasUrl ? trimString(bookmarkData.link.url) : '#');
+      if (!preview && !bookmarkData.link.savedTabGroup && state.get.current().bookmark.newTab) {
+        link.setAttribute('target', '_blank');
+      } else {
+        link.removeAttribute('target');
+      }
     }
-
   };
 
   this.style = (newBookmarkData) => {
@@ -304,15 +288,7 @@ const BookmarkTile = function({
       bookmarkData = newBookmarkData;
     }
 
-    if (!bookmarkData.link.savedTabGroup && isValidString(bookmarkData.link.url) && !preview) {
-      this.element.content.link.setAttribute('href', trimString(bookmarkData.link.url));
-    } else {
-      this.element.content.link.setAttribute('href', '#');
-    }
-
-    if (!bookmarkData.link.savedTabGroup && state.get.current().bookmark.newTab && !preview) {
-      this.element.content.link.setAttribute('target', '_blank');
-    }
+    updateLink();
 
     if (!preview) {
       this.element.bookmark.style.setProperty('--bookmark-transition-delay', bookmarkData.position.origin.item);
@@ -571,12 +547,6 @@ const BookmarkTile = function({
     this.element.bookmark.appendChild(this.element.back);
 
     this.element.front.appendChild(this.element.content.link);
-
-    this.element.control.appendChild(this.control.button.left.button);
-
-    this.element.control.appendChild(this.control.button.sort.button);
-
-    this.element.control.appendChild(this.control.button.right.button);
 
     this.element.control.appendChild(this.control.button.edit.button);
 

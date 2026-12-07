@@ -8,16 +8,12 @@
 }
 
 .is-bookmark-style-block {
-  --bookmark-edit-height-tall: 5em;
-  --bookmark-edit-height-short: calc(var(--bookmark-edit-height-tall) / 2);
-  --bookmark-edit-height: var(--bookmark-edit-height-tall);
+  --bookmark-edit-height: 2.5em;
   --bookmark-url-height: 2.25em;
 }
 
 .is-bookmark-style-list {
-  --bookmark-edit-height-tall: 5em;
-  --bookmark-edit-height-short: 2em;
-  --bookmark-edit-height: var(--bookmark-edit-height-short);
+  --bookmark-edit-height: 2em;
   --bookmark-url-height: 1.5em;
 }
 
@@ -155,20 +151,6 @@
   .is-layout-breakpoint-xl .bookmark-tall,
   .is-layout-breakpoint-xxl .bookmark-tall {
     grid-row: span 2;
-  }
-}
-
-@media (min-width: 900px) {
-
-  .is-layout-breakpoint-md.is-bookmark-orientation-top .bookmark-wide,
-  .is-layout-breakpoint-lg.is-bookmark-orientation-top .bookmark-wide,
-  .is-layout-breakpoint-xl.is-bookmark-orientation-top .bookmark-wide,
-  .is-layout-breakpoint-xxl.is-bookmark-orientation-top .bookmark-wide,
-  .is-layout-breakpoint-md.is-bookmark-orientation-bottom .bookmark-wide,
-  .is-layout-breakpoint-lg.is-bookmark-orientation-bottom .bookmark-wide,
-  .is-layout-breakpoint-xl.is-bookmark-orientation-bottom .bookmark-wide,
-  .is-layout-breakpoint-xxl.is-bookmark-orientation-bottom .bookmark-wide {
-    --bookmark-edit-height: var(--bookmark-edit-height-short);
   }
 }
 
@@ -800,52 +782,11 @@
   height: var(--bookmark-edit-height);
   z-index: 3;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  grid-template-rows: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   overflow: hidden;
   pointer-events: none;
   transition: top var(--layout-transition-extra-fast), bottom var(--layout-transition-extra-fast);
   transition-delay: calc(var(--bookmark-transition-delay) * 0.03s);
-}
-
-.is-bookmark-style-block .bookmark-control {
-  grid-template-columns: repeat(6, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-}
-
-.is-bookmark-style-list .bookmark-control {
-  grid-template-columns: repeat(5, 1fr);
-  grid-template-rows: 1fr;
-}
-
-@media (min-width: 900px) {
-
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control {
-    grid-template-columns: repeat(5, 1fr);
-    grid-template-rows: 1fr;
-  }
-}
-
-@media (min-width: 900px) {
-
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control {
-    padding-left: 3em;
-    padding-right: 3em;
-  }
-
-  .is-layout-breakpoint-md.is-bookmark-style-list .bookmark-wide .bookmark-control,
-  .is-layout-breakpoint-lg.is-bookmark-style-list .bookmark-wide .bookmark-control,
-  .is-layout-breakpoint-xl.is-bookmark-style-list .bookmark-wide .bookmark-control,
-  .is-layout-breakpoint-xxl.is-bookmark-style-list .bookmark-wide .bookmark-control {
-    padding-left: 10em;
-    padding-right: 10em;
-  }
 }
 
 .is-bookmark-orientation-top .bookmark-control {
@@ -899,135 +840,17 @@
   opacity: 0.25;
 }
 
-.is-bookmark-orientation-top.is-bookmark-style-block .bookmark-control-left {
-  grid-column: 1 / span 2;
-  grid-row: 2;
+.bookmark-drag-handle {
+  cursor: grab;
 }
 
-.is-bookmark-orientation-top.is-bookmark-style-block .bookmark-control-sort {
-  grid-column: 3 / span 2;
-  grid-row: 2;
+.bookmark-drag-handle:active {
+  cursor: grabbing;
 }
 
-.is-bookmark-orientation-top.is-bookmark-style-block .bookmark-control-right {
-  grid-column: 5 / span 2;
-  grid-row: 2;
-}
-
-.is-bookmark-orientation-top.is-bookmark-style-block .bookmark-control-edit {
-  grid-column: 1 / span 3;
-  grid-row: 1;
-}
-
-.is-bookmark-orientation-top.is-bookmark-style-block .bookmark-control-remove {
-  grid-column: 4 / span 3;
-  grid-row: 1;
-}
-
-.is-bookmark-orientation-bottom.is-bookmark-style-block .bookmark-control-left {
-  grid-column: 1 / span 2;
-  grid-row: 1;
-}
-
-.is-bookmark-orientation-bottom.is-bookmark-style-block .bookmark-control-sort {
-  grid-column: 3 / span 2;
-  grid-row: 1;
-}
-
-.is-bookmark-orientation-bottom.is-bookmark-style-block .bookmark-control-right {
-  grid-column: 5 / span 2;
-  grid-row: 1;
-}
-
-.is-bookmark-orientation-bottom.is-bookmark-style-block .bookmark-control-edit {
-  grid-column: 1 / span 3;
-  grid-row: 2;
-}
-
-.is-bookmark-orientation-bottom.is-bookmark-style-block .bookmark-control-remove {
-  grid-column: 4 / span 3;
-  grid-row: 2;
-}
-
-.is-bookmark-style-list .bookmark-control-left {
-  grid-column: 1;
-}
-
-.is-bookmark-style-list .bookmark-control-sort {
-  grid-column: 2;
-}
-
-.is-bookmark-style-list .bookmark-control-right {
-  grid-column: 3;
-}
-
-.is-bookmark-style-list .bookmark-control-edit {
-  grid-column: 4;
-}
-
-.is-bookmark-style-list .bookmark-control-remove {
-  grid-column: 5;
-}
-
-@media (min-width: 900px) {
-
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control-left,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control-left,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control-left,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control-left,
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control-sort,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control-sort,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control-sort,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control-sort,
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control-right,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control-right,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control-right,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control-right,
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control-edit,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control-edit,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control-edit,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control-edit,
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control-remove,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control-remove,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control-remove,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control-remove {
-    grid-row: 1;
-  }
-
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control-left,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control-left,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control-left,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control-left {
-    grid-column: 1;
-  }
-
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control-sort,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control-sort,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control-sort,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control-sort {
-    grid-column: 2;
-  }
-
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control-right,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control-right,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control-right,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control-right {
-    grid-column: 3;
-  }
-
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control-edit,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control-edit,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control-edit,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control-edit {
-    grid-column: 4;
-  }
-
-  .is-layout-breakpoint-md.is-bookmark-style-block .bookmark-wide .bookmark-control-remove,
-  .is-layout-breakpoint-lg.is-bookmark-style-block .bookmark-wide .bookmark-control-remove,
-  .is-layout-breakpoint-xl.is-bookmark-style-block .bookmark-wide .bookmark-control-remove,
-  .is-layout-breakpoint-xxl.is-bookmark-style-block .bookmark-wide .bookmark-control-remove {
-    grid-column: 5;
-  }
+.bookmark-drag-handle:focus-visible {
+  outline: 2px solid rgb(var(--theme-accent));
+  outline-offset: -2px;
 }
 
 .is-bookmark-edit .bookmark-control .bookmark-control-button {
