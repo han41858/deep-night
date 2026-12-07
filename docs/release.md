@@ -5,7 +5,7 @@
 ## 최초 설정
 
 1. 자동화 PR을 `main`에 반영한 뒤 그 커밋에서 `dev`를 만들고 기본 브랜치를 `dev`로 변경합니다. 일반 기능과 AI 개발 PR은 `dev`로 보냅니다. 기존 `ai-development` 환경의 허용 브랜치도 `dev`로 옮깁니다.
-2. 아래 [브랜치 보호 설정](#브랜치-보호-설정)에 따라 `main`과 `dev`의 룰셋을 적용합니다.
+2. 아래 [브랜치 보호 설정](#브랜치-보호-설정)에 따라 `main`과 `dev`에 PR과 **동기화 테스트 및 빌드**를 요구합니다. `main`에는 **검증된 개발 ZIP 확인**도 필수입니다. 두 브랜치 모두 필수 승인 수는 0명입니다.
 3. 자동화 PR 머지 후 첫 `main` push에서 **머지된 릴리스 후보 확인** 잡이 시작되는지 확인합니다. 이 첫 실행은 트리거만 확인합니다. dev 전환 후 배포 토글을 켜기 전에 실제 dev → main 머지로 후보 검증까지 시험합니다.
 4. GitHub 환경 `chrome-web-store`를 만들고 `main`에서만 사용할 수 있게 제한합니다. 변수 `CWS_PUBLISHER_ID`와 `CWS_EXTENSION_ID`에는 기존 스토어 항목의 게시자·확장 ID를 씁니다.
 5. Chrome Web Store API v2를 사용하도록 Google Cloud 프로젝트를 설정하고, 해당 항목의 게시 권한과 `https://www.googleapis.com/auth/chromewebstore` 범위를 가진 OAuth 자격 증명을 준비합니다. 환경 시크릿 `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`에 등록합니다.
