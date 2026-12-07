@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canOpenChromeGroup, canOpenChromeSplit, openChromeGroup, openChromeSplit } from '../src/component/groupArea/chromeGroup.mjs';
-import { canSaveTabGroup, openSavedTabGroup, snapshotTabGroup } from '../src/component/savedTabGroup/model.mjs';
+import { canSaveTabGroup, captureTabGroup, openSavedTabGroup, snapshotTabGroup } from '../src/component/savedTabGroup/model.mjs';
 
 const items = Object.freeze([
   Object.freeze({ url: 'https://example.com/' }),
@@ -148,7 +148,7 @@ test('a saved Chrome group restores tab strip order and the left and right side 
   browser.tabs.createSplit = async ids => { calls.push(['split', ids]); };
   browser.tabs.query = async () => [];
   browser.tabGroups.query = async () => [];
-  browser.permissions = { request: async () => true };
+  browser.permissions = { request: async () => true, remove: async () => true };
   assert.equal(canSaveTabGroup(browser), true);
   assert.equal(canSaveTabGroup(undefined), false);
 
@@ -181,5 +181,37 @@ test('saved groups reject inaccessible URLs, missing split metadata, and incompl
   assert.throws(() => snapshotTabGroup('Group', [first, { ...second, url: 'chrome://settings' }]), /web address/);
   await assert.rejects(openSavedTabGroup(browser, snapshotTabGroup('Group', [first, second])), /Cannot restore/);
   await assert.rejects(openSavedTabGroup(browser, { title: 'Group', units: [[{ url: 'javascript:void(0)' }]] }), /invalid/);
+  assert.deepEqual(calls, []);
+});
+
+test('capture reads only the selected group, preserves its empty title, and releases tab access', async () => {
+  const { browser, calls } = chromeFixture();
+  const permission = { permissions: ['tabs'] };
+  browser.permissions = {
+    request: async value => { calls.push(['request', value]); return true; },
+    remove: async value => { calls.push(['removePermission', value]); return true; }
+  };
+  browser.tabs.query = async query => {
+    calls.push(['query', query]);
+    return [{ index: 4, url: '', pendingUrl: 'https://example.com/loading', splitViewId: -1 }];
+  };
+  const group = { id: 8, windowId: 9 };
+  const snapshot = await captureTabGroup(browser, group);
+  assert.deepEqual(snapshot, { title: '', units: [[{ url: 'https://example.com/loading' }]] });
+  assert.deepEqual(calls, [
+    ['request', permission],
+    ['query', { windowId: 9, groupId: 8 }],
+    ['removePermission', permission]
+  ]);
+  await openSavedTabGroup(browser, snapshot);
+  assert.deepEqual(calls.at(-1), ['title', 20, { title: '' }]);
+
+  browser.tabs.query = async () => { throw new Error('Group closed'); };
+  await assert.rejects(captureTabGroup(browser, group), /Group closed/);
+  assert.deepEqual(calls.at(-1), ['removePermission', permission]);
+
+  calls.length = 0;
+  browser.permissions.request = async () => false;
+  assert.equal(await captureTabGroup(browser, group), null);
   assert.deepEqual(calls, []);
 });

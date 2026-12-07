@@ -3,7 +3,9 @@ import { Control_select } from '../control/select';
 import { message } from '../message';
 import { Modal } from '../modal';
 import { complexNode } from '../../utility/complexNode';
-import { snapshotTabGroup } from './model.mjs';
+import { captureTabGroup } from './model.mjs';
+
+let capturing = false;
 
 function notice(key) {
   new Modal({
@@ -16,12 +18,6 @@ function notice(key) {
 
 export async function saveTabGroup(browser) {
   try {
-    const granted = await browser.permissions.request({ permissions: ['tabs'] });
-    if (!granted) {
-      notice('savedTabGroupPermission');
-      return;
-    }
-
     const source = await browser.tabs.getCurrent();
     if (!Number.isInteger(source?.windowId) || source.windowId < 0) throw new Error('No current window');
     const groups = await browser.tabGroups.query({ windowId: source.windowId });
@@ -44,13 +40,17 @@ export async function saveTabGroup(browser) {
       cancelText: message.get('bookmarkAddCancelText'),
       width: 'small',
       successAction: async () => {
+        if (capturing) return;
+        capturing = true;
         try {
           const entry = groups[select.selected()];
-          const tabs = await browser.tabs.query({ windowId: source.windowId, groupId: entry.id });
-          const snapshot = snapshotTabGroup(groupTitle(entry), tabs);
-          bookmark.add.render({ savedTabGroup: snapshot });
+          const snapshot = await captureTabGroup(browser, { ...entry, windowId: source.windowId });
+          if (snapshot) bookmark.add.render({ savedTabGroup: snapshot });
+          else notice('savedTabGroupPermission');
         } catch {
           notice('savedTabGroupCaptureError');
+        } finally {
+          capturing = false;
         }
       }
     }).open();

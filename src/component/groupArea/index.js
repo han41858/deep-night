@@ -326,7 +326,7 @@ export const GroupArea = function({
       this.element.group.classList.add('is-group-header');
     }
 
-    if (groupData.group.toolbar.collapse.show || (groupData.group.toolbar.openAll.show && groupData.group.items.length > 0)) {
+    if (groupData.group.toolbar.collapse.show || (groupData.group.toolbar.openAll.show && chromeGroup().items.length > 0)) {
       this.element.group.classList.add('is-group-toolbar');
     }
 
@@ -394,12 +394,12 @@ export const GroupArea = function({
       this.element.toolbar.group.appendChild(this.collapse.button.button);
     }
 
-    if (groupData.group.toolbar.openAll.show && groupData.group.items.length > 0) {
+    if (groupData.group.toolbar.openAll.show && chromeGroup().items.length > 0) {
       this.element.toolbar.group.appendChild(this.openAll.button.button);
       chromeActions.forEach(button => this.element.toolbar.group.appendChild(button.button));
     }
 
-    if (groupData.group.toolbar.collapse.show || (groupData.group.toolbar.openAll.show && groupData.group.items.length > 0)) {
+    if (groupData.group.toolbar.collapse.show || (groupData.group.toolbar.openAll.show && chromeGroup().items.length > 0)) {
 
       this.element.toolbar.toolbar.appendChild(this.element.toolbar.group);
 

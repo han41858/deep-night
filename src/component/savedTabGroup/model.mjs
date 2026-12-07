@@ -14,11 +14,13 @@ export function canSaveTabGroup(browser) {
     && canOpenChromeSplit(browser)
     && typeof browser.tabs.query === 'function'
     && typeof browser.tabGroups.query === 'function'
-    && typeof browser.permissions?.request === 'function';
+    && typeof browser.permissions?.request === 'function'
+    && typeof browser.permissions.remove === 'function';
 }
 
 export function snapshotTabGroup(title, tabs) {
-  const ordered = [...tabs].sort((left, right) => left.index - right.index);
+  const ordered = tabs.map(tab => ({ index: tab.index, splitViewId: tab.splitViewId, url: tab.url || tab.pendingUrl }))
+    .sort((left, right) => left.index - right.index);
   if (!ordered.length || ordered.some(tab => !isWebUrl(tab.url))) {
     throw new Error('Group contains a tab with no available web address.');
   }
@@ -48,6 +50,19 @@ export function snapshotTabGroup(title, tabs) {
   }
 
   return { title, units };
+}
+
+export async function captureTabGroup(browser, group) {
+  const permission = { permissions: ['tabs'] };
+  if (!await browser.permissions.request(permission)) return null;
+
+  try {
+    const { id: groupId, windowId, title } = group;
+    const tabs = await browser.tabs.query({ windowId, groupId });
+    return snapshotTabGroup(title ?? '', tabs);
+  } finally {
+    await browser.permissions.remove(permission);
+  }
 }
 
 export async function openSavedTabGroup(browser, snapshot) {

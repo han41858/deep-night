@@ -618,3 +618,18 @@ test('only changed settings and the new saved tab group are sent and can be rest
   assert.equal(restored.state.language, 'ko');
   assert.deepEqual(restored.bookmark, snapshot.bookmark);
 });
+
+test('an oversized saved tab group hits the sync quota without mutating its local snapshot', async () => {
+  const snapshot = copy();
+  const urls = Array.from({ length: 140 }, () => 'https://example.com/' + randomBytes(1024).toString('hex'));
+  const saved = {
+    timestamp: 103,
+    url: urls[0],
+    savedTabGroup: { title: 'Large group', units: urls.map(url => [{ url }]) }
+  };
+  snapshot.bookmark[0].items.push(saved);
+  const before = structuredClone(snapshot);
+  const record = writer(base, project(snapshot, defaults));
+  await assert.rejects(pack(deviceA, record, {}), { code: 'quota' });
+  assert.deepEqual(snapshot, before);
+});

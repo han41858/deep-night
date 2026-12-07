@@ -362,8 +362,9 @@ bookmark.add = {
     if (savedTabGroup) {
       newBookmarkData.link.savedTabGroup = savedTabGroup;
       newBookmarkData.link.url = savedTabGroup.units[0][0].url;
-      newBookmarkData.link.display.name.text = savedTabGroup.title;
-      newBookmarkData.link.display.visual.letter.text = Array.from(savedTabGroup.title).slice(0, 2).join('');
+      const displayName = savedTabGroup.title || message.get('savedTabGroupUntitled');
+      newBookmarkData.link.display.name.text = displayName;
+      newBookmarkData.link.display.visual.letter.text = Array.from(displayName).slice(0, 2).join('');
     }
 
     newBookmarkData.position.destination.item = (bookmark.all.length > 0) ? bookmark.all[0].items.length : 0;
