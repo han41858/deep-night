@@ -179,14 +179,21 @@ const BookmarkTile = function({
               const snapshot = editor.snapshot();
               const { group: groupIndex, item } = newBookmarkData.position.origin;
               if (!snapshot || bookmark.all[groupIndex]?.items[item] !== bookmarkData.link) {
-                status.textContent = message.get(snapshot ? 'composeTabSaveError' : 'composeTabInvalid');
+                status.textContent = message.get(snapshot ? 'composeTabEditConflict' : 'composeTabInvalid');
                 status.hidden = false;
                 return false;
               }
               const link = newBookmarkData.link;
-              const untitled = message.get('savedTabGroupUntitled');
-              if (link.display.name.text === (originalGroup.title || untitled)) {
-                link.display.name.text = snapshot.title || untitled;
+              const name = link.display.name;
+              const letter = link.display.visual.letter;
+              const oldNames = originalGroup.title
+                ? [originalGroup.title]
+                : ['en_GB', 'ko'].map(language => message.get('savedTabGroupUntitled', language));
+              if (oldNames.includes(name.text)) {
+                const initial = value => Array.from(value).slice(0, 2).join('');
+                const nextName = snapshot.title || message.get('savedTabGroupUntitled');
+                if (letter.text === initial(name.text)) letter.text = initial(nextName);
+                name.text = nextName;
               }
               link.savedTabGroup = snapshot;
               link.url = snapshot.units[0][0].url;

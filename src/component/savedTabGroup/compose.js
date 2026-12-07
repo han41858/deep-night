@@ -18,11 +18,12 @@ export function createTabGroupEditor(browser, initial) {
   const units = initial ? initial.units.map(unit => unit.map(tab => tab.url)) : [['']];
   const splitSupported = Boolean(initial) || canOpenChromeSplit(browser);
 
-  function input(parent, key, value, update, type = 'text') {
+  function input(parent, key, value, update, inputMode = 'text') {
     const label = document.createElement('label');
     const field = document.createElement('input');
     label.textContent = message.get(key) + ' ';
-    field.type = type;
+    field.type = 'text';
+    field.inputMode = inputMode;
     field.tabIndex = 1;
     field.value = value;
     field.addEventListener('input', () => update(field.value));
