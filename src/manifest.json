@@ -2,11 +2,16 @@
   "name": "__MSG_appName__",
   "short_name": "__MSG_appShortName__",
   "description": "__MSG_appDescription__",
-  "version": "2026.1205.2353.25",
-  "version_name": "20261205_235325",
+  "version": "2026.1207.1623.34",
+  "version_name": "20261207_162334",
   "manifest_version": 3,
-  "permissions": ["storage", "tabGroups"],
-  "optional_permissions": ["tabs"],
+  "permissions": [
+    "storage",
+    "tabGroups"
+  ],
+  "optional_permissions": [
+    "tabs"
+  ],
   "default_locale": "en_GB",
   "chrome_url_overrides": {
     "newtab": "index.html"
