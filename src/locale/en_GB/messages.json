@@ -2982,5 +2982,29 @@
   },
   "composeTabSaveError": {
     "message": "Could not save the tab group."
+  },
+  "backupInvalid": {
+    "message": "This backup is invalid or is not a supported backup."
+  },
+  "backupGzip": {
+    "message": "The compressed backup is damaged."
+  },
+  "backupVersion": {
+    "message": "This backup format version is not supported."
+  },
+  "backupTooLarge": {
+    "message": "The backup exceeds the supported size."
+  },
+  "backupUnavailable": {
+    "message": "This browser cannot decompress gzip backups."
+  },
+  "backupExportError": {
+    "message": "Could not export the backup."
+  },
+  "backupClipboardSource": {
+    "message": "Clipboard data"
+  },
+  "backupSyncWarning": {
+    "message": "Cloud Sync is on. Restored changes may also appear on your other devices."
   }
 }
