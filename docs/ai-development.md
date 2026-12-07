@@ -36,7 +36,9 @@ AI paths: `src/component/cloudSync/storage.mjs,test/cloudSync.test.mjs`
 
 ## 상위 Issue 완료 처리
 
-하위 Issue가 **Completed**로 닫힐 때 **상위 이슈 완료 처리** 워크플로가 실행됩니다. 같은 저장소의 직접 하위 Issue가 하나 이상 있고 모두 **Completed** 상태이면 상위 Issue도 **Completed**로 닫습니다. 열린 하위 Issue, **Not planned**로 닫힌 하위 Issue, 다른 저장소의 하위 Issue가 있으면 상위 Issue는 열어 둡니다.
+하위 Issue가 **Completed**로 닫힐 때 **상위 이슈 완료 처리** 워크플로가 실행됩니다. 같은 저장소의 직접 하위 Issue가 하나 이상 있고 모두 **Completed** 상태이면 상위 Issue도 **Completed**로 닫습니다. 열린 하위 Issue, **Completed** 이외의 사유(예: **Not planned**, **Duplicate**)로 닫힌 하위 Issue, 다른 저장소의 하위 Issue가 있으면 상위 Issue는 열어 둡니다. 검증이나 유지보수자 확인이 필요하면 별도 하위 Issue로 등록해 완료 조건에 포함합니다. 하위 Issue 작성자가 자신의 Issue를 완료로 닫은 경우에도 같은 조건을 적용합니다.
+
+종료 이벤트 한 건은 직접 상위 한 단계에 적용됩니다. 하위 Issue를 다시 열었거나 워크플로 도입 전에 모든 하위 Issue가 닫혔다면 상위 Issue 상태는 수동으로 조정합니다.
 
 ## 검증 및 복구
 
