@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - dev
 
 permissions:
   contents: read
@@ -33,4 +34,5 @@ jobs:
       - name: 저장 용량 측정표 검증
         run: node test/cloudSyncStorageBench.mjs --check
       - name: 프로덕션 빌드
+        if: github.base_ref != 'main' || github.head_ref != 'dev' || github.event.pull_request.head.repo.id != github.event.repository.id
         run: npm run build

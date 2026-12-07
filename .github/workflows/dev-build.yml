@@ -1,0 +1,74 @@
+name: 개발 설치 ZIP
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    name: 개발 빌드 및 설치 ZIP 검증
+    if: github.repository_id == '1483678334' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 개발 커밋 체크아웃
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Node.js 설정
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+          cache: npm
+      - name: 개발 빌드 검증
+        run: |
+          npm ci --ignore-scripts
+          python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+          npm run lint -- src/component/cloudSync test
+          npm test
+          node test/cloudSyncStorageBench.mjs --check
+      - name: KST 버전 고정 및 ZIP 생성
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/store-release.py version
+      - name: 설치 ZIP 빌드
+        run: npm run build
+      - name: 후보 기록 및 ZIP 검증
+        id: bundle
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: python3 .github/scripts/store-release.py bundle "$VERSION"
+      - name: 바로 내려받는 설치 ZIP 보관
+        id: install
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: release-bundle/deepNight_${{ steps.release.outputs.version }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 90
+      - name: 머지 후 배포할 후보 보관
+        id: candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-bundle-${{ steps.release.outputs.version }}
+          path: release-bundle/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+      - name: 설치 및 릴리스 후보 안내
+        env:
+          INSTALL_URL: ${{ steps.install.outputs.artifact-url }}
+          ARTIFACT_ID: ${{ steps.candidate.outputs.artifact-id }}
+          SHA256: ${{ steps.bundle.outputs.sha256 }}
+        run: |
+          {
+            printf '### 개발 설치 ZIP\n\n[설치 ZIP 다운로드](%s)\n\n' "$INSTALL_URL"
+            printf '검증 후 dev → main PR 본문에 다음 줄을 추가하세요.\n\n'
+            printf '`Build artifact: %s`\n\n' "$ARTIFACT_ID"
+            printf 'ZIP SHA-256: `%s`\n' "$SHA256"
+          } >> "$GITHUB_STEP_SUMMARY"

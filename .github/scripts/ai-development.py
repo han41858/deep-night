@@ -15,7 +15,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 REPOSITORY_ID = "1483678334"
-BASE = "main"
+BASE = os.environ.get("AI_BASE_BRANCH", "main")
 DEVELOP = "ai:develop"
 CLAUDE_DEVELOP = "ai:develop:claude"
 SEQUENTIAL = "ai:sequential"
@@ -295,7 +295,7 @@ def next_in_order(plan, items, completion):
         if proof and completion(child, proof):
             continue
         if items[key]["state"] == "closed":
-            raise PilotError(f"이슈 #{child}는 현재 HEAD의 리뷰·CI와 실제 main 머지를 확인할 수 없습니다.")
+            raise PilotError(f"이슈 #{child}는 현재 HEAD의 리뷰·CI와 실제 {BASE} 머지를 확인할 수 없습니다.")
         if proof:
             raise Waiting(f"이슈 #{child}의 검증 또는 머지를 기다립니다.")
         if plan["active"]:
@@ -396,8 +396,8 @@ def check_sequence(state):
 
 def prepare():
     repo = repository()
-    if os.environ.get("GITHUB_REF") != f"refs/heads/{BASE}":
-        raise PilotError("Run the workflow from this repository's main branch.")
+    if BASE not in {"main", "dev"} or os.environ.get("GITHUB_REF") != f"refs/heads/{BASE}":
+        raise PilotError("Run the workflow from the main or dev default branch.")
     actor = os.environ.get("GITHUB_TRIGGERING_ACTOR") or os.environ["GITHUB_ACTOR"]
     if not re.fullmatch(r"[A-Za-z0-9\[\]-]{1,80}", actor):
         raise PilotError("Unexpected workflow actor.")

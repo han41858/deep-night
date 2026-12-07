@@ -5,7 +5,7 @@ on:
     types: [labeled]
   pull_request_target:
     types: [closed]
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
     inputs:
       issue:
@@ -26,11 +26,14 @@ permissions:
   issues: read
   pull-requests: read
 
+env:
+  AI_BASE_BRANCH: ${{ github.event.repository.default_branch }}
+
 jobs:
   route:
     name: 실행 대상과 조율 범위 확인
     if: |
-      github.ref == 'refs/heads/main' && github.repository_id == '1483678334' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.repository_id == '1483678334' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'issues' && contains(fromJSON('["ai:develop","ai:develop:claude","ai:sequential"]'), github.event.label.name)) ||
        (github.event_name == 'pull_request_target' && github.event.pull_request.merged &&
@@ -47,7 +50,7 @@ jobs:
       - name: 기본 브랜치 체크아웃
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          ref: refs/heads/main
+          ref: refs/heads/${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: 승인 및 게시 경계 테스트
         run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
@@ -74,7 +77,7 @@ jobs:
       - name: 기준 코드 체크아웃
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          ref: refs/heads/main
+          ref: refs/heads/${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Issue 승인 및 게시 자격 확인
         id: prepare
