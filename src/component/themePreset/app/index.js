@@ -1,8 +1,7 @@
 import { state } from '../../state';
-import { message } from '../../message';
 
 export const app = {
-  name: message.get('appName'),
+  name: 'Indigo',
   color: { range: { primary: { h: 243, s: 30 } }, contrast: { start: 17, end: 83 }, shades: 14 },
   accent: { hsl: { h: 239, s: 84, l: 67 }, rgb: { r: 99, g: 102, b: 241 } },
   font: state.get.default().theme.font,
