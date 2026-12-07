@@ -1,0 +1,60 @@
+name: 상위 이슈 완료 처리
+
+on:
+  issues:
+    types: [closed, labeled]
+
+permissions:
+  issues: write
+
+jobs:
+  close-parent:
+    name: 하위 이슈 완료 확인 및 상위 이슈 종료
+    if: >-
+      github.repository_id == '1483678334' &&
+      ((github.event.action == 'closed' && github.event.issue.state_reason == 'completed') ||
+       (github.event.action == 'labeled' && github.event.label.name == 'issue:auto-close'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 완료 정책과 하위 이슈 상태 확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          issue=$(jq -r '.issue.number' "$GITHUB_EVENT_PATH")
+          action=$(jq -r '.action' "$GITHUB_EVENT_PATH")
+          repo_api="repos/$GITHUB_REPOSITORY"
+          repo_url="$GITHUB_API_URL/$repo_api"
+          parent=$issue
+
+          if [[ "$action" == closed ]]; then
+            if ! relation=$(gh api "$repo_api/issues/$issue/parent" 2>&1); then
+              if [[ "$relation" == *'(HTTP 404)'* ]]; then
+                echo "현재 저장소에서 확인할 상위 이슈가 없습니다."
+                exit 0
+              fi
+              printf '%s\n' "$relation" >&2
+              exit 1
+            fi
+            parent=$(jq -r --arg repo "$repo_url" 'select(.repository_url == $repo) | .number' <<< "$relation")
+            [[ -n "$parent" ]] || exit 0
+          fi
+
+          [[ "$parent" =~ ^[1-9][0-9]*$ ]] || exit 1
+          metadata=$(gh api "$repo_api/issues/$parent")
+          if ! jq -e '.state == "open" and any(.labels[]; .name == "issue:auto-close")' <<< "$metadata" >/dev/null; then
+            echo "상위 이슈 #$parent에 적용할 완료 정책이 없습니다."
+            exit 0
+          fi
+
+          children=$(gh api --paginate --slurp "$repo_api/issues/$parent/sub_issues?per_page=100")
+          if ! jq -e --arg repo "$repo_url" '
+            add | length > 0 and all(.[]; .repository_url == $repo and
+              .state == "closed" and .state_reason == "completed")
+          ' <<< "$children" >/dev/null; then
+            echo "상위 이슈 #$parent의 하위 이슈 완료 조건을 충족하지 않았습니다."
+            exit 0
+          fi
+
+          gh api --method PATCH "$repo_api/issues/$parent" \
+            -f state=closed -f state_reason=completed --jq '"상위 이슈 #\(.number)를 완료로 닫았습니다."'
