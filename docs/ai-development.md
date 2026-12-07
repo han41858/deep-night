@@ -1,6 +1,6 @@
 # deepNight AI 개발 & 리뷰
 
-[ai-native 지침](https://github.com/han41858/ai-native/blob/85850c76de039751ae3125bcee43330d6b3bc451/docs/ai-automation.md)에 따라 승인된 Issue를 구현하고, 격리 검증과 독립 리뷰를 거쳐 Draft PR을 엽니다. 작업 기준과 PR 대상은 저장소의 기본 브랜치입니다. 릴리스 흐름 전환 후에는 `dev`를 사용합니다. GitHub 저장소 ID로 실행 대상을 확인하고 API와 PR 게시에는 실행 시점의 저장소 이름을 사용합니다. 머지와 배포에는 기존 승인 절차가 적용됩니다. 상위 Issue의 자동 종료는 아래의 별도 라벨로 승인합니다.
+[ai-native 지침](https://github.com/han41858/ai-native/blob/85850c76de039751ae3125bcee43330d6b3bc451/docs/ai-automation.md)에 따라 승인된 Issue를 구현하고, 격리 검증과 독립 리뷰를 거쳐 Draft PR을 엽니다. 작업 기준과 PR 대상은 저장소의 기본 브랜치입니다. 릴리스 흐름 전환 후에는 `dev`를 사용합니다. GitHub 저장소 ID로 실행 대상을 확인하고 API와 PR 게시에는 실행 시점의 저장소 이름을 사용합니다. 머지와 배포에는 기존 승인 절차가 적용됩니다. 상위 Issue의 자동 종료는 아래의 하위 Issue 완료 조건을 따릅니다.
 
 ## 저장소 설정
 
@@ -32,11 +32,11 @@ AI paths: `src/component/cloudSync/storage.mjs,test/cloudSync.test.mjs`
 1. 상위 Issue에는 `ai:sequential`만 부여하고, GitHub의 **Sub-issues**로 등록한 직접 하위 Issue를 순서대로 놓습니다. 각 하위 Issue는 자체 개발 승인 라벨과 수정 경로를 갖습니다. 본문의 링크, 중첩 하위 Issue, 저장소 밖 선행 작업은 이 흐름으로 처리하지 않습니다.
 2. 전용 봇의 상위 댓글 하나에 확정한 하위 순서와 선행 관계, 진행 상태, 각 PR의 독립 리뷰 대상 HEAD를 기록합니다. 다음 이슈가 미승인·중단 상태이면 대기합니다. 순서에 맞지 않는 명시적 선행 관계나 계획 변경은 사람이 확인합니다.
 3. 선행 PR의 **해당 HEAD 독립 리뷰와 Cloud Sync CI 통과, 기본 브랜치의 실제 머지**가 확인된 뒤 다음 작업을 시작합니다. 선행 Issue가 닫히기만 했거나 리뷰 이후 HEAD가 바뀌면 다음 작업을 진행하지 않습니다. 동일 저장소의 작업 PR 머지 이벤트에서 다음 차례를 확인합니다.
-4. 승인된 순서나 선행 관계가 바뀌면 관리자가 상위 Issue를 대상으로 워크플로를 수동 실행하고 `confirm_plan`을 선택합니다. 작업 브랜치가 남은 상태에서 게시가 중단됐으면 기존 PR과 작업 브랜치를 먼저 확인합니다. 상위 완료 조건에 별도 검증이 있으면 사람이 확인하고 종료합니다.
+4. 승인된 순서나 선행 관계가 바뀌면 관리자가 상위 Issue를 대상으로 워크플로를 수동 실행하고 `confirm_plan`을 선택합니다. 작업 브랜치가 남은 상태에서 게시가 중단됐으면 기존 PR과 작업 브랜치를 먼저 확인합니다. 필수 검증도 하위 Issue에 포함해 상위 Issue의 종료 조건에 반영합니다.
 
 ## 상위 Issue 완료 처리
 
-저장소에 `issue:auto-close` 라벨을 만들고, 하위 Issue의 완료만으로 종료할 수 있는 상위 Issue에 부여합니다. **상위 이슈 완료 처리** 워크플로는 라벨이 추가되거나 하위 Issue가 완료로 닫힐 때 확인합니다. 같은 저장소의 직접 하위 Issue가 하나 이상 있고 모두 **Completed** 상태이면 상위 Issue도 **Completed**로 닫습니다. 열린 하위 Issue, **Not planned**로 닫힌 하위 Issue, 다른 저장소의 하위 Issue가 있으면 상위 Issue는 열어 둡니다. `ai:sequential` 여부와 관계없이 같은 완료 조건을 사용합니다.
+하위 Issue가 **Completed**로 닫힐 때 **상위 이슈 완료 처리** 워크플로가 실행됩니다. 같은 저장소의 직접 하위 Issue가 하나 이상 있고 모두 **Completed** 상태이면 상위 Issue도 **Completed**로 닫습니다. 열린 하위 Issue, **Not planned**로 닫힌 하위 Issue, 다른 저장소의 하위 Issue가 있으면 상위 Issue는 열어 둡니다.
 
 ## 검증 및 복구
 

@@ -2,7 +2,7 @@ name: 상위 이슈 완료 처리
 
 on:
   issues:
-    types: [closed, labeled]
+    types: [closed]
 
 permissions:
   issues: write
@@ -12,8 +12,7 @@ jobs:
     name: 하위 이슈 완료 확인 및 상위 이슈 종료
     if: >-
       github.repository_id == '1483678334' &&
-      ((github.event.action == 'closed' && github.event.issue.state_reason == 'completed') ||
-       (github.event.action == 'labeled' && github.event.label.name == 'issue:auto-close'))
+      github.event.issue.state_reason == 'completed'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -22,28 +21,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           issue=$(jq -r '.issue.number' "$GITHUB_EVENT_PATH")
-          action=$(jq -r '.action' "$GITHUB_EVENT_PATH")
           repo_api="repos/$GITHUB_REPOSITORY"
           repo_url="$GITHUB_API_URL/$repo_api"
-          parent=$issue
 
-          if [[ "$action" == closed ]]; then
-            if ! relation=$(gh api "$repo_api/issues/$issue/parent" 2>&1); then
-              if [[ "$relation" == *'(HTTP 404)'* ]]; then
-                echo "현재 저장소에서 확인할 상위 이슈가 없습니다."
-                exit 0
-              fi
-              printf '%s\n' "$relation" >&2
-              exit 1
+          if ! relation=$(gh api "$repo_api/issues/$issue/parent" 2>&1); then
+            if [[ "$relation" == *'(HTTP 404)'* ]]; then
+              echo "현재 저장소에서 확인할 상위 이슈가 없습니다."
+              exit 0
             fi
-            parent=$(jq -r --arg repo "$repo_url" 'select(.repository_url == $repo) | .number' <<< "$relation")
-            [[ -n "$parent" ]] || exit 0
+            printf '%s\n' "$relation" >&2
+            exit 1
           fi
+          parent=$(jq -r --arg repo "$repo_url" 'select(.repository_url == $repo) | .number' <<< "$relation")
+          [[ -n "$parent" ]] || exit 0
 
           [[ "$parent" =~ ^[1-9][0-9]*$ ]] || exit 1
           metadata=$(gh api "$repo_api/issues/$parent")
-          if ! jq -e '.state == "open" and any(.labels[]; .name == "issue:auto-close")' <<< "$metadata" >/dev/null; then
-            echo "상위 이슈 #$parent에 적용할 완료 정책이 없습니다."
+          if ! jq -e '.state == "open"' <<< "$metadata" >/dev/null; then
+            echo "상위 이슈 #$parent가 이미 닫혔습니다."
             exit 0
           fi
 
