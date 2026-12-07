@@ -1903,18 +1903,6 @@
     "message": "Licence publique générale GNU v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "Déplacer ce signet vers la gauche",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "Faites glisser le signet pour réorganiser",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "Déplacer ce signet vers la droite",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "Modifier ce signet",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "Annuler",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "sauvegarde",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "Rien de sélectionné à importer.",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "Succès! Restauration des signets et paramètres de {appName}",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "Pas un fichier JSON. Assurez-vous que le fichier sélectionné provient de {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "Pas le bon type de fichier JSON. Assurez-vous que le fichier sélectionné provient de {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "Pas le bon type de données. Assurez-vous que le presse-papiers contient les données de {appName} ou d'un fichier JSON de sauvegarde {appName}",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "Réinitialiser par défaut",

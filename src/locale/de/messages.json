@@ -1903,18 +1903,6 @@
     "message": "GNU General Public License v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "Dieses Lesezeichen nach links verschieben",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "Ziehen Sie das Lesezeichen, um es neu anzuordnen",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "Dieses Lesezeichen nach rechts verschieben",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "Dieses Lesezeichen bearbeiten",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "Abbrechen",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "Backup",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "Nichts zum Importieren ausgewählt.",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "Erfolg! Wiederherstellen von {appName} und -Einstellungen.",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "Keine JSON-Datei. Stellen Sie sicher, dass die ausgewählte Datei von {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "Nicht die richtige Art von JSON-Datei. Stellen Sie sicher, dass die ausgewählte Datei von {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "Nicht die richtigen Daten. Stellen Sie sicher, dass die Zwischenablage Daten aus {appName} oder einer {appName} JSON-Datei enthält.",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "Zurücksetzen",

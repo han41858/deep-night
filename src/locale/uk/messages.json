@@ -1903,18 +1903,6 @@
     "message": "GNU General Public License v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "Перемістити цю закладку ліворуч",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "Перетягніть закладку, щоб змінити порядок",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "Перемістіть цю закладку вправо",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "Редагувати цю закладку",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "Скасувати",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "резервне копіювання",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "Нічого не вибрано для імпорту.",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "Успіху! Відновлення закладок і налаштувань {appName}",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "Не файл JSON. Переконайтеся, що вибраний файл надійшов із {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "Не той тип файлу JSON. Переконайтеся, що вибраний файл надійшов із {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "Не той тип даних. Переконайтеся, що буфер обміну містить дані з {appName} або файлу JSON резервної копії {appName}",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "Скинути налаштування за замовчуванням",

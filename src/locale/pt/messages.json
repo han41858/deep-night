@@ -1903,18 +1903,6 @@
     "message": "GNU General Public License v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "Mover este favorito para a esquerda",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "Arraste o favorito para reordenar",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "Mover este favorito para a direita",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "Edite este favorito",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "Cancelar",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "cópia de segurança",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "Nada selecionado para importar.",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "Sucesso! Restaurando favoritos e configurações do {appName}",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "Não é um arquivo JSON. Certifique-se de que o arquivo selecionado veio de {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "Não é o tipo certo de arquivo JSON. Certifique-se de que o arquivo selecionado veio de {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "Não é o tipo certo de dados. Certifique-se de que a área de transferência contenha dados de {appName} ou um arquivo JSON de backup de {appName}",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "Restaurar ao padrão",

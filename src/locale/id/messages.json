@@ -1903,18 +1903,6 @@
     "message": "Lisensi Publik Umum GNU v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "Pindahkan bookmark ini ke kiri",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "Seret bookmark untuk menyusun ulang",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "Pindahkan bookmark ini ke kanan",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "Edit penanda ini",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "Membatalkan",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "cadangan",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "Tidak ada yang dipilih untuk diimpor.",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "Kesuksesan! Memulihkan Bookmark dan Setelan {appName}",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "Bukan file JSON. Pastikan file yang dipilih berasal dari {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "Bukan jenis file JSON yang tepat. Pastikan file yang dipilih berasal dari {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "Bukan jenis data yang tepat. Pastikan papan klip menyimpan data dari {appName} atau file JSON cadangan {appName}",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "Setel ulang ke default",

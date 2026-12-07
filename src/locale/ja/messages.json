@@ -1921,18 +1921,6 @@
     "message": "GNU General PublicLicensev3.0。",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "このブックマークを左に移動",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "ブックマークをドラッグして並べ替えます",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "このブックマークを右に移動します",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "このブックマークを編集する",
     "description": "Button for bookmark tile edit control."
@@ -2729,10 +2717,6 @@
     "message": "キャンセル",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "バックアップ",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "インポートするものが選択されていません。",
     "description": "Paragraph for validation when backup data is empty."
@@ -2740,18 +2724,6 @@
   "dataFeedbackSuccess": {
     "message": "成功！ {appName}ブックマークと設定を復元しています。",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "JSONファイルではありません。 {appName}からのものであることを確認してください。",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "適切な種類のJSONファイルではありません。 {appName}からのものであることを確認してください。",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "適切な種類のデータではありません。 {appName}または{appName}バックアップJSONファイルからのデータを保持していることを確認してください。",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "デフォルトにリセット",
