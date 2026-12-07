@@ -532,6 +532,43 @@ test('split pairs survive JSON and Cloud Sync and discard invalid or moved peers
   assert.equal(group.splitPairs, undefined);
 });
 
+test('offline split changes preserve other pairs and accept a remote bookmark reorder after backup restore', async () => {
+  const snapshot = copy();
+  const group = snapshot.bookmark[0];
+  group.items.push(...[103, 104, 105, 106, 107].map(timestamp => ({
+    timestamp, url: `https://example.net/${timestamp}`
+  })));
+  setSplitPartner(group, group.items[0], '104');
+  setSplitPartner(group, group.items[2], '106');
+
+  const restored = hydrate(copy(), JSON.parse(JSON.stringify(snapshot)));
+  const before = project(restored, defaults);
+  assert.deepEqual(before.bookmark[0].splitPairs, { 101: '104', 103: '106' });
+
+  const online = structuredClone(restored);
+  const onlineItems = online.bookmark[0].items;
+  const [moved] = onlineItems.splice(6, 1);
+  onlineItems.unshift(moved);
+  const onlineRecord = writer(before, project(online, defaults));
+
+  const offline = structuredClone(restored);
+  const offlineGroup = offline.bookmark[0];
+  setSplitPartner(offlineGroup, offlineGroup.items[0], null);
+  assert.deepEqual(offlineGroup.splitPairs, { 103: '106' });
+  setSplitPartner(offlineGroup, offlineGroup.items[0], '105');
+  const offlineRecord = writer(before, project(offline, defaults));
+
+  const onlineData = await pack(deviceA, onlineRecord, {});
+  const offlineData = await pack(deviceB, offlineRecord, {});
+  for (const stored of [{ ...onlineData, ...offlineData }, { ...offlineData, ...onlineData }]) {
+    const { winners, conflicts } = resolve(await unpack(stored));
+    assert.deepEqual(conflicts, []);
+    const merged = hydrate(copy(), apply(before, winners)).bookmark[0];
+    assert.deepEqual(merged.splitPairs, { 101: '105', 103: '106' });
+    assert.deepEqual(merged.items.map(item => item.timestamp), [107, 101, 102, 103, 104, 105, 106]);
+  }
+});
+
 test('overlapping concurrent split pair edits keep the alternative available for recovery', () => {
   const [a, b, c, d, e] = [1, 2, 3, 4, 5].map(offset => String(1765000000000 + offset));
   const snapshot = copy();
