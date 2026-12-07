@@ -1,7 +1,7 @@
 {
   "name": "deep-night",
   "version": "7.6.0",
-  "description": "A customizable Chrome new tab with bookmarks, groups, themes, and optional Cloud Sync.",
+  "description": "A customizable Chrome new tab with bookmarks, groups, themes, and Cloud Sync.",
   "main": "index.js",
   "scripts": {
     "start": "webpack serve --open --config webpack.dev.js",

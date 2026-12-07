@@ -8,7 +8,7 @@
     "description": "The name of the extension, displayed in the web store."
   },
   "appDescription": {
-    "message": "A customizable Chrome new tab with shortcuts, groups, themes and optional Cloud Sync.",
+    "message": "A customizable Chrome new tab with shortcuts, groups, themes and Cloud Sync.",
     "description": "The description of the extension, displayed in the web store."
   },
   "menuNavDebugLabel": {
