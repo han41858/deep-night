@@ -38,7 +38,7 @@ export function localeDateParts(date, settings, system, clock) {
   const styled = ['short', 'medium', 'long'].includes(style);
   const format = styled ? { calendar: options.calendar } : options;
   if (styled && withDate) format.dateStyle = style;
-  if (styled && withTime) format.timeStyle = style;
+  if (styled && withTime) format.timeStyle = clock.second.show ? 'medium' : 'short';
   if (!styled && withTime) {
     if (clock.hour.show) format.hour = 'numeric';
     if (clock.minute.show) format.minute = 'numeric';

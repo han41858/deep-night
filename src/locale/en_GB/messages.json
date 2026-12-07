@@ -1450,7 +1450,7 @@
     "message": "System"
   },
   "menuContentHeaderDateLocaleHelp": {
-    "message": "Leave blank for the browser locale or enter a locale such as ko-KR or en-GB. Locale mode combines date and time in the local order. Choose a length to use the locale’s standard format or choose Individual fields to use your field visibility settings."
+    "message": "Leave blank for the browser locale or enter a locale such as ko-KR or en-GB. Locale mode combines date and time in the local order. Choose a length to use the locale’s standard format or choose Individual fields to use your field visibility settings. The time follows the locale’s hour cycle and your seconds setting."
   },
   "menuContentHeaderDateLocaleStyle": {
     "message": "Locale format length"

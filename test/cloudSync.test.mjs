@@ -647,7 +647,7 @@ test('Locale header formats date and time together using native order and three 
     assert.deepEqual(localeDateParts(current, date, undefined, clock), new Intl.DateTimeFormat(locale, fields).formatToParts(current));
     for (const style of ['short', 'medium', 'long']) {
       date.localization.style = style;
-      const options = { calendar: 'gregory', dateStyle: style, timeStyle: style };
+      const options = { calendar: 'gregory', dateStyle: style, timeStyle: 'medium' };
       assert.deepEqual(localeDateParts(current, date, undefined, clock), new Intl.DateTimeFormat(locale, options).formatToParts(current));
     }
     delete date.localization.style;
@@ -656,6 +656,13 @@ test('Locale header formats date and time together using native order and three 
   date.localization = { mode: 'locale', locale: 'ko-KR', style: 'short' };
   const hiddenClock = { hour: { show: false }, minute: { show: false }, second: { show: false } };
   assert.deepEqual(localeDateParts(current, date, undefined, hiddenClock), localeDateParts(current, date));
+  date.localization.style = 'long';
+  clock.second.show = false;
+  const longParts = localeDateParts(current, date, undefined, clock);
+  assert.deepEqual(longParts, new Intl.DateTimeFormat('ko-KR', {
+    calendar: 'gregory', dateStyle: 'long', timeStyle: 'short'
+  }).formatToParts(current));
+  assert.equal(longParts.some(part => ['second', 'timeZoneName'].includes(part.type)), false);
   for (const field of ['year', 'month', 'date', 'day']) date[field].show = false;
   assert.deepEqual(localeDateParts(current, date, undefined, clock),
     new Intl.DateTimeFormat('ko-KR', { calendar: 'gregory', timeStyle: 'short' }).formatToParts(current));
