@@ -1435,7 +1435,7 @@
     "description": "Placeholder for date separator."
   },
   "menuContentHeaderDateModeLabel": {
-    "message": "Date display mode"
+    "message": "Date and time display mode"
   },
   "menuContentHeaderDateModeLocale": {
     "message": "Locale"
@@ -1444,13 +1444,28 @@
     "message": "Custom"
   },
   "menuContentHeaderDateLocaleLabel": {
-    "message": "Date locale"
+    "message": "Date and time locale"
   },
   "menuContentHeaderDateLocaleSystem": {
     "message": "System"
   },
   "menuContentHeaderDateLocaleHelp": {
-    "message": "Leave blank to use this browser’s language, or enter a locale such as ko-KR or en-GB. Locale mode uses native date formatting."
+    "message": "Leave blank for the browser locale or enter a locale such as ko-KR or en-GB. Locale mode combines date and time in the local order. Choose a length to use the locale’s standard format or choose Individual fields to use your field visibility settings."
+  },
+  "menuContentHeaderDateLocaleStyle": {
+    "message": "Locale format length"
+  },
+  "menuContentHeaderDateLocaleStyleFields": {
+    "message": "Individual fields"
+  },
+  "menuContentHeaderDateLocaleStyleShort": {
+    "message": "Short"
+  },
+  "menuContentHeaderDateLocaleStyleMedium": {
+    "message": "Medium"
+  },
+  "menuContentHeaderDateLocaleStyleLong": {
+    "message": "Long"
   },
   "menuContentHeaderDateFormatLabel": {
     "message": "Format",

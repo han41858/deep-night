@@ -4,6 +4,7 @@ import { state } from '../../state';
 import { data } from '../../data';
 import { header } from '../../header';
 import { layout } from '../../layout';
+import { showDate, showTime } from '../../date/locale.mjs';
 import { searchEnginePreset } from '../../searchEnginePreset';
 
 import * as form from '../../form';
@@ -37,7 +38,8 @@ headerSetting.control = {
 
 headerSetting.disable = () => {
 
-  const localeMode = state.get.current().header.date.localization.mode === 'locale';
+  const { clock, date } = state.get.current().header;
+  const localeMode = date.localization.mode === 'locale';
 
   if (state.get.current().header.greeting.show) {
     headerSetting.control.greeting.size.enable();
@@ -183,8 +185,10 @@ headerSetting.disable = () => {
 
   if (localeMode) {
     headerSetting.control.date.locale.enable();
+    headerSetting.control.date.style.enable();
   } else {
     headerSetting.control.date.locale.disable();
+    headerSetting.control.date.style.disable();
   }
 
   if (!localeMode && state.get.current().header.date.date.show && state.get.current().header.date.month.show) {
@@ -385,6 +389,24 @@ headerSetting.disable = () => {
       headerSetting.control.search.engine.custom.queryNameHelper.disable();
       break;
 
+  }
+
+  if (localeMode) {
+    const clockControls = headerSetting.control.clock;
+    clockControls.hour.display.disable();
+    clockControls.minute.display.disable();
+    clockControls.second.display.disable();
+    clockControls.hour24.show.disable();
+    clockControls.meridiem.show.disable();
+    clockControls.separator.show.disable();
+    clockControls.separator.text.disable();
+    if (showDate(date) && showTime(clock)) {
+      clockControls.size.disable();
+      clockControls.newLine.disable();
+    }
+    if (showTime(clock) || ['short', 'medium', 'long'].includes(date.localization.style)) {
+      headerSetting.control.date.separator.show.disable();
+    }
   }
 
 };
@@ -1439,13 +1461,26 @@ headerSetting.date = (parent) => {
   const storedLocalization = state.get.current().header.date.localization;
   const localization = {
     mode: storedLocalization.mode,
-    locale: typeof storedLocalization.locale === 'string' ? storedLocalization.locale : ''
+    locale: typeof storedLocalization.locale === 'string' ? storedLocalization.locale : '',
+    style: ['short', 'medium', 'long'].includes(storedLocalization.style) ? storedLocalization.style : 'fields'
   };
   const saveLocalization = () => {
-    state.get.current().header.date.localization = { ...localization, locale: localization.locale.trim() };
+    const date = state.get.current().header.date;
+    const modeChanged = date.localization.mode !== localization.mode;
+    const { mode, locale, style } = localization;
+    date.localization = { mode, locale: locale.trim(), ...(style !== 'fields' && { style }) };
+    if (modeChanged) {
+      header.item.clear();
+      header.item.render();
+      layout.area.assemble();
+      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
+      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
+      headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
+      headerSetting.edge.date.size.update.primary(header.element.date.date());
+      headerSetting.edge.search.size.update.primary(header.element.search.search());
+    }
     headerSetting.disable();
     header.element.date.update();
-    headerSetting.edge.date.size.update.primary(header.element.date.date());
     data.save();
   };
 
@@ -1469,6 +1504,19 @@ headerSetting.date = (parent) => {
     defaultValue: '',
     labelText: message.get('menuContentHeaderDateLocaleLabel'),
     placeholder: message.get('menuContentHeaderDateLocaleSystem'),
+    action: saveLocalization
+  });
+
+  headerSetting.control.date.style = new Control_radio({
+    object: localization,
+    path: 'style',
+    groupName: 'header-date-locale-style',
+    label: message.get('menuContentHeaderDateLocaleStyle'),
+    radioGroup: ['fields', 'short', 'medium', 'long'].map(value => ({
+      id: 'header-date-locale-style-' + value,
+      labelText: message.get('menuContentHeaderDateLocaleStyle' + value[0].toUpperCase() + value.slice(1)),
+      value
+    })),
     action: saveLocalization
   });
 
@@ -1525,6 +1573,7 @@ headerSetting.date = (parent) => {
     node('hr'),
     headerSetting.control.date.mode.wrap(),
     headerSetting.control.date.locale.wrap(),
+    headerSetting.control.date.style.wrap(),
     new Control_helperText({ text: [message.get('menuContentHeaderDateLocaleHelp')] }).wrap(),
     node('hr'),
     headerSetting.control.date.separator.show.wrap(),

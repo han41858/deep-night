@@ -633,3 +633,31 @@ test('an oversized saved tab group hits the sync quota without mutating its loca
   await assert.rejects(pack(deviceA, record, {}), { code: 'quota' });
   assert.deepEqual(snapshot, before);
 });
+
+test('Locale header formats date and time together using native order and three standard lengths', () => {
+  const current = new Date(2026, 11, 7, 15, 5, 9);
+  const { date, clock } = state.get.default().header;
+  date.year.show = true;
+  date.month.display = 'number';
+  clock.second.show = true;
+  for (const locale of ['ko-KR', 'en-GB', 'en-US', 'ja-JP']) {
+    date.localization.locale = locale;
+    const fields = { calendar: 'gregory', year: 'numeric', month: 'numeric', day: 'numeric',
+      hour: 'numeric', minute: 'numeric', second: 'numeric' };
+    assert.deepEqual(localeDateParts(current, date, undefined, clock), new Intl.DateTimeFormat(locale, fields).formatToParts(current));
+    for (const style of ['short', 'medium', 'long']) {
+      date.localization.style = style;
+      const options = { calendar: 'gregory', dateStyle: style, timeStyle: style };
+      assert.deepEqual(localeDateParts(current, date, undefined, clock), new Intl.DateTimeFormat(locale, options).formatToParts(current));
+    }
+    delete date.localization.style;
+  }
+
+  date.localization = { mode: 'locale', locale: 'ko-KR', style: 'short' };
+  const hiddenClock = { hour: { show: false }, minute: { show: false }, second: { show: false } };
+  assert.deepEqual(localeDateParts(current, date, undefined, hiddenClock), localeDateParts(current, date));
+  for (const field of ['year', 'month', 'date', 'day']) date[field].show = false;
+  assert.deepEqual(localeDateParts(current, date, undefined, clock),
+    new Intl.DateTimeFormat('ko-KR', { calendar: 'gregory', timeStyle: 'short' }).formatToParts(current));
+  assert.deepEqual(localeDateParts(current, date, undefined, hiddenClock), []);
+});

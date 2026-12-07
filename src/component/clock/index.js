@@ -15,15 +15,8 @@ export const Clock = function () {
 
   this.now;
 
-  this.bind = {};
-
-  this.bind.tick = () => {
-
-    window.setInterval(() => {
-      this.update();
-    }, 1000);
-
-  };
+  const timer = window.setInterval(() => this.update(), 1000);
+  this.dispose = () => window.clearInterval(timer);
 
   this.element = {
     clock: node('div|class:clock'),
@@ -185,7 +178,7 @@ export const Clock = function () {
         separatorCharacter = ':';
       }
 
-      let parts = this.element.clock.querySelectorAll('span');
+      const parts = this.element.clock.querySelectorAll('span');
 
       if (parts.length > 1) {
 
@@ -193,7 +186,7 @@ export const Clock = function () {
 
           if (i > 0 && item != this.element.meridiem) {
 
-            let separator = complexNode({
+            const separator = complexNode({
               tag: 'span',
               text: separatorCharacter,
               attr: [{
@@ -241,7 +234,6 @@ export const Clock = function () {
 
   this.update();
 
-  this.bind.tick();
 
   this.clock = () => {
     return this.element.clock;
