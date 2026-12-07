@@ -296,7 +296,6 @@
 }
 
 .is-bookmark-edit .bookmark-display {
-  font-size: 0.5em;
   transition-delay: calc(var(--bookmark-transition-delay) * 0.03s);
 }
 

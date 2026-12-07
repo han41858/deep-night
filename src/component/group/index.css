@@ -99,6 +99,10 @@
   grid-auto-flow: dense;
 }
 
+.is-bookmark-style-list.is-bookmark-edit .group-body {
+  grid-auto-rows: calc(var(--group-cell-height) + var(--bookmark-edit-height));
+}
+
 .is-group-collapse .group-body {
   display: none;
 }
