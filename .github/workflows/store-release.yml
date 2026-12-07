@@ -1,0 +1,65 @@
+name: Chrome 웹스토어 릴리스
+on:
+  pull_request_target:
+    branches: [main]
+    types: [closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chrome-web-store
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: 검증 ZIP 제출 및 릴리스 공개
+    if: >-
+      github.repository_id == '1483678334' && vars.CWS_DEPLOY_ENABLED == 'true' &&
+      github.event.pull_request.merged && github.event.pull_request.head.ref == 'dev' &&
+      github.event.pull_request.head.repo.id == github.event.repository.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: chrome-web-store
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: 머지된 커밋 체크아웃
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - name: 머지된 소스와 후보 출처 확인
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKED_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: python3 .github/scripts/store-release.py select
+      - name: 기존 개발 ZIP 복원
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ steps.candidate.outputs.artifact-id }}
+          run-id: ${{ steps.candidate.outputs.run-id }}
+          github-token: ${{ github.token }}
+          path: release-bundle
+          merge-multiple: true
+      - name: 원본 ZIP으로 Chrome 심사 제출
+        id: store
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+          SOURCE_SHA: ${{ steps.candidate.outputs.head }}
+          SOURCE_TREE: ${{ steps.candidate.outputs.tree }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: python3 .github/scripts/store-release.py deploy "$VERSION" "$SOURCE_SHA" "$SOURCE_TREE"
+      - name: 태그 및 최신 GitHub 릴리스 공개
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+          STORE_STATE: ${{ steps.store.outputs.state }}
+        run: python3 .github/scripts/store-release.py release "$VERSION" "$STORE_STATE"

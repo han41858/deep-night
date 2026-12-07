@@ -33,6 +33,9 @@ class PilotTests(unittest.TestCase):
             self.assertIn(f"갱신 일시: {stamp}", body)
 
     def setUp(self):
+        base = patch.object(pilot, "BASE", "main")
+        base.start()
+        self.addCleanup(base.stop)
         context = patch.dict(os.environ, {
             "GITHUB_REPOSITORY": "han41858/deep-night",
             "GITHUB_REPOSITORY_ID": pilot.REPOSITORY_ID,
