@@ -1,5 +1,4 @@
 import { acrid } from './acrid';
-import { app } from './app';
 import { nightTab } from './nighttab';
 import { azure } from './azure';
 import { bean } from './bean';
@@ -25,9 +24,8 @@ const themePreset = {};
 
 themePreset.get = () => {
   return [
-    app,
-    nightTab,
     black,
+    nightTab,
     white,
     acrid,
     azure,
