@@ -2977,6 +2977,9 @@
   "composeTabInvalid": {
     "message": "Add at least one tab and enter a valid HTTP or HTTPS URL for every tab."
   },
+  "composeTabEditConflict": {
+    "message": "This tile changed while you were editing it. Close the editor and open the tile again."
+  },
   "composeTabSaveError": {
     "message": "Could not save the tab group."
   }

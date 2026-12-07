@@ -5,6 +5,7 @@ import { state } from '../src/component/state/index.js';
 import { createCloudSync } from '../src/component/cloudSync/controller.mjs';
 import { isDateSeparator, localeDateParts } from '../src/component/date/locale.mjs';
 import { apply, diff, hydrate, project, resolve } from '../src/component/cloudSync/model.mjs';
+import { composeTabGroup } from '../src/component/savedTabGroup/model.mjs';
 import { pruneSplitPairs, setSplitPartner, splitCandidates, splitPartner } from '../src/component/group/splitPairs.mjs';
 import { pack, prefix, unpack } from '../src/component/cloudSync/storage.mjs';
 import { compareHistory, decodeHistory, encodeHistory, restorePrevious } from './support/cloudSyncHistory.mjs';
@@ -617,6 +618,29 @@ test('only changed settings and the new saved tab group are sent and can be rest
   const restored = hydrate(copy(), apply(base, resolve(remote).winners));
   assert.equal(restored.state.language, 'ko');
   assert.deepEqual(restored.bookmark, snapshot.bookmark);
+});
+
+test('editing a saved tab group preserves tile identity and merges an independent remote edit', async () => {
+  const before = copy();
+  const [left, right, standAlone] = ['left', 'right', 'standalone'].map(path => 'https://example.net/' + path);
+  const original = composeTabGroup('Work', [[left, right], [standAlone]]);
+  Object.assign(before.bookmark[0].items[0], { url: left, savedTabGroup: original });
+
+  const edited = structuredClone(before);
+  const tile = edited.bookmark[0].items[0];
+  tile.savedTabGroup = composeTabGroup('Research', [[standAlone, right]]);
+  tile.url = standAlone;
+  const other = structuredClone(before);
+  other.bookmark[0].items[1].url = 'https://example.org/updated';
+
+  const baseline = project(before, defaults);
+  const a = writer(baseline, project(edited, defaults));
+  const b = writer(baseline, project(other, defaults));
+  const records = await unpack({ ...await pack(deviceA, a, {}), ...await pack(deviceB, b, {}) });
+  const merged = hydrate(before, apply(baseline, resolve(records).winners));
+  const restored = JSON.parse(JSON.stringify(merged));
+  assert.deepEqual(restored.bookmark[0].items, [tile, other.bookmark[0].items[1]]);
+  assert.deepEqual(before.bookmark[0].items[0].savedTabGroup, original);
 });
 
 test('an oversized saved tab group hits the sync quota without mutating its local snapshot', async () => {

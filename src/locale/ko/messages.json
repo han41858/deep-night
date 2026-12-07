@@ -2276,6 +2276,9 @@
   "composeTabInvalid": {
     "message": "탭을 하나 이상 추가하고 모든 탭에 올바른 HTTP 또는 HTTPS 주소를 입력하세요."
   },
+  "composeTabEditConflict": {
+    "message": "편집 중 타일이 변경되었습니다. 편집창을 닫고 타일을 다시 열어 주세요."
+  },
   "composeTabSaveError": {
     "message": "탭 그룹을 저장하지 못했습니다."
   }

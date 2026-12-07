@@ -16,8 +16,8 @@ export const message = {
       return /^ko(?:[-_]|$)/i.test(systemLanguage || '') ? 'ko' : 'en_GB';
     }
   },
-  get: (stringId) => {
-    const pack = packs[message.language.code()];
+  get: (stringId, language = message.language.code()) => {
+    const pack = packs[language] ?? en_GB;
     const text = pack[stringId]?.message ?? en_GB[stringId]?.message;
     return text?.replaceAll('{appName}', en_GB.appName.message);
   }
