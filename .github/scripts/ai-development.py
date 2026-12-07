@@ -554,9 +554,16 @@ def record_agentopia(state, status, *, pull_number=None, head=None):
         response = json.loads(result.stdout)
         state["agentopia"] = {"attempt": [run_id, attempt], "comment": int(response["id"]), "status": status}
         save_state(state)
-    except (KeyError, OSError, ValueError, subprocess.SubprocessError):
-        # The status comment is observational and must not block development.
-        summary("- Agentopia 상태 댓글을 갱신하지 못했습니다.")
+    except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
+        # Report fixed diagnostics without exposing comment bodies or API responses.
+        if isinstance(error, subprocess.CalledProcessError):
+            status_code = re.search(r"\(HTTP ([1-5][0-9]{2})\)", error.stderr or "")
+            detail = f"HTTP {status_code[1]}" if status_code else f"CLI 종료 코드 {error.returncode}"
+        elif isinstance(error, subprocess.TimeoutExpired):
+            detail = "응답 시간 초과"
+        else:
+            detail = "실행 환경 또는 응답 형식 오류"
+        model_diagnostic(f"Agentopia 상태 댓글 갱신 실패: {detail}")
 
 
 def record_agentopia_failure(terminal="failed"):
