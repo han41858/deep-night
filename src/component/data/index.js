@@ -11,10 +11,9 @@ import { APP_NAME } from '../../constant';
 import { Modal } from '../modal';
 import { ImportForm } from '../importForm';
 
-import { dateTime } from '../../utility/dateTime';
 import { node } from '../../utility/node';
 import { complexNode } from '../../utility/complexNode';
-import { isJson } from '../../utility/isJson';
+import { BackupError, backupClipboard, createBackup, readBackup } from './backup.mjs';
 import { clearChildNode } from '../../utility/clearChildNode';
 
 const data = {};
@@ -75,13 +74,7 @@ data.import = {
       feedback: feedback
     });
   },
-  render: (dataToImport) => {
-    let dataToCheck = JSON.parse(dataToImport);
-
-    if (dataToCheck.version !== version.number) {
-      dataToCheck = data.update(dataToCheck);
-    }
-
+  render: (dataToCheck, original) => {
     const importForm = new ImportForm({
       dataToImport: dataToCheck,
       state: data.import.state
@@ -89,21 +82,19 @@ data.import = {
 
     const importModal = new Modal({
       heading: message.get('dataRestoreHeading'),
-      content: importForm.form(),
+      content: node('div', [
+        importForm.form(),
+        ...(cloudSync?.status().enabled ? [complexNode({
+          tag: 'p', text: message.get('backupSyncWarning')
+        })] : [])
+      ]),
       successText: message.get('dataRestoreSuccessText'),
       cancelText: message.get('dataRestoreCancelText'),
       width: 'small',
       successAction: () => {
         if (data.import.state.setup.include || data.import.state.theme.include || data.import.state.bookmark.include) {
-          let dataToRestore = JSON.parse(dataToImport);
-
-          if (dataToRestore.version !== version.number) {
-            data.backup(dataToRestore);
-
-            dataToRestore = data.update(dataToRestore);
-          }
-
-          data.restore(dataToRestore);
+          if (original.version !== dataToCheck.version) data.backup(original);
+          data.restore(structuredClone(dataToCheck));
 
           data.save();
 
@@ -120,121 +111,88 @@ data.import = {
   }
 };
 
-data.validate = {
-  paste: ({
-    feedback = false
-  } = {}) => {
-    navigator.clipboard.readText().then(clipboardData => {
-      // is the data a JSON object
-      if (isJson(clipboardData)) {
-        // is this JSON from this app
-        if (JSON.parse(clipboardData)[APP_NAME] || JSON.parse(clipboardData)[APP_NAME.toLowerCase()]) {
-          data.feedback.clear.render(feedback);
+const activeImports = new WeakMap();
 
-          data.feedback.success.render(feedback, 'Clipboard data', () => {
-            menu.close();
-
-            data.import.render(clipboardData);
-          });
-        } else {
-          data.feedback.clear.render(feedback);
-
-          data.feedback.fail.notClipboardJson.render(feedback, 'Clipboard data');
-        }
-      } else {
-        // not a JSON object
-
-        data.feedback.clear.render(feedback);
-
-        data.feedback.fail.notClipboardJson.render(feedback, 'Clipboard data');
-      }
-    }).catch(() => {
-      data.feedback.clear.render(feedback);
-
-      data.feedback.fail.notClipboardJson.render(feedback, 'Clipboard data');
+async function importBackup(source, filename, feedback) {
+  const request = Symbol();
+  activeImports.set(feedback, request);
+  data.feedback.clear.render(feedback);
+  try {
+    const snapshot = await readBackup(await source(), state.get.default(), version.number);
+    const checked = snapshot.version === version.number ? snapshot : data.update(structuredClone(snapshot));
+    if (!checked?.state?.header || !Array.isArray(checked.bookmark)
+      || checked.bookmark.some(group => !Array.isArray(group?.items))) {
+      throw new BackupError('backupInvalid');
+    }
+    if (activeImports.get(feedback) !== request) return;
+    data.feedback.clear.render(feedback);
+    data.feedback.success.render(feedback, filename, () => {
+      if (activeImports.get(feedback) !== request) return;
+      menu.close();
+      data.import.render(checked, snapshot);
     });
-  },
-  file: ({
-    fileList = false,
-    feedback = false,
-    input = false
-  } = {}) => {
-    // make new file reader
-    const reader = new window.FileReader();
+  } catch (error) {
+    if (activeImports.get(feedback) !== request) return;
+    data.feedback.clear.render(feedback);
+    data.feedback.fail.render(feedback, filename, error instanceof BackupError ? error.code : 'backupInvalid');
+  }
+}
 
-    // define the on load event for the reader
-    reader.onload = (event) => {
-      // is this a JSON file
-      if (isJson(event.target.result)) {
-        // is this JSON from this app
-        if (JSON.parse(event.target.result)[APP_NAME] || JSON.parse(event.target.result)[APP_NAME.toLowerCase()]) {
-          data.feedback.clear.render(feedback);
-
-          data.feedback.success.render(feedback, fileList[0].name, () => {
-            menu.close();
-
-            data.import.render(event.target.result);
-          });
-
-          if (input) { input.value = ''; }
-        } else {
-          data.feedback.clear.render(feedback);
-
-          data.feedback.fail.notAppJson.render(feedback, fileList[0].name);
-
-          if (input) { input.value = ''; }
-        }
-      } else {
-        // not a JSON file
-
-        data.feedback.clear.render(feedback);
-
-        data.feedback.fail.notJson.render(feedback, fileList[0].name);
-
-        if (input) {
-          input.value = '';
-        }
-      }
-    };
-
-    // invoke the reader
-    reader.readAsText(fileList.item(0));
+data.validate = {
+  paste: ({ feedback }) => importBackup(
+    () => navigator.clipboard.readText(), message.get('backupClipboardSource'), feedback
+  ),
+  file: async ({ fileList, feedback, input }) => {
+    const file = fileList[0];
+    try {
+      await importBackup(() => file, file.name, feedback);
+    } finally {
+      if (input?.input) input.input.value = '';
+    }
   }
 };
 
-data.export = () => {
-  let timestamp = dateTime();
+function currentBackup() {
+  return createBackup(data.load() || defaultSnapshot(), state.get.default());
+}
 
-  const leadingZero = (value) => {
-    if (value < 10) {
-      value = '0' + value;
+function showBackupError(error) {
+  new Modal({
+    heading: message.get('backupExportError'),
+    content: complexNode({
+      tag: 'p', text: message.get(error instanceof BackupError ? error.code : 'backupExportError')
+    }),
+    cancelText: false,
+    width: 'small'
+  }).open();
+}
+
+data.export = async () => {
+  try {
+    const { blob, filename } = await currentBackup();
+    const url = URL.createObjectURL(blob);
+    const link = Object.assign(document.createElement('a'), { href: url, download: filename });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    showBackupError(error);
+  }
+};
+
+data.copyBackup = async () => {
+  try {
+    if (typeof ClipboardItem === 'function' && navigator.clipboard.write) {
+      const text = currentBackup().then(backupClipboard).then(value => new Blob([value], { type: 'text/plain' }));
+      // Start the clipboard operation within the click's user activation.
+      await Promise.all([text, navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])]);
+    } else {
+      await navigator.clipboard.writeText(await backupClipboard(await currentBackup()));
     }
-    return value;
-  };
-
-  timestamp.hours = leadingZero(timestamp.hours);
-  timestamp.minutes = leadingZero(timestamp.minutes);
-  timestamp.seconds = leadingZero(timestamp.seconds);
-  timestamp.date = leadingZero(timestamp.date);
-  timestamp.month = leadingZero(timestamp.month + 1);
-  timestamp.year = leadingZero(timestamp.year);
-  timestamp = timestamp.year + '.' + timestamp.month + '.' + timestamp.date + ' - ' + timestamp.hours + ' ' + timestamp.minutes + ' ' + timestamp.seconds;
-
-  const fileName = message.get('appName') + ' ' + message.get('dataExportBackup') + ' - ' + timestamp + '.json';
-
-  const dataToExport = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(data.load()));
-
-  const link = document.createElement('a');
-
-  link.setAttribute('href', dataToExport);
-
-  link.setAttribute('download', fileName);
-
-  link.addEventListener('click', () => { link.remove(); });
-
-  document.querySelector('body').appendChild(link);
-
-  link.click();
+  } catch (error) {
+    showBackupError(error);
+  }
 };
 
 data.remove = (key) => {
@@ -414,7 +372,7 @@ data.feedback.success = {
   render: (feedback, filename, action) => {
     feedback.appendChild(node(`p:${message.get('dataFeedbackSuccess')}|class:muted small`));
 
-    feedback.appendChild(node('p:' + filename));
+    feedback.appendChild(complexNode({ tag: 'p', text: filename }));
 
     if (action) {
       data.feedback.animation.set.render(feedback, 'is-pop', action);
@@ -423,26 +381,10 @@ data.feedback.success = {
 };
 
 data.feedback.fail = {
-  notJson: {
-    render: (feedback, filename) => {
-      feedback.appendChild(node(`p:${message.get('dataFeedbackFailNotJson')}|class:small muted`));
-      feedback.appendChild(complexNode({ tag: 'p', text: filename }));
-      data.feedback.animation.set.render(feedback, 'is-shake');
-    }
-  },
-  notAppJson: {
-    render: (feedback, filename) => {
-      feedback.appendChild(node(`p:${message.get('dataFeedbackFailNotAppJson')}|class:small muted`));
-      feedback.appendChild(complexNode({ tag: 'p', text: filename }));
-      data.feedback.animation.set.render(feedback, 'is-shake');
-    }
-  },
-  notClipboardJson: {
-    render: (feedback, name) => {
-      feedback.appendChild(node(`p:${message.get('dataFeedbackFailNotClipboardJson')}|class:small muted`));
-      feedback.appendChild(node('p:' + name));
-      data.feedback.animation.set.render(feedback, 'is-shake');
-    }
+  render: (feedback, filename, code) => {
+    feedback.appendChild(complexNode({ tag: 'p', text: message.get(code) }));
+    feedback.appendChild(complexNode({ tag: 'p', text: filename }));
+    data.feedback.animation.set.render(feedback, 'is-shake');
   }
 };
 

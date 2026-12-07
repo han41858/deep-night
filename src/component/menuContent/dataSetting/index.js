@@ -105,7 +105,7 @@ dataSetting.backup = (parent) => {
     text: message.get('menuContentDataBackupClipboard'),
     style: ['line'],
     func: () => {
-      navigator.clipboard.writeText(JSON.stringify(data.load()));
+      void data.copyBackup();
     }
   });
 
