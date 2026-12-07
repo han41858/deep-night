@@ -40,6 +40,7 @@ export const BookmarkEmpty = function () {
     }),
     restore: new Button({
       text: message.get('menuNavDataSubNavRestore'),
+      iconName: 'undo',
       size: 'small',
       func: () => {
         menu.open('data', 'restore');
