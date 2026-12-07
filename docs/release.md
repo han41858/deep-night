@@ -2,6 +2,8 @@
 
 [ai-gauge의 후보 검증 방식](https://github.com/han41858/ai-gauge/tree/dev/.github/workflows)을 참고합니다. 개발용 설치 ZIP과 Chrome 웹스토어에 제출하는 ZIP은 같은 파일입니다.
 
+Chrome 웹스토어 제출은 워크플로의 `store` 잡에서 일시 중지했습니다. `main` 머지 후 릴리스 후보 확인은 실행됩니다. 실제 제출을 재개할 때는 해당 잡의 `false &&` 조건을 제거하고 배포 변수를 확인합니다.
+
 ## 최초 설정
 
 1. 자동화 PR을 `main`에 반영한 뒤 그 커밋에서 `dev`를 만들고 기본 브랜치를 `dev`로 변경합니다. 일반 기능과 AI 개발 PR은 `dev`로 보냅니다. 기존 `ai-development` 환경의 허용 브랜치도 `dev`로 옮깁니다.
