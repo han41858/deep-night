@@ -195,6 +195,7 @@ def approved_context(body, paths):
     if not 1 <= len(ranges) <= 6 or len(set(ranges)) != len(ranges):
         raise PilotError("Choose up to six distinct AI context ranges.")
     requests = []
+    line_counts = {}
     for value in ranges:
         span = re.fullmatch(r"([^:]+):([1-9][0-9]{0,5})-([1-9][0-9]{0,5})", value)
         if not span or span[1] not in paths:
@@ -202,7 +203,12 @@ def approved_context(body, paths):
         start, end = int(span[2]), int(span[3])
         if not 0 <= end - start < 80:
             raise PilotError("AI context ranges must include between one and 80 lines.")
-        requests.append({"path": span[1], "op": "read", "start": start, "end": end})
+        path = span[1]
+        if path not in line_counts:
+            line_counts[path] = len((ROOT / path).read_text(encoding="utf-8").splitlines())
+        if end > line_counts[path]:
+            raise PilotError("AI context range exceeds the file's line count at the approved revision.")
+        requests.append({"path": path, "op": "read", "start": start, "end": end})
     return requests
 
 
