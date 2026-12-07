@@ -5,13 +5,18 @@ import { Modal } from '../modal';
 import { canOpenChromeGroup, canOpenChromeSplit } from '../groupArea/chromeGroup.mjs';
 import { composeTabGroup, openSavedTabGroup } from './model.mjs';
 
-export function composeSavedTabGroup(browser) {
+function button(parent, key, func, disabled = false) {
+  const control = new Button({ text: message.get(key), style: ['line'], func }).button;
+  control.disabled = disabled;
+  parent.append(control);
+  return control;
+}
+
+export function createTabGroupEditor(browser, initial) {
   const content = document.createElement('div');
   const rows = document.createElement('div');
-  const status = document.createElement('p');
-  status.setAttribute('role', 'status');
-  const units = [['']];
-  const splitSupported = canOpenChromeSplit(browser);
+  const units = initial ? initial.units.map(unit => unit.map(tab => tab.url)) : [['']];
+  const splitSupported = Boolean(initial) || canOpenChromeSplit(browser);
 
   function input(parent, key, value, update, type = 'text') {
     const label = document.createElement('label');
@@ -21,16 +26,12 @@ export function composeSavedTabGroup(browser) {
     field.tabIndex = 1;
     field.value = value;
     field.addEventListener('input', () => update(field.value));
+    field.addEventListener('keydown', event => {
+      if (event.key === 'Enter') event.preventDefault();
+    });
     label.append(field);
     parent.append(label);
     return field;
-  }
-
-  function button(parent, key, func, disabled = false) {
-    const control = new Button({ text: message.get(key), style: ['line'], func }).button;
-    control.disabled = disabled;
-    parent.append(control);
-    return control;
   }
 
   function render(focusIndex) {
@@ -77,10 +78,19 @@ export function composeSavedTabGroup(browser) {
     });
   }
 
-  let title = '';
+  let title = initial?.title ?? '';
   input(content, 'composeTabTitle', title, value => { title = value; });
   content.append(rows);
   button(content, 'composeTabAdd', () => { units.push(['']); render(units.length - 1); });
+  render();
+  return { content, snapshot: () => composeTabGroup(title, units) };
+}
+
+export function composeSavedTabGroup(browser) {
+  const editor = createTabGroupEditor(browser);
+  const { content } = editor;
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
   content.append(status);
   let saving = false;
   const modal = new Modal({
@@ -96,7 +106,7 @@ export function composeSavedTabGroup(browser) {
 
   async function save(open) {
     if (saving) return;
-    const snapshot = composeTabGroup(title, units);
+    const snapshot = editor.snapshot();
     if (!snapshot) {
       status.textContent = message.get('composeTabInvalid');
       return;
@@ -123,6 +133,5 @@ export function composeSavedTabGroup(browser) {
     }
   }
 
-  render();
   modal.open();
 }

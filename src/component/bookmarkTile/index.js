@@ -12,6 +12,7 @@ import { Modal } from '../modal';
 import { StagedBookmark } from '../stagedBookmark';
 import { StagedGroup } from '../stagedGroup';
 import { BookmarkForm } from '../bookmarkForm';
+import { createTabGroupEditor } from '../savedTabGroup/compose';
 import { openSavedTabGroup } from '../savedTabGroup/model.mjs';
 
 import { node } from '../../utility/node';
@@ -157,7 +158,11 @@ const BookmarkTile = function({
 
         newBookmarkData.type.existing = true;
 
-        const bookmarkForm = new BookmarkForm({ bookmarkData: newBookmarkData });
+        const originalGroup = newBookmarkData.link.savedTabGroup;
+        const editor = originalGroup ? createTabGroupEditor(globalThis.chrome, originalGroup) : null;
+        const bookmarkForm = new BookmarkForm({ bookmarkData: newBookmarkData, tabGroupEditor: editor?.content });
+        const status = node('p|role:status');
+        status.hidden = true;
 
         const editModal = new Modal({
           heading: isValidString(newBookmarkData.link.display.name.text) ? `${message.get('bookmarkEditHeadingName')} ${newBookmarkData.link.display.name.text}` : message.get('bookmarkEditHeadingUnnamed'),
@@ -166,7 +171,26 @@ const BookmarkTile = function({
           cancelText: message.get('bookmarkEditCancelText'),
           width: (state.get.current().bookmark.style === 'block') ? 60 : 70,
           maxHeight: true,
+          openAction: () => {
+            if (editor) editModal.element.control.prepend(status);
+          },
           successAction: () => {
+            if (editor) {
+              const snapshot = editor.snapshot();
+              const { group: groupIndex, item } = newBookmarkData.position.origin;
+              if (!snapshot || bookmark.all[groupIndex]?.items[item] !== bookmarkData.link) {
+                status.textContent = message.get(snapshot ? 'composeTabSaveError' : 'composeTabInvalid');
+                status.hidden = false;
+                return false;
+              }
+              const link = newBookmarkData.link;
+              const untitled = message.get('savedTabGroupUntitled');
+              if (link.display.name.text === (originalGroup.title || untitled)) {
+                link.display.name.text = snapshot.title || untitled;
+              }
+              link.savedTabGroup = snapshot;
+              link.url = snapshot.units[0][0].url;
+            }
 
             switch (newBookmarkData.group.destination) {
               case 'new': {

@@ -34,7 +34,8 @@ import { randomNumber } from '../../utility/randomNumber';
 import './index.css';
 
 export const BookmarkForm = function({
-  bookmarkData = false
+  bookmarkData = false,
+  tabGroupEditor = null
 } = {}) {
 
   this.element = {
@@ -829,6 +830,7 @@ export const BookmarkForm = function({
   };
 
   this.area.address = () => {
+    if (tabGroupEditor) return form.fieldset({ children: [tabGroupEditor] });
     if (bookmarkData.link.savedTabGroup) {
       return form.fieldset({
         children: [
@@ -1100,11 +1102,11 @@ export const BookmarkForm = function({
     group: [{
       tabText: message.get('bookmarkFormTabVisual'),
       area: this.area.visual(),
-      active: true
+      active: !tabGroupEditor
     }, {
       tabText: message.get('bookmarkFormTabAddress'),
       area: this.area.address(),
-      active: false
+      active: Boolean(tabGroupEditor)
     }, {
       tabText: message.get('bookmarkFormTabPosition'),
       area: this.area.position(),

@@ -243,9 +243,7 @@ export const Modal = function ({
     classList: ['modal-control-button'],
     func: () => {
 
-      if (successAction) {
-        successAction();
-      }
+      if (successAction && successAction() === false) return;
 
       this.close();
 
