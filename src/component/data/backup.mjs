@@ -42,7 +42,9 @@ function expand(defaults, partial) {
       if (!object(value)) throw new BackupError('backupInvalid');
       full[key] = expand(full[key], value);
     } else {
-      if (Array.isArray(full[key]) && !Array.isArray(value)) throw new BackupError('backupInvalid');
+      if ((Array.isArray(full[key]) && !Array.isArray(value))
+        || (Object.hasOwn(defaults, key) && full[key] != null && !Array.isArray(full[key])
+          && (object(value) || Array.isArray(value)))) throw new BackupError('backupInvalid');
       full[key] = value;
     }
   }
@@ -105,16 +107,17 @@ export async function backupClipboard({ blob, gzip }) {
   return clipboardPrefix + btoa(chunks.join(''));
 }
 
-function readSnapshot(text, defaults, gzip) {
+function readSnapshot(text, defaults, dataVersion, gzip) {
   const value = JSON.parse(text);
   if (!object(value)) throw new BackupError('backupInvalid');
   validateTree(value);
   if (value.format === format) {
-    if (value.formatVersion !== 1) throw new BackupError('backupVersion');
+    // Version 1 expands against the current defaults. A different data schema
+    // needs its own conversion before defaults are filled in.
+    if (value.formatVersion !== 1 || value.dataVersion !== dataVersion) throw new BackupError('backupVersion');
     if (!object(value.state) || !Array.isArray(value.bookmark)
         || value.bookmark.some(group => !object(group) || !Array.isArray(group.items)
           || group.items.some(item => !object(item)))
-        || typeof value.dataVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(value.dataVersion)
         || typeof value.createdAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00$/.test(value.createdAt)
         || !Number.isFinite(Date.parse(value.createdAt))) throw new BackupError('backupInvalid');
     return { nightTab: true, version: value.dataVersion, state: expand(defaults, value.state), bookmark: value.bookmark };
@@ -123,7 +126,7 @@ function readSnapshot(text, defaults, gzip) {
   throw new BackupError('backupInvalid');
 }
 
-export async function readBackup(source, defaults, decompress = globalThis.DecompressionStream) {
+export async function readBackup(source, defaults, dataVersion, decompress = globalThis.DecompressionStream) {
   let gzip = false;
   try {
     let bytes;
@@ -136,7 +139,7 @@ export async function readBackup(source, defaults, decompress = globalThis.Decom
         bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
       } else {
         if (text.length > sizeLimit || encoder.encode(text).byteLength > sizeLimit) throw new BackupError('backupTooLarge');
-        return readSnapshot(text, defaults, false);
+        return readSnapshot(text, defaults, dataVersion, false);
       }
     } else {
       if (source.size > compressedLimit) throw new BackupError('backupTooLarge');
@@ -152,7 +155,7 @@ export async function readBackup(source, defaults, decompress = globalThis.Decom
       bytes = new Uint8Array(await decompressed.arrayBuffer());
     }
     if (bytes.byteLength > sizeLimit) throw new BackupError('backupTooLarge');
-    return readSnapshot(decoder.decode(bytes), defaults, gzip);
+    return readSnapshot(decoder.decode(bytes), defaults, dataVersion, gzip);
   } catch (error) {
     if (error instanceof BackupError) throw error;
     throw new BackupError(gzip ? 'backupGzip' : 'backupInvalid');

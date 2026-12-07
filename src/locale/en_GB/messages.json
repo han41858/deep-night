@@ -2990,7 +2990,7 @@
     "message": "The compressed backup is damaged."
   },
   "backupVersion": {
-    "message": "This backup format version is not supported."
+    "message": "This backup format or data version is not supported."
   },
   "backupTooLarge": {
     "message": "The backup exceeds the supported size."

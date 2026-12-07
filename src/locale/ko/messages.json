@@ -2289,7 +2289,7 @@
     "message": "압축 백업이 손상되었습니다."
   },
   "backupVersion": {
-    "message": "지원하지 않는 백업 포맷 버전입니다."
+    "message": "지원하지 않는 백업 포맷 또는 데이터 버전입니다."
   },
   "backupTooLarge": {
     "message": "백업이 지원 크기를 초과했습니다."

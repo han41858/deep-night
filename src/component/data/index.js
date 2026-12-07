@@ -118,7 +118,7 @@ async function importBackup(source, filename, feedback) {
   activeImports.set(feedback, request);
   data.feedback.clear.render(feedback);
   try {
-    const snapshot = await readBackup(await source(), state.get.default());
+    const snapshot = await readBackup(await source(), state.get.default(), version.number);
     const checked = snapshot.version === version.number ? snapshot : data.update(structuredClone(snapshot));
     if (!checked?.state?.header || !Array.isArray(checked.bookmark)
       || checked.bookmark.some(group => !Array.isArray(group?.items))) {
