@@ -8,7 +8,7 @@
     "description": "The name of the extension, displayed in the web store."
   },
   "appDescription": {
-    "message": "A neutral new tab page accented with a chosen colour. Customise the layout, style, background and bookmarks in deepNight.",
+    "message": "A customisable Chrome new tab with shortcuts, groups, themes and optional Cloud Sync.",
     "description": "The description of the extension, displayed in the web store."
   },
   "menuNavDebugLabel": {

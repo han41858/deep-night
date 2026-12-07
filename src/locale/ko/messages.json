@@ -6,7 +6,7 @@
     "message": "deepNight"
   },
   "appDescription": {
-    "message": "바로가기, 그룹, 테마와 선택형 클라우드 동기화(Cloud Sync)를 제공하는 맞춤형 Chrome 새 탭입니다."
+    "message": "바로가기, 그룹, 테마를 꾸미고 클라우드 동기화(Cloud Sync)를 선택적으로 사용할 수 있는 Chrome 새 탭입니다."
   },
   "menuNavDebugLabel": {
     "message": "디버그"
@@ -1833,7 +1833,7 @@
     "message": "분할 탭 상대"
   },
   "bookmarkFormSplitPartnerInUse": {
-    "message": "{bookmark} (현재 {partner}와 연결됨)"
+    "message": "{bookmark} (현재 연결: {partner})"
   },
   "bookmarkFormSplitPartnerNone": {
     "message": "없음"
