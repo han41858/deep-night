@@ -1,6 +1,7 @@
 """Single-attempt, maintainer-dispatched AI development for existing files."""
 import difflib
 import hashlib
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -463,7 +464,8 @@ def model_diagnostic(message):
 
 def invoke(endpoint, headers, payload, role):
     start = time.monotonic()
-    model_diagnostic(f"{role}: 요청 시작 (출력 한도 {payload['max_output_tokens']} 토큰, 소켓 제한 150초)")
+    limit = payload.get("max_output_tokens", payload.get("max_tokens"))
+    model_diagnostic(f"{role}: 요청 시작 (출력 한도 {limit} 토큰, 소켓 제한 150초)")
     request = Request(endpoint, data=json.dumps(payload).encode(), headers={
         "Content-Type": "application/json", **headers,
     })
@@ -472,7 +474,7 @@ def invoke(endpoint, headers, payload, role):
             data = json.loads(response.read(1_000_000))
     except HTTPError as error:
         failure = f"HTTP {error.code}"
-    except (URLError, TimeoutError) as error:
+    except (OSError, HTTPException) as error:
         timed_out = isinstance(error, TimeoutError) or (
             isinstance(error, URLError) and isinstance(error.reason, TimeoutError)
         )
