@@ -2011,6 +2011,10 @@
     "message": "Remove this bookmark",
     "description": "Button for bookmark tile remove control."
   },
+  "bookmarkEmptyHeadline": {
+    "message": "No groups or bookmarks yet",
+    "description": "Heading shown when the bookmark and group list is empty."
+  },
   "bookmarkAddHeading": {
     "message": "Add a new Bookmark",
     "description": "Heading for bookmark add modal."
