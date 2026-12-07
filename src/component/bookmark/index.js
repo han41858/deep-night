@@ -351,12 +351,20 @@ bookmark.add = {
     close: () => { state.get.current().bookmark.add = false; }
   },
   render: ({
-    groupIndex = false
+    groupIndex = false,
+    savedTabGroup
   } = {}) => {
 
     const newBookmarkData = new StagedBookmark();
 
     newBookmarkData.type.new = true;
+
+    if (savedTabGroup) {
+      newBookmarkData.link.savedTabGroup = savedTabGroup;
+      newBookmarkData.link.url = savedTabGroup.units[0][0].url;
+      newBookmarkData.link.display.name.text = savedTabGroup.title;
+      newBookmarkData.link.display.visual.letter.text = Array.from(savedTabGroup.title).slice(0, 2).join('');
+    }
 
     newBookmarkData.position.destination.item = (bookmark.all.length > 0) ? bookmark.all[0].items.length : 0;
 

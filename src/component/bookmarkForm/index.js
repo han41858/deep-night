@@ -829,6 +829,15 @@ export const BookmarkForm = function({
   };
 
   this.area.address = () => {
+    if (bookmarkData.link.savedTabGroup) {
+      return form.fieldset({
+        children: [
+          form.wrap({
+            children: [complexNode({ tag: 'p', text: message.get('savedTabGroupFixedTabs') })]
+          })
+        ]
+      });
+    }
     return form.fieldset({
       children: [
         form.wrap({

@@ -2879,5 +2879,32 @@
   "controlColorMixerSliderB": {
     "message": "Blue",
     "description": "Label for colour control blue."
+  },
+  "savedTabGroupAdd": {
+    "message": "Save Chrome tab group"
+  },
+  "savedTabGroupSelect": {
+    "message": "Chrome tab group in this window"
+  },
+  "savedTabGroupPermission": {
+    "message": "Allow access to Chrome tabs to save the selected group’s addresses."
+  },
+  "savedTabGroupNone": {
+    "message": "There are no Chrome tab groups in this window."
+  },
+  "savedTabGroupUntitled": {
+    "message": "Untitled tab group"
+  },
+  "savedTabGroupCaptureError": {
+    "message": "This group could not be saved. Check that all tabs have loaded web addresses and each split pair is inside the group."
+  },
+  "savedTabGroupOpen": {
+    "message": "Open saved Chrome tab group"
+  },
+  "savedTabGroupOpenError": {
+    "message": "This group could not be opened. Check that Chrome supports tab groups and any saved split tabs."
+  },
+  "savedTabGroupFixedTabs": {
+    "message": "The tabs and split pairs are saved together. To change them, save the Chrome tab group again."
   }
 }

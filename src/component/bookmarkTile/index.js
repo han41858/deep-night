@@ -12,6 +12,7 @@ import { Modal } from '../modal';
 import { StagedBookmark } from '../stagedBookmark';
 import { StagedGroup } from '../stagedGroup';
 import { BookmarkForm } from '../bookmarkForm';
+import { openSavedTabGroup } from '../savedTabGroup/model.mjs';
 
 import { node } from '../../utility/node';
 import { complexNode } from '../../utility/complexNode';
@@ -60,6 +61,27 @@ const BookmarkTile = function({
   };
 
   if (preview) { this.element.bookmark.classList.add('bookmark-preview'); }
+
+  if (!preview && bookmarkData.link.savedTabGroup) {
+    let opening = false;
+    this.element.content.link.addEventListener('click', async event => {
+      event.preventDefault();
+      if (opening || state.get.current().bookmark.edit) return;
+      opening = true;
+      try {
+        await openSavedTabGroup(globalThis.chrome, bookmarkData.link.savedTabGroup);
+      } catch {
+        new Modal({
+          heading: message.get('savedTabGroupOpen'),
+          content: complexNode({ tag: 'p', text: message.get('savedTabGroupOpenError') }),
+          cancelText: false,
+          width: 'small'
+        }).open();
+      } finally {
+        opening = false;
+      }
+    });
+  }
 
   this.control = {};
 
@@ -127,7 +149,7 @@ const BookmarkTile = function({
       classList: ['bookmark-control-button', 'bookmark-control-edit'],
       func: () => {
 
-        let newBookmarkData = new StagedBookmark();
+        const newBookmarkData = new StagedBookmark();
 
         newBookmarkData.link = JSON.parse(JSON.stringify(bookmarkData.link));
 
@@ -251,13 +273,13 @@ const BookmarkTile = function({
       bookmarkData = newBookmarkData;
     }
 
-    if (isValidString(bookmarkData.link.url) && !preview) {
+    if (!bookmarkData.link.savedTabGroup && isValidString(bookmarkData.link.url) && !preview) {
       this.element.content.link.setAttribute('href', trimString(bookmarkData.link.url));
     } else {
       this.element.content.link.setAttribute('href', '#');
     }
 
-    if (state.get.current().bookmark.newTab && !preview) {
+    if (!bookmarkData.link.savedTabGroup && state.get.current().bookmark.newTab && !preview) {
       this.element.content.link.setAttribute('target', '_blank');
     }
 
@@ -533,9 +555,9 @@ const BookmarkTile = function({
 
     if (isValidString(bookmarkData.link.url)) {
 
-      this.element.url.text.textContent = trimString(bookmarkData.link.url).replace(/^https?:\/\//i, '').replace('www.', '').replace(/\/+$/, '');
+      this.element.url.text.textContent = bookmarkData.link.savedTabGroup ? message.get('savedTabGroupOpen') : trimString(bookmarkData.link.url).replace(/^https?:\/\//i, '').replace('www.', '').replace(/\/+$/, '');
 
-      this.element.url.text.title = trimString(bookmarkData.link.url);
+      this.element.url.text.title = bookmarkData.link.savedTabGroup ? message.get('savedTabGroupOpen') : trimString(bookmarkData.link.url);
 
       this.element.url.url.appendChild(this.element.url.text);
 

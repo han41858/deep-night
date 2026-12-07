@@ -1,0 +1,65 @@
+import { canOpenChromeGroup, canOpenChromeSplit, openChromeTabs } from '../groupArea/chromeGroup.mjs';
+
+const isWebUrl = value => {
+  if (typeof value !== 'string') return false;
+  try {
+    return ['https:', 'http:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+};
+
+export function canSaveTabGroup(browser) {
+  return canOpenChromeGroup(browser)
+    && canOpenChromeSplit(browser)
+    && typeof browser.tabs.query === 'function'
+    && typeof browser.tabGroups.query === 'function'
+    && typeof browser.permissions?.request === 'function';
+}
+
+export function snapshotTabGroup(title, tabs) {
+  const ordered = [...tabs].sort((left, right) => left.index - right.index);
+  if (!ordered.length || ordered.some(tab => !isWebUrl(tab.url))) {
+    throw new Error('Group contains a tab with no available web address.');
+  }
+  if (ordered.some((tab, index) => !Number.isInteger(tab.splitViewId) || tab.splitViewId < -1
+    || !Number.isInteger(tab.index) || tab.index < 0
+    || (index > 0 && ordered[index - 1].index + 1 !== tab.index))) {
+    throw new Error('Group tab order or split layout is unavailable.');
+  }
+
+  const units = [];
+  const seenSplits = new Set();
+  for (let index = 0; index < ordered.length; index++) {
+    const tab = ordered[index];
+    const unit = [{ url: tab.url }];
+    if (tab.splitViewId >= 0) {
+      const next = ordered[index + 1];
+      if (seenSplits.has(tab.splitViewId)
+        || next?.splitViewId !== tab.splitViewId
+        || next.index !== tab.index + 1) {
+        throw new Error('Group contains an incomplete split pair.');
+      }
+      seenSplits.add(tab.splitViewId);
+      unit.push({ url: next.url });
+      index++;
+    }
+    units.push(unit);
+  }
+
+  return { title, units };
+}
+
+export async function openSavedTabGroup(browser, snapshot) {
+  const { title, units } = snapshot;
+  if (typeof title !== 'string' || !Array.isArray(units) || !units.length
+    || units.some(unit => !Array.isArray(unit) || ![1, 2].includes(unit.length)
+      || unit.some(tab => !isWebUrl(tab?.url)))) {
+    throw new Error('Saved group is invalid.');
+  }
+  if (!canOpenChromeGroup(browser) || (units.some(unit => unit.length === 2) && !canOpenChromeSplit(browser))) {
+    throw new Error('Cannot restore saved group in this browser.');
+  }
+
+  await openChromeTabs(browser, units.map(unit => unit.map(tab => tab.url)), { grouped: true, title });
+}
