@@ -8,7 +8,7 @@
     "description": "The name of the extension, displayed in the web store."
   },
   "appDescription": {
-    "message": "A customisable Chrome new tab with shortcuts, groups, themes and optional Cloud Sync.",
+    "message": "A customisable Chrome new tab with shortcuts, groups, themes and Cloud Sync.",
     "description": "The description of the extension, displayed in the web store."
   },
   "menuNavDebugLabel": {
@@ -210,7 +210,7 @@
     "message": "Enable Cloud Sync"
   },
   "cloudSyncHelp": {
-    "message": "Use the same Chrome account with Chrome extension sync enabled on each device. Local images and temporary settings stay on this device."
+    "message": "Cloud Sync starts on for new installs in supported versions of Chrome. Updates keep your existing setting. You can turn it off here. With Chrome extension sync enabled on the same Chrome account, shortcut titles and URLs, groups, themes, and layout sync across devices. Local images and temporary settings stay on this device."
   },
   "cloudSyncStatusOff": {
     "message": "Cloud Sync is off. Your local and cloud data are kept."

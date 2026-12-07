@@ -21,6 +21,6 @@ An independent Chrome new tab project based on [nightTab 7.6.0](https://github.c
 - **App language** — Follow the browser language or choose English (UK) or Korean in **Language**. Date formatting has a separate locale setting.
 - **Locale date and time** — Display the date and time together in the browser’s locale order. Choose a standard length or customise individual fields under **Header → Date**.
 
-Cloud Sync is off by default. Local images and file links stay on the device.
+On new installations in supported versions of Chrome, Cloud Sync starts on and the theme follows the system. Updates preserve existing Cloud Sync choices. Turn it off under **Data → Cloud Sync**. Local images and file links stay on the device.
 
 [Privacy policy](PRIVACY.md) · [GPL-3.0 license](license)

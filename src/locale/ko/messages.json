@@ -6,7 +6,7 @@
     "message": "deepNight"
   },
   "appDescription": {
-    "message": "바로가기, 그룹, 테마를 꾸미고 클라우드 동기화(Cloud Sync)를 선택적으로 사용할 수 있는 Chrome 새 탭입니다."
+    "message": "바로가기, 그룹, 테마를 꾸미고 클라우드 동기화(Cloud Sync)를 사용할 수 있는 Chrome 새 탭입니다."
   },
   "menuNavDebugLabel": {
     "message": "디버그"
@@ -159,7 +159,7 @@
     "message": "클라우드 동기화 사용"
   },
   "cloudSyncHelp": {
-    "message": "각 기기에서 같은 Chrome 계정을 사용하고 확장 프로그램 동기화를 켜세요. 로컬 이미지와 임시 설정은 이 기기에 남습니다."
+    "message": "지원되는 Chrome에 새로 설치하면 클라우드 동기화가 기본으로 켜집니다. 업데이트할 때는 기존 설정을 유지합니다. 여기에서 동기화를 끌 수 있습니다. 같은 Chrome 계정에서 확장 프로그램 동기화가 켜져 있으면 바로가기 이름과 URL, 그룹, 테마, 레이아웃이 기기 간에 동기화됩니다. 로컬 이미지와 임시 설정은 이 기기에 남습니다."
   },
   "cloudSyncStatusOff": {
     "message": "클라우드 동기화가 꺼져 있습니다. 기기와 클라우드의 데이터는 보존됩니다."
