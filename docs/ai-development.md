@@ -1,6 +1,6 @@
 # deepNight AI 개발 & 리뷰
 
-[ai-native 지침](https://github.com/han41858/ai-native/blob/85850c76de039751ae3125bcee43330d6b3bc451/docs/ai-automation.md)에 따라 승인된 Issue를 구현하고, 격리 검증과 독립 리뷰를 거쳐 일반 PR을 엽니다. 작업 기준과 PR 대상은 저장소의 기본 브랜치입니다. 릴리스 흐름 전환 후에는 `dev`를 사용합니다. GitHub 저장소 ID로 실행 대상을 확인하고 API와 PR 게시에는 실행 시점의 저장소 이름을 사용합니다. 머지와 배포에는 기존 승인 절차가 적용됩니다. 상위 Issue의 자동 종료는 아래의 하위 Issue 완료 조건을 따릅니다.
+[ai-native 지침](https://github.com/han41858/ai-native/blob/85850c76de039751ae3125bcee43330d6b3bc451/docs/ai-automation.md)을 공통 기준으로 참고합니다. deepNight에서는 승인된 Issue를 구현하고 격리 검증과 독립 리뷰를 마친 뒤 일반 PR을 엽니다. 작업 기준과 PR 대상은 저장소의 기본 브랜치입니다. 릴리스 흐름 전환 후에는 `dev`를 사용합니다. GitHub 저장소 ID로 실행 대상을 확인하고 API와 PR 게시에는 실행 시점의 저장소 이름을 사용합니다. PR 머지는 사용자의 명시적 요청이 있을 때 진행하며, 배포에는 기존 승인 절차가 적용됩니다. 상위 Issue의 자동 종료는 아래의 하위 Issue 완료 조건을 따릅니다.
 
 ## 저장소 설정
 
