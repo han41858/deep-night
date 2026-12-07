@@ -95,6 +95,14 @@ jobs:
           APPROVED_PATHS: ${{ inputs.paths }}
           CONFIRM_PLAN: ${{ inputs.confirm_plan }}
         run: python3 .github/scripts/ai-development.py prepare
+      - name: 개발 및 리뷰 모델 설정 확인
+        if: steps.prepare.outputs.ready == 'true'
+        env:
+          AI_OPENAI_API_KEY: ${{ secrets.AI_OPENAI_API_KEY }}
+          AI_OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
+          AI_ANTHROPIC_API_KEY: ${{ secrets.AI_ANTHROPIC_API_KEY }}
+          AI_ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
+        run: python3 .github/scripts/ai-development.py check-model-settings
       - name: Node.js 설정
         if: steps.prepare.outputs.ready == 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0

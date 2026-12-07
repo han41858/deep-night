@@ -50,9 +50,14 @@ class PilotError(Exception):
 class ModelAPIError(PilotError):
     code = "model_api"
 
-    def __init__(self, message, retryable=False):
+    def __init__(self, message, retryable=False, detail=""):
         super().__init__(message)
         self.retryable = retryable
+        self.detail = detail
+
+
+class ProviderConfigError(PilotError):
+    code = "provider_config"
 
 
 class ModelResultError(PilotError):
@@ -579,6 +584,35 @@ def model_diagnostic(message):
     summary(f"- {message}")
 
 
+def check_model_settings():
+    missing = [
+        name for name in ("AI_OPENAI_API_KEY", "AI_OPENAI_MODEL", "AI_ANTHROPIC_API_KEY", "AI_ANTHROPIC_MODEL")
+        if not os.environ.get(name, "").strip()
+    ]
+    if missing:
+        raise ProviderConfigError("Missing AI environment settings: " + ", ".join(missing))
+
+
+def provider_error_code(error):
+    if error.fp is None:
+        return ""
+    try:
+        payload = json.loads(error.read(8192))
+        detail = payload.get("error") if isinstance(payload, dict) else None
+        if isinstance(detail, dict):
+            for key in ("code", "type"):
+                code = detail.get(key)
+                if isinstance(code, str) and code in {
+                    "insufficient_quota", "model_not_found", "invalid_api_key", "unsupported_parameter",
+                    "unsupported_value", "invalid_request_error", "authentication_error", "permission_error",
+                    "rate_limit_exceeded", "rate_limit_error", "overloaded_error", "billing_error"
+                }:
+                    return code
+    except (OSError, HTTPException, ValueError):
+        pass
+    return ""
+
+
 def invoke(endpoint, headers, payload, role, *, retry=True):
     start = time.monotonic()
     limit = payload.get("max_output_tokens", payload.get("max_tokens"))
@@ -587,27 +621,47 @@ def invoke(endpoint, headers, payload, role, *, retry=True):
         "Content-Type": "application/json", **headers,
     })
     retryable = False
+    retry_delay = 2
+    retry_skip = None
     try:
         with urlopen(request, timeout=150) as response:
             data = json.loads(response.read(1_000_000))
     except HTTPError as error:
-        failure = f"HTTP {error.code}"
-        retryable = error.code in {429, 500, 502, 503, 504, 529}
+        code = provider_error_code(error)
+        failure = f"HTTP {error.code}" + (f" ({code})" if code else "")
+        retryable = error.code in {429, 500, 502, 503, 504, 529} and code not in {
+            "insufficient_quota", "billing_error"
+        }
+        retry_after = str((error.headers or {}).get("Retry-After", "")).strip()
+        if re.fullmatch(r"[0-9]{1,9}", retry_after):
+            retry_delay = max(2, int(retry_after))
+            if retry_delay > 20:
+                retry_skip = f"Retry-After {retry_delay}초가 20초 상한을 초과"
+        elif retry_after:
+            # A date or unknown value should not trigger an earlier retry.
+            retry_delay = None
+            retry_skip = "숫자 초 형식이 아닌 Retry-After"
     except (OSError, HTTPException) as error:
         timed_out = isinstance(error, TimeoutError) or (
             isinstance(error, URLError) and isinstance(error.reason, TimeoutError)
         )
         failure = "socket timeout" if timed_out else "connection failure"
+        retryable = True
+        retry_delay = None
+        retry_skip = "타임아웃 또는 연결 실패는 수동 재실행 대상"
     except ValueError:
         failure = "invalid response JSON"
     else:
         failure = None if isinstance(data, dict) else "unexpected response shape"
     if failure:
-        if retry and retryable:
-            model_diagnostic(f"{role}: {failure}, 2초 후 1회 재시도")
-            time.sleep(2)
+        if retry and retryable and retry_delay is not None and retry_delay <= 20:
+            model_diagnostic(f"{role}: {failure}, {retry_delay}초 후 1회 재시도")
+            time.sleep(retry_delay)
             return invoke(endpoint, headers, payload, role, retry=False)
-        raise ModelAPIError(f"{role} API: {failure} after {time.monotonic() - start:.1f}s.", retryable) from None
+        if retry and retryable and retry_skip:
+            model_diagnostic(f"{role}: {retry_skip} · 자동 재시도 생략")
+        raise ModelAPIError(f"{role} API: {failure} after {time.monotonic() - start:.1f}s.",
+                            retryable, f"{role} · {failure}") from None
     usage = data.get("usage") or {}
     counters = ", ".join(
         f"{key}={value}" for key, value in (usage.items() if isinstance(usage, dict) else ())
@@ -1145,7 +1199,8 @@ def record_failure():
 
 
 if __name__ == "__main__":
-    stages = {"route": route, "prepare": prepare, "develop": develop, "validate": validate,
+    stages = {"route": route, "prepare": prepare, "check-model-settings": check_model_settings,
+              "develop": develop, "validate": validate,
               "review": review, "publish": publish, "record-failure": record_failure}
     try:
         stages[sys.argv[1]]()
@@ -1159,7 +1214,8 @@ if __name__ == "__main__":
         summary(f"- 중단: {error}")
         stage = sys.argv[1]
         retry = "재실행 가능" if error.retryable else "원인 확인 후 재실행"
-        print(f"::error title=AI 개발 중단::{stage} / {error.code} / {retry}", flush=True)
+        detail = f" / {error.detail}" if isinstance(error, ModelAPIError) and error.detail else ""
+        print(f"::error title=AI 개발 중단::{stage} / {error.code}{detail} / {retry}", flush=True)
         sys.exit(str(error))
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError):
         stage = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in stages else "unknown"
