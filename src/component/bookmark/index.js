@@ -379,7 +379,7 @@ bookmark.add = {
       staged.position.destination.item = bookmark.all[0].items.length;
     } else {
       staged.group.destination = 'new';
-      staged.group.name = savedTabGroup.title;
+      staged.group.name = staged.link.display.name.text;
     }
     commitBookmark(staged);
   },

@@ -85,7 +85,13 @@ export function composeSavedTabGroup(browser) {
   let saving = false;
   const modal = new Modal({
     heading: message.get('composeTabHeading'), content, successText: false,
-    cancelText: message.get('bookmarkAddCancelText'), maxHeight: true
+    cancelText: message.get('bookmarkAddCancelText'), maxHeight: true,
+    openAction: () => {
+      button(modal.element.control, 'composeTabSave', () => { void save(false); });
+      if (canOpenChromeGroup(browser)) {
+        button(modal.element.control, 'composeTabSaveOpen', () => { void save(true); });
+      }
+    }
   });
 
   async function save(open) {
@@ -117,8 +123,6 @@ export function composeSavedTabGroup(browser) {
     }
   }
 
-  button(content, 'composeTabSave', () => { void save(false); });
-  if (canOpenChromeGroup(browser)) button(content, 'composeTabSaveOpen', () => { void save(true); });
   render();
   modal.open();
 }

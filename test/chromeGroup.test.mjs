@@ -174,6 +174,8 @@ test('a saved Chrome group restores tab strip order and the left and right side 
 
 test('a manually composed group validates URLs and restores ordered split pairs without tab read permission', async () => {
   const { browser, calls } = chromeFixture();
+  let permissionRequests = 0;
+  browser.permissions = { request: async () => { permissionRequests++; return true; } };
   browser.tabs.createSplit = async ids => { calls.push(['split', ids]); };
   const urls = ['left', 'right', 'single', 'second-left', 'second-right'].map(path => 'https://example.com/' + path);
   const snapshot = composeTabGroup('  Work  ', [[urls[0], urls[1]], [urls[2]], [urls[3], ' ' + urls[4]]]);
@@ -183,6 +185,7 @@ test('a manually composed group validates URLs and restores ordered split pairs 
   assert.equal(composeTabGroup('Work', [[urls[0], 'file:///tmp/page']]), null);
 
   await openSavedTabGroup(browser, JSON.parse(JSON.stringify(snapshot)));
+  assert.equal(permissionRequests, 0);
   assert.deepEqual(calls.filter(([kind]) => kind === 'create').map(([, options]) => options.url), urls);
   assert.deepEqual(calls.filter(([kind]) => kind === 'split'), [['split', [40, 41]], ['split', [43, 44]]]);
 });
