@@ -71,8 +71,9 @@ class ReleaseTests(unittest.TestCase):
         }
         with TemporaryDirectory() as temp:
             event = Path(temp) / "event.json"
-            event.write_text(json.dumps({"action": "closed", "pull_request": pr}))
-            env = {"GITHUB_EVENT_PATH": str(event), "GITHUB_REPOSITORY": repo, "CHECKED_SHA": "merged"}
+            event.write_text(json.dumps({"action": "opened", "pull_request": pr}))
+            env = {"GITHUB_EVENT_PATH": str(event), "GITHUB_REPOSITORY": repo, "CHECKED_SHA": "merged",
+                   "GITHUB_EVENT_NAME": "pull_request"}
             with patch.dict(os.environ, env), patch.object(release, "api", side_effect=responses.__getitem__):
                 with patch.object(release, "git", return_value="same-tree") as git, patch.object(release, "output") as output:
                     release.select_candidate()
