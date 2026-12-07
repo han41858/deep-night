@@ -1903,18 +1903,6 @@
     "message": "Lesen Awam Am GNU v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "Alihkan penanda halaman ini ke kiri",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "Seret penanda halaman untuk menyusun semula",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "Alihkan penanda halaman ini ke kanan",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "Edit penanda halaman ini",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "Batal",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "sandaran",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "Tiada apa-apa yang dipilih untuk diimport.",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "Berjaya! Memulihkan Penanda Halaman dan Tetapan {appName}",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "Bukan fail JSON. Pastikan fail yang dipilih datang daripada {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "Bukan jenis fail JSON yang betul. Pastikan fail yang dipilih datang daripada {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "Bukan jenis data yang betul. Pastikan papan keratan menyimpan data daripada {appName} atau fail JSON sandaran {appName}",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "Tetapkan semula kepada lalai",

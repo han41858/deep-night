@@ -1903,18 +1903,6 @@
     "message": "GNU જનરલ પબ્લિક લાયસન્સ v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "આ બુકમાર્કને ડાબે ખસેડો",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "પુનઃક્રમાંકિત કરવા માટે બુકમાર્કને ખેંચો",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "આ બુકમાર્કને જમણે ખસેડો",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "આ બુકમાર્ક સંપાદિત કરો",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "રદ કરો",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "બેકઅપ",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "આયાત કરવા માટે કંઈપણ પસંદ કરેલ નથી.",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "સફળતા! {appName} બુકમાર્ક્સ અને સેટિંગ્સ પુનઃસ્થાપિત કરી રહ્યાં છીએ.",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "JSON ફાઇલ નથી. ખાતરી કરો કે પસંદ કરેલી ફાઇલ {appName} માંથી આવી છે.",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "યોગ્ય પ્રકારની JSON ફાઇલ નથી. ખાતરી કરો કે પસંદ કરેલી ફાઇલ {appName} માંથી આવી છે.",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "યોગ્ય પ્રકારનો ડેટા નથી. ખાતરી કરો કે ક્લિપબોર્ડમાં {appName} અથવા {appName} બેકઅપ JSON ફાઇલનો ડેટા છે.",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "ડિફૉલ્ટ પર રીસેટ કરો",

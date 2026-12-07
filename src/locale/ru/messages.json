@@ -1903,18 +1903,6 @@
     "message": "Стандартная общественная лицензия GNU v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "Переместите эту закладку влево",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "Перетащите закладку, чтобы изменить порядок",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "Переместите эту закладку вправо",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "Редактировать эту закладку",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "Отмена",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "резервный",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "Ничего не выбрано для импорта.",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "Успех! Восстановление закладок и настроек {appName}",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "Не файл JSON. Убедитесь, что выбранный файл был {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "Не тот файл JSON. Убедитесь, что выбранный файл был {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "Не те данные. Убедитесь, что в буфере обмена хранятся данные из {appName} или {appName} резервного файла JSON.",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "Восстановление значений по умолчанию",

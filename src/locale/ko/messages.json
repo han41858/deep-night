@@ -6,7 +6,7 @@
     "message": "deepNight"
   },
   "appDescription": {
-    "message": "바로가기, 그룹, 테마를 꾸미고 클라우드 동기화(Cloud Sync)를 선택적으로 사용할 수 있는 Chrome 새 탭입니다."
+    "message": "바로가기, 그룹, 테마를 꾸미고 클라우드 동기화(Cloud Sync)를 사용할 수 있는 Chrome 새 탭입니다."
   },
   "menuNavDebugLabel": {
     "message": "디버그"
@@ -159,7 +159,7 @@
     "message": "클라우드 동기화 사용"
   },
   "cloudSyncHelp": {
-    "message": "각 기기에서 같은 Chrome 계정을 사용하고 확장 프로그램 동기화를 켜세요. 로컬 이미지와 임시 설정은 이 기기에 남습니다."
+    "message": "지원되는 Chrome에 새로 설치하면 클라우드 동기화가 기본으로 켜집니다. 업데이트할 때는 기존 설정을 유지합니다. 여기에서 동기화를 끌 수 있습니다. 같은 Chrome 계정에서 확장 프로그램 동기화가 켜져 있으면 바로가기 이름과 URL, 그룹, 테마, 레이아웃이 기기 간에 동기화됩니다. 로컬 이미지와 임시 설정은 이 기기에 남습니다."
   },
   "cloudSyncStatusOff": {
     "message": "클라우드 동기화가 꺼져 있습니다. 기기와 클라우드의 데이터는 보존됩니다."
@@ -1517,17 +1517,8 @@
   "menuContentAppLink3": {
     "message": "GNU 일반 공중 사용 허가서 v3.0."
   },
-  "bookmarkTileControlLeft": {
-    "message": "이 바로가기를 왼쪽으로 이동"
-  },
   "bookmarkTileControlReorder": {
     "message": "그룹 안에서 왼쪽 또는 위쪽 방향키로 이 바로가기를 한 칸 앞으로, 오른쪽 또는 아래쪽 방향키로 한 칸 뒤로 옮깁니다."
-  },
-  "bookmarkTileControlSort": {
-    "message": "드래그하여 바로가기 순서 변경"
-  },
-  "bookmarkTileControlRight": {
-    "message": "이 바로가기를 오른쪽으로 이동"
   },
   "bookmarkTileControlEdit": {
     "message": "이 바로가기 편집"
@@ -2153,23 +2144,11 @@
   "dataClearPartialCancelText": {
     "message": "취소"
   },
-  "dataExportBackup": {
-    "message": "백업"
-  },
   "dataFeedbackEmpty": {
     "message": "가져올 항목을 선택하지 않았습니다."
   },
   "dataFeedbackSuccess": {
     "message": "{appName} 바로가기와 설정을 복원했습니다."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "JSON 파일이 아닙니다. {appName}에서 만든 파일인지 확인하세요."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "올바른 JSON 형식이 아닙니다. {appName}에서 만든 파일인지 확인하세요."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "올바른 데이터가 아닙니다. 클립보드에 {appName} 백업 JSON이 들어 있는지 확인하세요."
   },
   "controlGeneralReset": {
     "message": "기본값으로 복원"

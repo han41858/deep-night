@@ -1903,18 +1903,6 @@
     "message": "GNU সাধারণ পাবলিক লাইসেন্স v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "এই বুকমার্ক বামে সরান",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "পুনঃক্রম করতে বুকমার্ক টেনে আনুন",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "এই বুকমার্ক ডানদিকে সরান",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "এই বুকমার্ক সম্পাদনা করুন",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "বাতিল করুন",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "ব্যাকআপ",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "আমদানি করার জন্য কিছুই নির্বাচন করা হয়নি৷",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "সফলতার ! {appName} বুকমার্ক এবং সেটিংস পুনরুদ্ধার করা হচ্ছে।",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "একটি JSON ফাইল নয়। নিশ্চিত করুন যে নির্বাচিত ফাইলটি {appName} থেকে এসেছে।",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "সঠিক ধরনের JSON ফাইল নয়। নিশ্চিত করুন যে নির্বাচিত ফাইলটি {appName} থেকে এসেছে।",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "সঠিক ধরনের ডেটা নয়। নিশ্চিত করুন যে ক্লিপবোর্ডে {appName} বা একটি {appName} ব্যাকআপ JSON ফাইলের ডেটা আছে।",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "ডিফল্টে রিসেট করুন",

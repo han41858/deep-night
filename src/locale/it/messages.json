@@ -1903,18 +1903,6 @@
     "message": "GNU General Public License v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "Sposta questo segnalibro a sinistra",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "Trascina il segnalibro per riordinare",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "Sposta questo segnalibro a destra",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "Modifica questo segnalibro",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "Annulla",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "backup",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "Nessuna selezione da importare.",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "Successo! Ripristino dei segnalibri e delle impostazioni di {appName}",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "Non un file JSON. Assicurati che il file selezionato provenga da {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "Non è il tipo giusto di file JSON. Assicurati che il file selezionato provenga da {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "Non è il tipo di dati corretto. Assicurati che gli appunti contengano i dati di {appName} o di un file JSON di backup di {appName}",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "Riportare alle condizioni originali",

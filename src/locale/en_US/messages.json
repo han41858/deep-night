@@ -8,7 +8,7 @@
     "description": "The name of the extension, displayed in the web store."
   },
   "appDescription": {
-    "message": "A customizable Chrome new tab with shortcuts, groups, themes and optional Cloud Sync.",
+    "message": "A customizable Chrome new tab with shortcuts, groups, themes and Cloud Sync.",
     "description": "The description of the extension, displayed in the web store."
   },
   "menuNavDebugLabel": {
@@ -1903,18 +1903,6 @@
     "message": "GNU General Public License v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "Move this bookmark left",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "Drag bookmark to reorder",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "Move this bookmark right",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "Edit this bookmark",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "Cancel",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "backup",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "Nothing selected to import.",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "Success! Restoring {appName} Bookmarks and Settings.",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "Not a JSON file. Make sure the selected file came from {appName}.",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "Not the right kind of JSON file. Make sure the selected file came from {appName}.",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "Not the right kind of data. Make sure the clipboard holds data from {appName} or a {appName} backup JSON file.",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "Reset to default",

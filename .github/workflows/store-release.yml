@@ -1,4 +1,4 @@
-name: Chrome 웹스토어 릴리스
+name: main 릴리스 후보 확인
 on:
   push:
     branches: [main]
@@ -8,23 +8,12 @@ permissions:
   pull-requests: read
   actions: read
 
-concurrency:
-  group: chrome-web-store
-  cancel-in-progress: false
-
 jobs:
   candidate:
     name: 머지된 릴리스 후보 확인
     if: github.repository_id == '1483678334'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    outputs:
-      eligible: ${{ steps.candidate.outputs.eligible }}
-      artifact-id: ${{ steps.candidate.outputs.artifact-id }}
-      run-id: ${{ steps.candidate.outputs.run-id }}
-      version: ${{ steps.candidate.outputs.version }}
-      head: ${{ steps.candidate.outputs.head }}
-      tree: ${{ steps.candidate.outputs.tree }}
     steps:
       - name: 머지 커밋 체크아웃
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -36,85 +25,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CHECKED_SHA: ${{ github.sha }}
         run: python3 .github/scripts/store-release.py select
-
-  store:
-    name: 검증 ZIP을 Chrome 심사에 제출
-    needs: candidate
-    # Keep candidate verification active while Chrome Web Store submissions are paused.
-    if: ${{ false && needs.candidate.outputs.eligible == 'true' && vars.CWS_DEPLOY_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: chrome-web-store
-    outputs:
-      state: ${{ steps.upload.outputs.state || steps.prepare.outputs.state }}
-    env:
-      VERSION: ${{ needs.candidate.outputs.version }}
-      SOURCE_SHA: ${{ needs.candidate.outputs.head }}
-      SOURCE_TREE: ${{ needs.candidate.outputs.tree }}
-      ARTIFACT_ID: ${{ needs.candidate.outputs.artifact-id }}
-      GH_TOKEN: ${{ github.token }}
-      CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
-      CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
-    steps:
-      - name: 머지 커밋 체크아웃
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          persist-credentials: false
-      - name: 검증한 개발 ZIP 복원
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          artifact-ids: ${{ needs.candidate.outputs.artifact-id }}
-          run-id: ${{ needs.candidate.outputs.run-id }}
-          github-token: ${{ github.token }}
-          path: release-bundle
-          merge-multiple: true
-      - name: 사전 점검 및 이전 제출 복원
-        id: prepare
-        env:
-          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
-          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
-          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
-        run: python3 .github/scripts/store-release.py prepare-store "$VERSION" "$SOURCE_SHA" "$SOURCE_TREE" "$ARTIFACT_ID"
-      - name: 웹스토어 업로드 전 후보 증빙 보관
-        if: steps.prepare.outputs.upload == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: store-upload-intent
-          path: release-intent/intent.json
-          retention-days: 90
-          if-no-files-found: error
-      - name: 원본 ZIP으로 Chrome 심사 제출
-        id: upload
-        if: steps.prepare.outputs.upload == 'true'
-        run: python3 .github/scripts/store-release.py deploy "$VERSION" "$SOURCE_SHA" "$SOURCE_TREE"
-
-  release:
-    name: 공개 확인 후 최신 GitHub 릴리스 발행
-    needs: [candidate, store]
-    if: needs.store.outputs.state == 'PUBLISHED'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-      actions: read
-    env:
-      VERSION: ${{ needs.candidate.outputs.version }}
-      SOURCE_SHA: ${{ needs.candidate.outputs.head }}
-      SOURCE_TREE: ${{ needs.candidate.outputs.tree }}
-      GH_TOKEN: ${{ github.token }}
-      STORE_STATE: ${{ needs.store.outputs.state }}
-    steps:
-      - name: 머지 커밋 체크아웃
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          persist-credentials: false
-      - name: 검증한 개발 ZIP 복원
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          artifact-ids: ${{ needs.candidate.outputs.artifact-id }}
-          run-id: ${{ needs.candidate.outputs.run-id }}
-          github-token: ${{ github.token }}
-          path: release-bundle
-          merge-multiple: true
-      - name: 태그 및 최신 GitHub 릴리스 공개
-        run: python3 .github/scripts/store-release.py release "$VERSION" "$SOURCE_SHA" "$SOURCE_TREE" "$STORE_STATE"
