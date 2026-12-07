@@ -1903,18 +1903,6 @@
     "message": "जीएनयू जनरल पब्लिक लाइसेंस v3.0।",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "इस बुकमार्क को बाएँ ले जाएँ",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "बुकमार्क को पुन: व्यवस्थित करने के लिए खींचें",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "इस बुकमार्क को दाएँ ले जाएँ",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "इस बुकमार्क को संपादित करें",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "रद्द करें",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "बैकअप",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "आयात करने के लिए कुछ भी नहीं चुना गया।",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "सफलता! {appName} बुकमार्क और सेटिंग्स को पुनर्स्थापित करना।",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "JSON फ़ाइल नहीं। सुनिश्चित करें कि चयनित फ़ाइल {appName} से आई है।",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "सही प्रकार की JSON फ़ाइल नहीं है। सुनिश्चित करें कि चयनित फ़ाइल {appName} से आई है।",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "सही प्रकार का डेटा नहीं। सुनिश्चित करें कि क्लिपबोर्ड में {appName} या {appName} बैकअप JSON फ़ाइल का डेटा है।",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "वितथ पर ले जाएं",

@@ -1903,18 +1903,6 @@
     "message": "Giấy phép Công cộng GNU v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlLeft": {
-    "message": "Di chuyển dấu trang này sang trái",
-    "description": "Button for bookmark tile move left control."
-  },
-  "bookmarkTileControlSort": {
-    "message": "Kéo dấu trang để sắp xếp lại",
-    "description": "Button for bookmark tile drag to sort control."
-  },
-  "bookmarkTileControlRight": {
-    "message": "Di chuyển dấu trang này sang phải",
-    "description": "Button for bookmark tile move right control."
-  },
   "bookmarkTileControlEdit": {
     "message": "Chỉnh sửa dấu trang này",
     "description": "Button for bookmark tile edit control."
@@ -2711,10 +2699,6 @@
     "message": "Hủy bỏ",
     "description": "Button to cancel clear partial data."
   },
-  "dataExportBackup": {
-    "message": "sao lưu",
-    "description": "String for backup data file name."
-  },
   "dataFeedbackEmpty": {
     "message": "Không có gì được chọn để nhập.",
     "description": "Paragraph for validation when backup data is empty."
@@ -2722,18 +2706,6 @@
   "dataFeedbackSuccess": {
     "message": "Thành công! Khôi phục {appName} Dấu trang và Cài đặt.",
     "description": "Paragraph for when backup data is valid."
-  },
-  "dataFeedbackFailNotJson": {
-    "message": "Không phải là tệp JSON. Đảm bảo rằng tệp đã chọn đến từ {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON."
-  },
-  "dataFeedbackFailNotAppJson": {
-    "message": "Không phải loại tệp JSON phù hợp. Đảm bảo rằng tệp đã chọn đến từ {appName} .",
-    "description": "Paragraph for when backup data is not valid JSON from this project."
-  },
-  "dataFeedbackFailNotClipboardJson": {
-    "message": "Không phải loại dữ liệu phù hợp. Đảm bảo khay nhớ tạm giữ dữ liệu từ {appName} hoặc tệp JSON sao lưu của {appName}",
-    "description": "Paragraph for when backup data in clipboard is not valid JSON."
   },
   "controlGeneralReset": {
     "message": "Đặt lại về mặc định",
