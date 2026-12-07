@@ -2224,5 +2224,59 @@
   },
   "savedTabGroupFixedTabs": {
     "message": "탭 목록과 분할 쌍은 함께 저장됩니다. 변경하려면 Chrome 탭 그룹을 다시 저장하세요."
+  },
+  "composeTabHeading": {
+    "message": "새 탭 그룹 만들기"
+  },
+  "composeTabTitle": {
+    "message": "그룹 이름"
+  },
+  "composeTabUrl": {
+    "message": "탭 URL"
+  },
+  "composeTabLeft": {
+    "message": "왼쪽 탭 URL"
+  },
+  "composeTabRight": {
+    "message": "오른쪽 탭 URL"
+  },
+  "composeTabUp": {
+    "message": "위로 이동"
+  },
+  "composeTabDown": {
+    "message": "아래로 이동"
+  },
+  "composeTabRemove": {
+    "message": "삭제"
+  },
+  "composeTabRemoveLeft": {
+    "message": "왼쪽 탭 삭제"
+  },
+  "composeTabRemoveRight": {
+    "message": "오른쪽 탭 삭제"
+  },
+  "composeTabSwap": {
+    "message": "좌우 바꾸기"
+  },
+  "composeTabUnpair": {
+    "message": "분할 해제"
+  },
+  "composeTabPair": {
+    "message": "다음 탭과 분할"
+  },
+  "composeTabAdd": {
+    "message": "탭 추가"
+  },
+  "composeTabSave": {
+    "message": "저장"
+  },
+  "composeTabSaveOpen": {
+    "message": "저장하고 열기"
+  },
+  "composeTabInvalid": {
+    "message": "탭을 하나 이상 추가하고 모든 탭에 올바른 HTTP 또는 HTTPS 주소를 입력하세요."
+  },
+  "composeTabSaveError": {
+    "message": "탭 그룹을 저장하지 못했습니다."
   }
 }
