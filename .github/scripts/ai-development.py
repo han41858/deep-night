@@ -1,4 +1,5 @@
 """Single-attempt, maintainer-dispatched AI development for explicitly approved files."""
+from base64 import b64encode
 from datetime import datetime, timedelta, timezone
 import difflib
 import hashlib
@@ -507,6 +508,72 @@ def load_state():
     return json.loads(STATE_FILE.read_text(encoding="utf-8"))
 
 
+STATUS_TEXT = {
+    "developing": "수정안 생성 중",
+    "revising": "수정안 교정 중",
+    "queued": "검증 또는 게시 대기 중",
+    "reviewing": "게시 전 독립 리뷰 중",
+    "waiting_ci": "Draft PR 게시 완료 · CI 대기",
+    "needs_human": "유지보수자 확인 필요",
+    "failed": "실행 실패 또는 취소",
+}
+
+
+def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=None):
+    developer = state["request"]["developer"]
+    reviewer = "claude" if developer == "codex" else "codex"
+    record = {"issue": int(state["issue"]), "runId": run_id, "attempt": attempt,
+              "status": status, "developer": developer, "reviewer": reviewer}
+    if pull_number is not None:
+        record.update(pullNumber=pull_number, head=head)
+    marker = b64encode(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode()).decode()
+    repo = repository()
+    attempt_url = f"https://github.com/{repo}/actions/runs/{run_id}/attempts/{attempt}"
+    lines = [f"## AI 개발 실행 · {attempt}차", f"[Actions 실행]({attempt_url})", "",
+             f"- 상태: {STATUS_TEXT[status]}", f"- 개발: {model_name(developer)} · 리뷰: {model_name(reviewer)}",
+             f"- 갱신: {kst_timestamp()}"]
+    if pull_number is not None:
+        lines.append(f"- [PR #{pull_number}](https://github.com/{repo}/pull/{pull_number}) · HEAD `{head}`")
+    return "\n".join([*lines, "", f"<!-- deep-night-ai-state:{marker} -->"])
+
+
+def record_agentopia(state, status, *, pull_number=None, head=None):
+    token = os.environ.get("AI_STATUS_TOKEN")
+    if not token:
+        return
+    try:
+        run_id, attempt = (int(os.environ[key]) for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"))
+        previous = state.get("agentopia", {})
+        comment = previous.get("comment") if previous.get("attempt") == [run_id, attempt] else None
+        body = agentopia_comment(state, status, run_id, attempt, pull_number=pull_number, head=head)
+        issues = f"repos/{repository()}/issues"
+        endpoint = f"{issues}/comments/{comment}" if comment else f"{issues}/{state['issue']}/comments"
+        env = {**os.environ, "GH_TOKEN": token}
+        result = subprocess.run(["gh", "api", "--method", "PATCH" if comment else "POST", endpoint,
+                                 "-f", f"body={body}"], env=env, text=True, capture_output=True, check=True, timeout=15)
+        response = json.loads(result.stdout)
+        state["agentopia"] = {"attempt": [run_id, attempt], "comment": int(response["id"]), "status": status}
+        save_state(state)
+    except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
+        # Report fixed diagnostics without exposing comment bodies or API responses.
+        if isinstance(error, subprocess.CalledProcessError):
+            status_code = re.search(r"\(HTTP ([1-5][0-9]{2})\)", error.stderr or "")
+            detail = f"HTTP {status_code[1]}" if status_code else f"CLI 종료 코드 {error.returncode}"
+        elif isinstance(error, subprocess.TimeoutExpired):
+            detail = "응답 시간 초과"
+        else:
+            detail = "실행 환경 또는 응답 형식 오류"
+        model_diagnostic(f"Agentopia 상태 댓글 갱신 실패: {detail}")
+
+
+def record_agentopia_failure(terminal="failed"):
+    if not os.environ.get("AI_STATUS_TOKEN") or not STATE_FILE.exists():
+        return
+    state = load_state()
+    if state.get("agentopia", {}).get("status") not in {"waiting_ci", "needs_human", "failed"}:
+        record_agentopia(state, terminal)
+
+
 def model_diagnostic(message):
     print(f"[{kst_timestamp()}] {message}", flush=True)
     summary(f"- {message}")
@@ -866,6 +933,7 @@ def develop():
     provider = state["request"]["developer"]
     content = {"issue": state["request"], "policy": (ROOT / "AGENTS.md").read_text(encoding="utf-8"),
                "new_paths": new_paths}
+    record_agentopia(state, "developing")
     proposal, context = explore(
         provider, "development", instructions, content, files, MAX_OUTPUT_TOKENS, lambda: check_request(state)
     )
@@ -874,6 +942,7 @@ def develop():
     except EditError as error:
         model_diagnostic(f"development: 원문 교체 검증 실패, 교정 1회 시도. {error}")
         check_request(state)
+        record_agentopia(state, "revising")
         correction = ask_model(provider, "development correction",
                                instructions + " Return a complete corrected set against the same originals.", {
             **content, **context,
@@ -896,6 +965,7 @@ def develop():
     state["edits"] = sorted(edits)
     state["candidate_hash"] = candidate_hash(state["edits"], state.get("new_paths", []))
     save_state(state)
+    record_agentopia(state, "queued")
 
 
 def candidate_hash(paths, new_paths=()):
@@ -981,6 +1051,7 @@ def review():
         raise ReviewError("The candidate diff exceeds the independent review input limit.")
     review_files = {path: (WORK / path).read_text(encoding="utf-8") for path in state["edits"]}
     review_files["test/cloudSync.test.mjs (baseline)"] = (ROOT / "test/cloudSync.test.mjs").read_text(encoding="utf-8")
+    record_agentopia(state, "reviewing")
     result, _ = explore(reviewer, "review", instructions, {
         "issue": state["request"], "diffs": changes,
     }, review_files, 8192 if reviewer == "claude" else 4096, lambda: check_request(state))
@@ -1004,6 +1075,7 @@ def review():
     state["review_count"] = len(findings)
     save_state(state)
     summary(f"- 독립 리뷰 통과. 비차단 의견 {len(findings)}건.")
+    record_agentopia(state, "queued")
 
 
 def publishing_author(account):
@@ -1047,6 +1119,7 @@ def publish():
                and pr["draft"] and pr["head"]["sha"] == sha]
     if len(matches) != 1:
         raise PilotError("The Draft PR could not be verified against the published commit.")
+    record_agentopia(state, "waiting_ci", pull_number=matches[0]["number"], head=sha)
     context = state.get("sequence")
     if context:
         plan = check_sequence(state)
@@ -1057,6 +1130,7 @@ def publish():
 
 
 def record_failure():
+    record_agentopia_failure()
     if not STATE_FILE.exists():
         return
     state = load_state()
@@ -1080,6 +1154,8 @@ if __name__ == "__main__":
         if sys.argv[1] != "prepare":
             sys.exit(str(error))
     except PilotError as error:
+        if error.code in NEEDS_HUMAN_REASONS or isinstance(error, ReviewError):
+            record_agentopia_failure("needs_human")
         summary(f"- 중단: {error}")
         stage = sys.argv[1]
         retry = "재실행 가능" if error.retryable else "원인 확인 후 재실행"

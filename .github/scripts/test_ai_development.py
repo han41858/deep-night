@@ -1,3 +1,4 @@
+from base64 import b64decode
 from datetime import datetime, timezone
 import importlib.util
 from http.client import IncompleteRead
@@ -16,6 +17,43 @@ spec.loader.exec_module(pilot)
 
 
 class PilotTests(unittest.TestCase):
+    def test_agentopia_comment_matches_current_run_and_verified_pull(self):
+        state = {"issue": "43", "request": {"developer": "codex"}}
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"):
+            body = pilot.agentopia_comment(state, "waiting_ci", 1234, 2, pull_number=50, head="a" * 40)
+            local_review = pilot.agentopia_comment(state, "reviewing", 1234, 2)
+
+        def record(comment):
+            marker = comment.splitlines()[-1]
+            self.assertTrue(marker.startswith("<!-- deep-night-ai-state:"))
+            self.assertTrue(marker.endswith(" -->"))
+            return json.loads(b64decode(marker.removeprefix("<!-- deep-night-ai-state:").removesuffix(" -->")))
+
+        self.assertEqual(record(body), {
+            "issue": 43, "runId": 1234, "attempt": 2, "status": "waiting_ci",
+            "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40
+        })
+        self.assertIn("/actions/runs/1234/attempts/2", body)
+        self.assertNotIn("pullNumber", record(local_review))
+        self.assertNotIn("reviewInProgress", record(local_review))
+
+    def test_agentopia_updates_one_comment_per_attempt_using_actions_token(self):
+        state = {"issue": "43", "request": {"developer": "claude"}}
+        env = {"AI_STATUS_TOKEN": "actions-test-token", "GH_TOKEN": "publisher-test-token", "GITHUB_RUN_ID": "1234"}
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+                patch.object(pilot, "save_state"), patch.object(pilot.subprocess, "run") as call, \
+                patch.dict(os.environ, env):
+            call.return_value.stdout = '{"id": 77}'
+            with patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": "1"}):
+                pilot.record_agentopia(state, "developing")
+                pilot.record_agentopia(state, "reviewing")
+            with patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": "2"}):
+                pilot.record_agentopia(state, "developing")
+        requests = call.call_args_list
+        self.assertEqual([request.args[0][3] for request in requests], ["POST", "PATCH", "POST"])
+        self.assertTrue(requests[1].args[0][4].endswith("/issues/comments/77"))
+        self.assertTrue(all(request.kwargs["env"]["GH_TOKEN"] == "actions-test-token" for request in requests))
+
     def test_automation_records_use_kst_across_the_utc_day_boundary(self):
         utc = datetime(2026, 12, 6, 16, 5, 7, tzinfo=timezone.utc)
         stamp = "2026-12-07 01:05:07 KST"
