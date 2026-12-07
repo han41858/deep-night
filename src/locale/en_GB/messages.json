@@ -1995,6 +1995,9 @@
     "message": "Move this bookmark left",
     "description": "Button for bookmark tile move left control."
   },
+  "bookmarkTileControlReorder": {
+    "message": "Use the arrow keys to move this bookmark within its group."
+  },
   "bookmarkTileControlSort": {
     "message": "Drag bookmark to reorder",
     "description": "Button for bookmark tile drag to sort control."

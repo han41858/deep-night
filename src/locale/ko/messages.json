@@ -1520,6 +1520,9 @@
   "bookmarkTileControlLeft": {
     "message": "이 바로가기를 왼쪽으로 이동"
   },
+  "bookmarkTileControlReorder": {
+    "message": "방향키로 그룹 안에서 이 북마크를 옮길 수 있습니다."
+  },
   "bookmarkTileControlSort": {
     "message": "드래그하여 바로가기 순서 변경"
   },
