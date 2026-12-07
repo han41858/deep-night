@@ -344,7 +344,45 @@ bookmark.direction = {
   }
 };
 
+function setSavedTabGroup(newBookmarkData, savedTabGroup) {
+  newBookmarkData.link.savedTabGroup = savedTabGroup;
+  newBookmarkData.link.url = savedTabGroup.units[0][0].url;
+  const displayName = savedTabGroup.title || message.get('savedTabGroupUntitled');
+  newBookmarkData.link.display.name.text = displayName;
+  newBookmarkData.link.display.visual.letter.text = Array.from(displayName).slice(0, 2).join('');
+}
+
+function commitBookmark(newBookmarkData) {
+  if (newBookmarkData.group.destination === 'new') {
+    const newGroupData = new StagedGroup();
+    newGroupData.group.name.text = newBookmarkData.group.name;
+    newGroupData.newGroup();
+    group.item.mod.add(newGroupData);
+    newBookmarkData.position.destination.group = bookmark.all.length - 1;
+    layout.area.assemble();
+  }
+
+  newBookmarkData.link.timestamp = Date.now();
+  bookmark.item.mod.add(newBookmarkData);
+  bookmark.item.mod.propagate(newBookmarkData);
+  bookmark.add.mod.close();
+  groupAndBookmark.render();
+  data.save();
+}
+
 bookmark.add = {
+  saveTabGroup: savedTabGroup => {
+    const staged = new StagedBookmark();
+    staged.type.new = true;
+    setSavedTabGroup(staged, savedTabGroup);
+    if (bookmark.all.length) {
+      staged.position.destination.item = bookmark.all[0].items.length;
+    } else {
+      staged.group.destination = 'new';
+      staged.group.name = staged.link.display.name.text;
+    }
+    commitBookmark(staged);
+  },
   mod: {
     open: () => { state.get.current().bookmark.add = true; },
     close: () => { state.get.current().bookmark.add = false; }
@@ -358,13 +396,7 @@ bookmark.add = {
 
     newBookmarkData.type.new = true;
 
-    if (savedTabGroup) {
-      newBookmarkData.link.savedTabGroup = savedTabGroup;
-      newBookmarkData.link.url = savedTabGroup.units[0][0].url;
-      const displayName = savedTabGroup.title || message.get('savedTabGroupUntitled');
-      newBookmarkData.link.display.name.text = displayName;
-      newBookmarkData.link.display.visual.letter.text = Array.from(displayName).slice(0, 2).join('');
-    }
+    if (savedTabGroup) setSavedTabGroup(newBookmarkData, savedTabGroup);
 
     newBookmarkData.position.destination.item = (bookmark.all.length > 0) ? bookmark.all[0].items.length : 0;
 
@@ -402,38 +434,7 @@ bookmark.add = {
 
       },
       successAction: () => {
-
-        switch (newBookmarkData.group.destination) {
-          case 'new': {
-            const newGroupData = new StagedGroup();
-
-            newGroupData.group.name.text = newBookmarkData.group.name;
-
-            newGroupData.newGroup();
-
-            group.item.mod.add(newGroupData);
-
-            newBookmarkData.position.destination.group = bookmark.all.length - 1;
-
-            layout.area.assemble();
-
-            break;
-          }
-
-        }
-
-        newBookmarkData.link.timestamp = new Date().getTime();
-
-        bookmark.item.mod.add(newBookmarkData);
-
-        bookmark.item.mod.propagate(newBookmarkData);
-
-        bookmark.add.mod.close();
-
-        groupAndBookmark.render();
-
-        data.save();
-
+        commitBookmark(newBookmarkData);
       },
       dismissAction: () => {
 

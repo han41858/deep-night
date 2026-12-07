@@ -2925,5 +2925,59 @@
   },
   "savedTabGroupFixedTabs": {
     "message": "The tabs and split pairs are saved together. To change them, save the Chrome tab group again."
+  },
+  "composeTabHeading": {
+    "message": "Create tab group"
+  },
+  "composeTabTitle": {
+    "message": "Group name"
+  },
+  "composeTabUrl": {
+    "message": "Tab URL"
+  },
+  "composeTabLeft": {
+    "message": "Left tab URL"
+  },
+  "composeTabRight": {
+    "message": "Right tab URL"
+  },
+  "composeTabUp": {
+    "message": "Move up"
+  },
+  "composeTabDown": {
+    "message": "Move down"
+  },
+  "composeTabRemove": {
+    "message": "Remove"
+  },
+  "composeTabRemoveLeft": {
+    "message": "Remove left tab"
+  },
+  "composeTabRemoveRight": {
+    "message": "Remove right tab"
+  },
+  "composeTabSwap": {
+    "message": "Swap left and right"
+  },
+  "composeTabUnpair": {
+    "message": "Unpair tabs"
+  },
+  "composeTabPair": {
+    "message": "Pair with next tab"
+  },
+  "composeTabAdd": {
+    "message": "Add tab"
+  },
+  "composeTabSave": {
+    "message": "Save"
+  },
+  "composeTabSaveOpen": {
+    "message": "Save and open"
+  },
+  "composeTabInvalid": {
+    "message": "Add at least one tab and enter a valid HTTP or HTTPS URL for every tab."
+  },
+  "composeTabSaveError": {
+    "message": "Could not save the tab group."
   }
 }

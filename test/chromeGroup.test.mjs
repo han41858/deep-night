@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canOpenChromeGroup, canOpenChromeSplit, openChromeGroup, openChromeSplit } from '../src/component/groupArea/chromeGroup.mjs';
-import { canSaveTabGroup, captureTabGroup, openSavedTabGroup, snapshotTabGroup } from '../src/component/savedTabGroup/model.mjs';
+import { canSaveTabGroup, captureTabGroup, composeTabGroup, openSavedTabGroup, snapshotTabGroup } from '../src/component/savedTabGroup/model.mjs';
 
 const items = Object.freeze([
   Object.freeze({ url: 'https://example.com/' }),
@@ -170,6 +170,24 @@ test('a saved Chrome group restores tab strip order and the left and right side 
     ['split', [40, 41]],
     ['split', [43, 44]]
   ]);
+});
+
+test('a manually composed group validates URLs and restores ordered split pairs without tab read permission', async () => {
+  const { browser, calls } = chromeFixture();
+  let permissionRequests = 0;
+  browser.permissions = { request: async () => { permissionRequests++; return true; } };
+  browser.tabs.createSplit = async ids => { calls.push(['split', ids]); };
+  const urls = ['left', 'right', 'single', 'second-left', 'second-right'].map(path => 'https://example.com/' + path);
+  const snapshot = composeTabGroup('  Work  ', [[urls[0], urls[1]], [urls[2]], [urls[3], ' ' + urls[4]]]);
+  assert.equal(snapshot.title, 'Work');
+  assert.equal(composeTabGroup('Work', []), null);
+  assert.equal(composeTabGroup('Work', [['']]), null);
+  assert.equal(composeTabGroup('Work', [[urls[0], 'file:///tmp/page']]), null);
+
+  await openSavedTabGroup(browser, JSON.parse(JSON.stringify(snapshot)));
+  assert.equal(permissionRequests, 0);
+  assert.deepEqual(calls.filter(([kind]) => kind === 'create').map(([, options]) => options.url), urls);
+  assert.deepEqual(calls.filter(([kind]) => kind === 'split'), [['split', [40, 41]], ['split', [43, 44]]]);
 });
 
 test('saved groups reject inaccessible URLs, missing split metadata, and incomplete pairs before opening tabs', async () => {
