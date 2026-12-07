@@ -1,9 +1,11 @@
+from datetime import datetime, timezone
 import importlib.util
 from http.client import IncompleteRead
 from io import BytesIO
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
@@ -14,6 +16,22 @@ spec.loader.exec_module(pilot)
 
 
 class PilotTests(unittest.TestCase):
+    def test_automation_records_use_kst_across_the_utc_day_boundary(self):
+        utc = datetime(2026, 12, 6, 16, 5, 7, tzinfo=timezone.utc)
+        stamp = "2026-12-07 01:05:07 KST"
+        with TemporaryDirectory() as folder, patch.object(pilot, "datetime") as clock:
+            clock.now.return_value = utc
+            summary_file = Path(folder) / "summary.md"
+            with patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary_file)}):
+                pilot.summary("- 검증 완료")
+            self.assertEqual(summary_file.read_text(encoding="utf-8"), f"- [{stamp}] 검증 완료\n")
+            with patch.object(pilot, "run") as run:
+                self.assertEqual(pilot.write_plan(40, 99, {"order": [41]}, "개발 중"), 99)
+            body = run.call_args.args[-1].removeprefix("body=")
+            first_line = body.splitlines()[0]
+            self.assertEqual(first_line, pilot.PLAN_PREFIX + '{"order":[41]}' + pilot.PLAN_SUFFIX)
+            self.assertIn(f"갱신 일시: {stamp}", body)
+
     def setUp(self):
         context = patch.dict(os.environ, {
             "GITHUB_REPOSITORY": "han41858/deep-night",
