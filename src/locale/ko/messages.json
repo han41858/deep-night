@@ -6,7 +6,7 @@
     "message": "deepNight"
   },
   "appDescription": {
-    "message": "바로가기, 그룹, 테마와 선택형 Cloud Sync를 제공하는 맞춤형 Chrome 새 탭입니다."
+    "message": "바로가기, 그룹, 테마와 선택형 클라우드 동기화(Cloud Sync)를 제공하는 맞춤형 Chrome 새 탭입니다."
   },
   "menuNavDebugLabel": {
     "message": "디버그"
@@ -153,19 +153,19 @@
     "message": "데이터"
   },
   "menuNavDataSubNavSync": {
-    "message": "Cloud Sync"
+    "message": "클라우드 동기화"
   },
   "cloudSyncEnable": {
-    "message": "Cloud Sync 사용"
+    "message": "클라우드 동기화 사용"
   },
   "cloudSyncHelp": {
     "message": "각 기기에서 같은 Chrome 계정을 사용하고 확장 프로그램 동기화를 켜세요. 로컬 이미지와 임시 설정은 이 기기에 남습니다."
   },
   "cloudSyncStatusOff": {
-    "message": "Cloud Sync가 꺼져 있습니다. 기기와 클라우드의 데이터는 보존됩니다."
+    "message": "클라우드 동기화가 꺼져 있습니다. 기기와 클라우드의 데이터는 보존됩니다."
   },
   "cloudSyncStatusPending": {
-    "message": "Cloud Sync에 확인할 변경 사항이 있습니다."
+    "message": "클라우드 동기화로 확인할 변경 사항이 있습니다."
   },
   "cloudSyncStatusWaiting": {
     "message": "받은 변경 사항을 적용하려면 설정, 대화상자 또는 검색창을 닫으세요."
@@ -180,7 +180,7 @@
     "message": "Chrome Sync 저장 공간 또는 쓰기 한도에 도달했습니다. 변경 사항은 이 기기에 저장되었으며 다시 시도합니다."
   },
   "cloudSyncStatusError": {
-    "message": "Cloud Sync를 완료하지 못했습니다. 변경 사항은 이 기기에 저장되었으며 다시 시도합니다."
+    "message": "클라우드 동기화를 완료하지 못했습니다. 변경 사항은 이 기기에 저장되었으며 다시 시도합니다."
   },
   "cloudSyncStatusChoose": {
     "message": "이 기기와 Chrome Sync 모두에 설정이 있습니다. 사용할 설정을 선택하세요."
@@ -192,13 +192,13 @@
     "message": "이 기기의 변경 사항 업로드"
   },
   "cloudSyncStatusDegraded": {
-    "message": "일부 Cloud Sync 레코드를 사용할 수 없습니다. 호환되는 레코드는 계속 동기화할 수 있습니다."
+    "message": "일부 클라우드 동기화 레코드를 사용할 수 없습니다. 호환되는 레코드는 계속 동기화할 수 있습니다."
   },
   "cloudSyncStatusLocalQuota": {
-    "message": "기기 저장 공간이 가득 찼습니다. 이전 Cloud Sync 백업을 다운로드하고 삭제한 뒤 다시 시도하세요."
+    "message": "기기 저장 공간이 가득 찼습니다. 이전 클라우드 동기화 백업을 다운로드하고 삭제한 뒤 다시 시도하세요."
   },
   "cloudSyncClearWarning": {
-    "message": "이 기기만 초기화하고 Cloud Sync를 끕니다. Cloud Sync를 다시 켜서 클라우드 설정을 가져올 수 있습니다."
+    "message": "이 기기만 초기화하고 클라우드 동기화를 끕니다. 클라우드 동기화를 다시 켜서 클라우드 설정을 가져올 수 있습니다."
   },
   "cloudSyncBackup": {
     "message": "복구용 백업"
