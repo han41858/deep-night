@@ -1080,19 +1080,24 @@
 }
 
 /* A side lane preserves the preview height in short list rows. */
-.is-bookmark-style-list .bookmark-link {
+/* Only rows with a preview reserve the lane, so other list bookmarks keep their layout. */
+.is-bookmark-style-list .bookmark-link:has(> .bookmark-favicons-footer) {
   --list-preview-space: min(6.9rem, 65%);
 }
 
-.is-bookmark-style-list .bookmark-display-wrap {
+.is-bookmark-style-list .bookmark-link:has(> .bookmark-favicons-footer) .bookmark-display-wrap {
   width: calc(100% - var(--list-preview-space) - 0.2rem);
 }
 
-.is-bookmark-style-list :is(.is-bookmark-alignment-top-right, .is-bookmark-alignment-center-right, .is-bookmark-alignment-bottom-right) .bookmark-display-wrap {
+.is-bookmark-style-list :is(.is-bookmark-alignment-top-right, .is-bookmark-alignment-center-right, .is-bookmark-alignment-bottom-right) .bookmark-link:has(> .bookmark-favicons-footer) .bookmark-display-wrap {
   margin-left: auto;
 }
 
-.is-bookmark-style-list .bookmark-display-name-text {
+.is-bookmark-style-list .bookmark-link:has(> .bookmark-favicons-footer) .bookmark-display-name {
+  max-inline-size: 100%;
+}
+
+.is-bookmark-style-list .bookmark-link:has(> .bookmark-favicons-footer) .bookmark-display-name-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
