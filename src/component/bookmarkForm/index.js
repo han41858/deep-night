@@ -228,10 +228,10 @@ export const BookmarkForm = function({
         type: new Control_radio({
           object: bookmarkData.link,
           radioGroup: [
+            { id: 'display-visual-type-favicon', labelText: message.get('bookmarkFormDisplayVisualTypeFavicon'), value: 'favicon' },
             { id: 'display-visual-type-letter', labelText: message.get('bookmarkFormDisplayVisualTypeLetter'), value: 'letter' },
             { id: 'display-visual-type-icon', labelText: message.get('bookmarkFormDisplayVisualTypeIcon'), value: 'icon' },
-            { id: 'display-visual-type-image', labelText: message.get('bookmarkFormDisplayVisualTypeImage'), value: 'image' },
-            { id: 'display-visual-type-favicon', labelText: message.get('bookmarkFormDisplayVisualTypeFavicon'), value: 'favicon' }
+            { id: 'display-visual-type-image', labelText: message.get('bookmarkFormDisplayVisualTypeImage'), value: 'image' }
           ],
           groupName: 'display-visual-type',
           path: 'display.visual.type',
@@ -726,6 +726,7 @@ export const BookmarkForm = function({
           form.indent({
             children: [
               this.control.bookmark.display.visual.type.radioSet[0].wrap(),
+              this.control.bookmark.display.visual.type.radioSet[1].wrap(),
               form.wrap({
                 children: [
                   form.indent({
@@ -735,7 +736,7 @@ export const BookmarkForm = function({
                   })
                 ]
               }),
-              this.control.bookmark.display.visual.type.radioSet[1].wrap(),
+              this.control.bookmark.display.visual.type.radioSet[2].wrap(),
               form.wrap({
                 children: [
                   form.indent({
@@ -757,7 +758,7 @@ export const BookmarkForm = function({
                   })
                 ]
               }),
-              this.control.bookmark.display.visual.type.radioSet[2].wrap(),
+              this.control.bookmark.display.visual.type.radioSet[3].wrap(),
               form.wrap({
                 children: [
                   form.indent({
@@ -766,8 +767,7 @@ export const BookmarkForm = function({
                     ]
                   })
                 ]
-              }),
-              this.control.bookmark.display.visual.type.radioSet[3].wrap()
+              })
             ]
           })
         ]
