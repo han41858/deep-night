@@ -544,8 +544,13 @@
 
 .bookmark-display-visual {
   --visual-requested-size: calc(var(--bookmark-display-visual-size) * 0.1em);
-  --visual-max-inline: 100cqi;
-  --visual-max-block: 100cqb;
+  /* The shape may grow into the card padding: one side by default, both sides when centered on that axis. */
+  --visual-pad-inline: calc(var(--bookmark-padding) * 0.1em);
+  --visual-pad-block: calc(var(--bookmark-padding) * 0.1em);
+  --visual-extra-inline: var(--visual-pad-inline);
+  --visual-extra-block: var(--visual-pad-block);
+  --visual-max-inline: calc(100cqi + var(--visual-extra-inline));
+  --visual-max-block: calc(100cqb + var(--visual-extra-block));
   --visual-slot-size: min(calc(var(--visual-requested-size) * 1.45), var(--visual-max-inline), var(--visual-max-block));
   color: rgb(var(--bookmark-display-visual-color));
   line-height: 1;
@@ -562,19 +567,32 @@
   color: hsl(var(--bookmark-display-visual-color-focus-hover));
 }
 
+.is-bookmark-style-list .bookmark-display-visual {
+  --visual-pad-inline: calc(var(--bookmark-padding) * 0.125em);
+  --visual-pad-block: calc(var(--bookmark-padding) * 0.05em);
+}
+
+:is(.is-bookmark-alignment-center-left, .is-bookmark-alignment-center-center, .is-bookmark-alignment-center-right) .bookmark-display-visual {
+  --visual-extra-block: calc(2 * var(--visual-pad-block));
+}
+
+:is(.is-bookmark-alignment-top-center, .is-bookmark-alignment-center-center, .is-bookmark-alignment-bottom-center) .bookmark-display-visual {
+  --visual-extra-inline: calc(2 * var(--visual-pad-inline));
+}
+
 .is-bookmark-direction-vertical .bookmark-display-visual:has(+ .bookmark-display-name) {
-  --visual-max-block: calc(100cqb - var(--bookmark-display-name-size) * 0.16em - var(--bookmark-display-gutter) * 0.025em);
+  --visual-max-block: calc(100cqb + var(--visual-extra-block) - var(--bookmark-display-name-size) * 0.16em - var(--bookmark-display-gutter) * 0.025em);
 }
 
 .is-bookmark-direction-horizontal .bookmark-display-visual:has(+ .bookmark-display-name) {
-  --visual-max-inline: calc(100cqi - var(--bookmark-display-name-size) * 0.5em - var(--bookmark-display-gutter) * 0.025em);
+  --visual-max-inline: calc(100cqi + var(--visual-extra-inline) - var(--bookmark-display-name-size) * 0.5em - var(--bookmark-display-gutter) * 0.025em);
 }
 
 .bookmark-display-visual-letter {
   font-family: var(--theme-font-display-name);
   font-weight: var(--theme-font-display-weight);
   font-style: var(--theme-font-display-style);
-  font-size: min(var(--visual-requested-size), var(--visual-max-inline), var(--visual-max-block));
+  font-size: min(var(--visual-requested-size), var(--visual-max-inline), calc(var(--visual-max-block) / 1.1));
   line-height: 1.1;
   text-align: center;
   white-space: pre-line;
@@ -600,7 +618,8 @@
   min-block-size: var(--visual-slot-size);
 }
 
-.is-bookmark-direction-horizontal .bookmark-display-visual {
+/* Square shapes share one width so names line up; glyphs keep their own width. */
+.is-bookmark-direction-horizontal .bookmark-display-visual:has(> .bookmark-favicons, > .bookmark-display-visual-image) {
   min-inline-size: var(--visual-slot-size);
 }
 
@@ -1093,6 +1112,23 @@
   margin-left: auto;
 }
 
+.is-bookmark-style-list .bookmark-link:has(> .bookmark-favicons-footer) .bookmark-display-visual {
+  /* The preview lane sits beside the body, so the shape stays inside the body width. */
+  --visual-extra-inline: 0px;
+}
+
+/* A short list row has no height for a wrapped letter, so it stays on one line. */
+.is-bookmark-style-list .is-bookmark-direction-vertical .bookmark-display-visual {
+  max-inline-size: 100%;
+}
+
+.is-bookmark-style-list .is-bookmark-direction-vertical .bookmark-display-visual-letter {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
 .is-bookmark-style-list .bookmark-link:has(> .bookmark-favicons-footer) .bookmark-display-name {
   max-inline-size: 100%;
 }
@@ -1130,5 +1166,25 @@
     height: auto;
     max-height: var(--footer-height);
     overflow: hidden;
+  }
+}
+
+@supports not (anchor-scope: --bookmark-content) {
+  /* Without anchors, a shrinkable spacer above the body and a fixed one below keep the body clear of the preview. */
+  .is-bookmark-style-block .is-bookmark-direction-vertical:is(.is-bookmark-alignment-center-left, .is-bookmark-alignment-center-center, .is-bookmark-alignment-center-right) .bookmark-link:has(> .bookmark-favicons-footer) .bookmark-display-wrap {
+    --preview-reserve: max(0px, calc(0.84rem + clamp(0px, 100cqb + var(--bookmark-padding) * 0.2em - 5.75rem, 0.45rem) - var(--bookmark-padding) * 0.1em));
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: var(--bookmark-display-justify);
+  }
+
+  .is-bookmark-style-block .is-bookmark-direction-vertical:is(.is-bookmark-alignment-center-left, .is-bookmark-alignment-center-center, .is-bookmark-alignment-center-right) .bookmark-link:has(> .bookmark-favicons-footer) .bookmark-display-wrap::before {
+    content: '';
+    flex: 1 1 var(--preview-reserve);
+  }
+
+  .is-bookmark-style-block .is-bookmark-direction-vertical:is(.is-bookmark-alignment-center-left, .is-bookmark-alignment-center-center, .is-bookmark-alignment-center-right) .bookmark-link:has(> .bookmark-favicons-footer) .bookmark-display-wrap::after {
+    content: '';
+    flex: 1 0 var(--preview-reserve);
   }
 }
