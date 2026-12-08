@@ -399,6 +399,35 @@ class PilotTests(unittest.TestCase):
             pilot.issue_paths("AI paths: `src/a.js`\nAI paths: `src/b.js`")
         self.assertEqual(pilot.issue_paths("text\nAI paths: `src/a.js`"), "src/a.js")
 
+    def test_missing_issue_paths_uses_automatic_scope(self):
+        self.assertEqual(pilot.issue_paths("Remove the bookmark arrow-key handler."), "")
+        self.assertEqual(pilot.approved_paths("", allow_empty=True), ([], []))
+        self.assertEqual(pilot.issue_paths("AI paths are optional."), "")
+        for name in ("AI paths", "AI new paths", "AI context"):
+            for line in (
+                f"- {name}: `src/a.js`", f"**{name}:** `src/a.js`",
+                f"  {name}: `src/a.js`", f"{name.lower()}: `src/a.js`", f"{name}: src/a.js",
+            ):
+                with self.subTest(line=line), self.assertRaises(pilot.PilotError):
+                    pilot.issue_directive(line, name)
+
+    def test_automatic_scope_accepts_only_eligible_tracked_files(self):
+        path = "src/component/bookmarkTile/index.js"
+        request = {"developer": "codex", "body": "Remove bookmark arrow-key movement."}
+        state = {"request": request, "context_ranges": [], "new_paths": []}
+        with patch.object(pilot, "ask_model", return_value={"paths": [path]}) as ask:
+            self.assertEqual(pilot.select_edit_paths(state), [path])
+            catalog = ask.call_args.args[3]["eligible_paths"]
+            self.assertIn(path, catalog)
+            self.assertNotIn(".github/workflows/ai-development.yml", catalog)
+            self.assertNotIn("src/manifest.json", catalog)
+        with patch.object(pilot, "ask_model", return_value={"paths": [".github/workflows/ai-development.yml"]}):
+            with self.assertRaises(pilot.ModelResultError):
+                pilot.select_edit_paths(state)
+        with patch.object(pilot, "ask_model", return_value={"paths": [path, path]}):
+            with self.assertRaises(pilot.PilotError):
+                pilot.select_edit_paths(state)
+
     def test_approval_and_true_merge_gate_the_next_child(self):
         plan = {"order": [41, 42], "proofs": {}, "active": None}
         current = {"41": {"state": "open", "labels": []},
