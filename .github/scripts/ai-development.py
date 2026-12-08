@@ -434,11 +434,13 @@ def outputs(**values):
 def route():
     event = os.environ["GITHUB_EVENT_NAME"]
     issue = os.environ.get("ISSUE_NUMBER", "")
-    if event == "pull_request_target":
+    merged_pr_event = event == "pull_request"
+    if merged_pr_event:
         payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
         pr = payload["pull_request"]
         match = re.fullmatch(r"ai/issue-([1-9][0-9]{0,8})", pr["head"]["ref"])
-        if not pr["merged"] or pr["base"]["ref"] != BASE or not match:
+        if (not pr["merged"] or pr["base"]["ref"] != BASE or not match
+                or (pr["head"].get("repo") or {}).get("id") != payload["repository"]["id"]):
             raise PilotError("The event is not a merged pilot PR.")
         issue = match[1]
     if not re.fullmatch(r"[1-9][0-9]{0,8}", issue):
@@ -450,10 +452,10 @@ def route():
     coordinator = int(issue) if parent_mode else (
         parent if parent and SEQUENTIAL in labels_for(issue_metadata(parent)) else None
     )
-    if event == "pull_request_target" and not coordinator:
+    if merged_pr_event and not coordinator:
         outputs(run="false")
         return
-    target = "" if parent_mode or event == "pull_request_target" else issue
+    target = "" if parent_mode or merged_pr_event else issue
     outputs(run="true", issue=target, parent=coordinator or "", key=coordinator or issue)
 
 

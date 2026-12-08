@@ -667,6 +667,42 @@ class PilotTests(unittest.TestCase):
                     pilot.route()
                     outputs.assert_called_once_with(run="true", issue="42", parent=40, key=40)
 
+    def test_pr_close_routes_only_merged_same_repository_pilot_prs(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "event.json"
+            env = {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_EVENT_PATH": str(path)}
+            with patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"):
+                for branch, base, merged, repo_id, expected in (
+                    ("ai/issue-42", "dev", True, 1, True),
+                    ("fix/bookmark", "dev", True, 1, False),
+                    ("dev", "main", True, 1, False),
+                    ("ai/issue-42", "main", True, 1, False),
+                    ("ai/issue-42", "dev", False, 1, False),
+                    ("ai/issue-42", "dev", True, 2, False),
+                    ("ai/issue-42", "dev", True, None, False),
+                ):
+                    with self.subTest(branch=branch, base=base, merged=merged, repo_id=repo_id):
+                        path.write_text(json.dumps({
+                            "repository": {"id": 1},
+                            "pull_request": {
+                                "merged": merged,
+                                "base": {"ref": base},
+                                "head": {"ref": branch, "repo": {"id": repo_id} if repo_id else None},
+                            },
+                        }), encoding="utf-8")
+                        with patch.object(pilot, "issue_parent", return_value=40) as parent:
+                            with patch.object(pilot, "issue_metadata", side_effect=[
+                                {"labels": []}, {"labels": [{"name": pilot.SEQUENTIAL}]}
+                            ]), patch.object(pilot, "outputs") as output:
+                                if expected:
+                                    pilot.route()
+                                    output.assert_called_once_with(run="true", issue="", parent=40, key=40)
+                                else:
+                                    with self.assertRaisesRegex(pilot.PilotError, "not a merged pilot PR"):
+                                        pilot.route()
+                                    parent.assert_not_called()
+                                    output.assert_not_called()
+
     def test_openai_json_mode_always_has_an_explicit_json_instruction(self):
         response = {"status": "completed", "output": [{"type": "message", "content": [
             {"type": "output_text", "text": '{"decision":"approve"}'},
