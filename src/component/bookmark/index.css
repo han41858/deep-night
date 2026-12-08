@@ -1075,7 +1075,38 @@
 
 .bookmark-favicons-footer .bookmark-favicon-more {
   font-size: calc(0.65rem * 1.12);
+  line-height: 1;
   text-align: center;
+}
+
+/* A side lane preserves the preview height in short list rows. */
+.is-bookmark-style-list .bookmark-link {
+  --list-preview-space: min(6.9rem, 65%);
+}
+
+.is-bookmark-style-list .bookmark-display-wrap {
+  width: calc(100% - var(--list-preview-space) - 0.2rem);
+}
+
+.is-bookmark-style-list :is(.is-bookmark-alignment-top-right, .is-bookmark-alignment-center-right, .is-bookmark-alignment-bottom-right) .bookmark-display-wrap {
+  margin-left: auto;
+}
+
+.is-bookmark-style-list .bookmark-display-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-bookmark-style-list .bookmark-favicons-footer {
+  inset: 0 0 0 auto;
+  margin: auto 0;
+  max-width: var(--list-preview-space);
+}
+
+.is-bookmark-style-list :is(.is-bookmark-alignment-top-right, .is-bookmark-alignment-center-right, .is-bookmark-alignment-bottom-right) .bookmark-favicons-footer {
+  left: 0;
+  right: auto;
 }
 
 @supports (anchor-scope: --bookmark-content) {
@@ -1087,7 +1118,7 @@
     anchor-name: --bookmark-content;
   }
 
-  .bookmark-favicons-footer {
+  .is-bookmark-style-block .is-bookmark-direction-vertical .bookmark-favicons-footer {
     /* Use the space below the body without moving the body or its name. */
     top: max(calc(100% - var(--footer-inset) - var(--footer-height)), anchor(--bookmark-content bottom, 0%));
     bottom: min(var(--footer-inset), max(0px, calc(anchor(--bookmark-content bottom, 100%) - var(--footer-height))));
