@@ -574,15 +574,44 @@ def ci_matches_predecessor(run, pr, proof):
                for request in associations)
 
 
+def changed_files(files):
+    return sorted((file["filename"], file["status"], file.get("sha"), file.get("previous_filename"))
+                  for file in files)
+
+
+def synced_base(reviewed, head):
+    """Return the dev commit merged into the branch when head only adds dev to the reviewed commit."""
+    repo = repository()
+    original = api(f"repos/{repo}/commits/{reviewed}")
+    parents = [parent["sha"] for parent in api(f"repos/{repo}/commits/{head}")["parents"]]
+    if len(original["parents"]) != 1 or len(parents) != 2:
+        raise Waiting("리뷰 대상 HEAD 이후의 커밋이 dev 반영 커밋이 아닙니다.")
+    base = parents[1]
+    lineage = api(f"repos/{repo}/compare/{reviewed}...{head}")
+    merged = api(f"repos/{repo}/compare/{base}...{head}")
+    # Identical blobs for the same paths mean dev did not touch the reviewed files.
+    if (lineage["status"] != "ahead" or merged["status"] != "ahead" or len(merged["files"]) >= 300
+            or changed_files(merged["files"]) != changed_files(original["files"])):
+        raise Waiting("dev 반영 뒤 변경 내용이 리뷰한 내용과 달라 유지보수자 확인이 필요합니다.")
+    return base
+
+
 def predecessor_complete(child, proof):
     pr = api(f"repos/{repository()}/pulls/{proof['pr']}")
+    head = pr["head"]["sha"]
     if (pr["base"]["ref"] != BASE or str(pr["head"]["repo"]["id"]) != REPOSITORY_ID
-            or pr["head"]["ref"] != f"ai/issue-{child}" or pr["head"]["sha"] != proof["head"]):
+            or pr["head"]["ref"] != f"ai/issue-{child}"):
         raise PilotError(f"이슈 #{child}의 PR 또는 리뷰 대상 HEAD가 바뀌었습니다.")
+    if head != proof["head"]:
+        try:
+            synced_base(proof["head"], head)
+        except PilotError:
+            raise PilotError(f"이슈 #{child}의 PR 또는 리뷰 대상 HEAD가 바뀌었습니다.") from None
     if pr["state"] == "closed" and not pr["merged"]:
         raise PilotError(f"이슈 #{child}의 PR이 머지 없이 닫혔습니다.")
+    proof = {"pr": proof["pr"], "head": head}
     candidates = api(f"repos/{repository()}/actions/workflows/cloud-sync-checks.yml/runs"
-                     f"?head_sha={proof['head']}&event=pull_request&per_page=20")["workflow_runs"]
+                     f"?head_sha={head}&event=pull_request&per_page=20")["workflow_runs"]
     runs = [run for run in candidates if ci_matches_predecessor(run, pr, proof)]
     if runs and runs[0]["status"] == "completed" and runs[0]["conclusion"] != "success":
         raise PilotError(f"이슈 #{child}의 현재 HEAD 필수 CI가 통과하지 못했습니다.")
@@ -1521,7 +1550,7 @@ def paginated(path):
     return [item for page in json.loads(result.stdout) for item in page]
 
 
-def completion_proof(issue, pr):
+def completion_proof(issue, pr, synced=False):
     comments = paginated(f"repos/{repository()}/issues/{issue}/comments?per_page=100")
     for comment in reversed(comments):
         if (comment.get("user") or {}).get("id") != ACTIONS_BOT_ID:
@@ -1535,11 +1564,12 @@ def completion_proof(issue, pr):
             continue
         if (isinstance(proof, dict) and proof.get("status") == "waiting_ci"
                 and proof.get("issue") == issue and proof.get("pullNumber") == pr["number"]
-                and proof.get("head") == pr["head"]["sha"]
+                and (synced or proof.get("head") == pr["head"]["sha"])
+                and re.fullmatch(r"[0-9a-f]{40}", str(proof.get("head", "")))
                 and proof.get("developer") in {"codex", "claude"}
                 and re.fullmatch(r"[0-9a-f]{40}", str(proof.get("base", "")))
                 and re.fullmatch(r"[0-9a-f]{64}", str(proof.get("issueHash", "")))):
-            return proof
+            return dict(proof, publishedAt=comment.get("created_at", ""))
     raise Waiting("현재 PR HEAD에 대응하는 자동 검증·독립 리뷰 기록이 없습니다.")
 
 
@@ -1561,7 +1591,7 @@ def completion_approval(issue, item):
     raise Waiting("관리자 또는 유지보수자의 개발 승인을 확인할 수 없습니다.")
 
 
-def completion_preview(issue, item, confirmed=False):
+def completion_preview(issue, item, confirmed=False, published=""):
     """Hold the merge while a maintainer still has to look at the published change."""
     if confirmed:
         return
@@ -1572,6 +1602,10 @@ def completion_preview(issue, item, confirmed=False):
         if (event.get("label") or {}).get("name") != PREVIEW:
             continue
         actor = (event.get("actor") or {}).get("login", "")
+        if event.get("event") == "unlabeled" and not published < event.get("created_at", ""):
+            # A removal that predates this PR confirmed an earlier attempt, not this one.
+            raise Waiting(f"프리뷰 확인이 현재 PR 게시 전에 이뤄졌습니다. `{PREVIEW}` 라벨을 다시 붙여 확인하거나 "
+                          "수동 실행에서 프리뷰 확인 완료를 선택해 주세요.")
         if (event.get("event") == "unlabeled" and re.fullmatch(r"[A-Za-z0-9-]{1,39}", actor)
                 and api(f"repos/{repository()}/collaborators/{actor}/permission")["permission"] in {"admin", "maintain"}):
             return
@@ -1639,6 +1673,22 @@ def wait_for_mergeability(pr_path, pr, head):
     raise Waiting("GitHub에서 현재 PR의 머지 가능 상태를 확인하지 못했습니다.")
 
 
+def base_enforced():
+    """Only GitHub can refuse a merge request that races with a newer dev commit."""
+    rules = api(f"repos/{repository()}/rules/branches/{BASE}")
+    return any(rule.get("type") == "required_status_checks"
+               and (rule.get("parameters") or {}).get("strict_required_status_checks_policy") is True
+               for rule in rules)
+
+
+def sync_with_base(pr_path, head):
+    result = run("gh", "api", "--method", "PUT", f"{pr_path}/update-branch",
+                 "-f", f"expected_head_sha={head}", verify=False)
+    if result.returncode:
+        raise Waiting("dev 변경을 작업 브랜치에 반영하지 못했습니다. 충돌 여부를 확인해 주세요.")
+    raise Waiting("dev 변경을 작업 브랜치에 반영했습니다. 새 HEAD의 필수 CI가 통과하면 머지를 다시 시도합니다.")
+
+
 def completion_commit_message(issue, title, number, commit, developer):
     title = " ".join(title.split()).replace("#", "＃")
     # Issue text must not introduce additional GitHub issue-closing links.
@@ -1679,29 +1729,34 @@ def complete_issue():
     if item["state"] == "closed" and item.get("state_reason") == "completed" and pr["merged"]:
         return
     completion_approval(issue, item)
-    proof = completion_proof(issue, pr)
+    proof = completion_proof(issue, pr, True)
+    head = pr["head"]["sha"]
+    # After dev was merged into the branch, the verified base is that dev commit.
+    base = proof["base"] if head == proof["head"] else synced_base(proof["head"], head)
     request = issue_body(issue)
     if fingerprint(request) != proof["issueHash"]:
         raise Waiting("이슈 내용 또는 개발 승인이 바뀌어 재검토가 필요합니다.")
     ci_runs = api(f"repos/{repo}/actions/workflows/cloud-sync-checks.yml/runs"
-                  f"?head_sha={proof['head']}&event=pull_request&per_page=20")["workflow_runs"]
+                  f"?head_sha={head}&event=pull_request&per_page=20")["workflow_runs"]
     ci = next((entry for entry in ci_runs if ci_matches_predecessor(
-        entry, pr, {"head": proof["head"], "pr": number})), None)
+        entry, pr, {"head": head, "pr": number})), None)
     if not ci or ci["status"] != "completed" or ci["conclusion"] != "success":
         raise Waiting("현재 HEAD의 필수 CI 성공을 기다립니다.")
 
     if not pr["merged"]:
-        if not any(request["number"] == number and request["base"].get("sha") == proof["base"]
+        if not any(request["number"] == number and request["base"].get("sha") == base
                    for request in ci["pull_requests"]):
             raise Waiting("필수 CI가 검증한 기본 브랜치 커밋과 게시 기록이 다릅니다.")
-        completion_preview(issue, item, previewed)
+        completion_preview(issue, item, previewed, proof["publishedAt"])
         completion_sequence(issue, number, proof["head"])
         status = api(f"repos/{repo}/commits/{proof['head']}")
         if [parent["sha"] for parent in status["parents"]] != [proof["base"]]:
             raise Waiting("게시 기록과 후보 커밋의 기준이 일치하지 않습니다.")
-        if current_base() != proof["base"]:
-            raise Waiting("dev가 갱신돼 재검증이 필요합니다.")
-        wait_for_mergeability(pr_path, pr, proof["head"])
+        if not base_enforced():
+            raise Waiting("dev 룰셋의 필수 검사에 최신 기준 요구가 꺼져 있습니다. 설정을 켠 뒤 다시 실행해 주세요.")
+        if current_base() != base:
+            sync_with_base(pr_path, head)
+        wait_for_mergeability(pr_path, pr, head)
         reviews = paginated(f"{pr_path}/reviews?per_page=100")
         decisions = {review["user"]["id"]: review["state"] for review in reviews
                      if review.get("user") and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}}
@@ -1709,20 +1764,27 @@ def complete_issue():
             raise Waiting("현재 PR에 변경 요청 리뷰가 남아 있습니다.")
         latest = issue_metadata(issue)
         completion_approval(issue, latest)
-        completion_preview(issue, latest, previewed)
-        if fingerprint(issue_body(issue)) != proof["issueHash"] or current_base() != proof["base"]:
-            raise Waiting("머지 직전 이슈 또는 기본 브랜치가 변경됐습니다.")
+        completion_preview(issue, latest, previewed, proof["publishedAt"])
+        if fingerprint(issue_body(issue)) != proof["issueHash"]:
+            raise Waiting("머지 직전 이슈가 변경됐습니다.")
+        if current_base() != base:
+            sync_with_base(pr_path, head)
         title, message = completion_commit_message(issue, request["title"], number, status, proof["developer"])
-        run("gh", "api", "--method", "PUT", f"{pr_path}/merge",
-            "-f", "merge_method=squash", "-f", f"sha={proof['head']}",
-            "-f", f"commit_title={title}", "-f", f"commit_message={message}")
+        merge = run("gh", "api", "--method", "PUT", f"{pr_path}/merge",
+                    "-f", "merge_method=squash", "-f", f"sha={head}",
+                    "-f", f"commit_title={title}", "-f", f"commit_message={message}", verify=False)
+        if merge.returncode:
+            # GitHub refuses the request when dev moved after the last check; bring it in and retry after CI.
+            if current_base() != base:
+                sync_with_base(pr_path, head)
+            raise PilotError("GitHub가 머지 요청을 거부했습니다. PR의 머지 조건을 확인해 주세요.")
         pr = api(pr_path)
 
-    if (not pr["merged"] or pr["base"]["ref"] != BASE or pr["head"]["sha"] != proof["head"]
+    if (not pr["merged"] or pr["base"]["ref"] != BASE or pr["head"]["sha"] != head
             or not re.fullmatch(r"[0-9a-f]{40}", pr.get("merge_commit_sha") or "")):
         raise PilotError("검증한 HEAD가 dev에 머지됐는지 확인할 수 없습니다.")
     merge = api(f"repos/{repo}/commits/{pr['merge_commit_sha']}")
-    if merge["parents"][0]["sha"] != proof["base"]:
+    if merge["parents"][0]["sha"] != base:
         raise Waiting("머지 커밋의 기준이 검증한 기준과 다릅니다. 이슈 종료 전 확인이 필요합니다.")
     item = issue_metadata(issue)
     if item["state"] != "closed":
