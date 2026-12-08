@@ -22,7 +22,6 @@ DEVELOP = "ai:develop"
 CLAUDE_DEVELOP = "ai:develop:claude"
 SEQUENTIAL = "ai:sequential"
 STOP = "ai:stop"
-AUTO_MERGE = "ai:auto-merge"
 CI_WORKFLOW_ID = 441101019
 ACTIONS_BOT_ID = 41898282
 MAX_SOURCE = 24_000
@@ -1521,18 +1520,20 @@ def completion_proof(issue, pr):
 
 def completion_approval(issue, item):
     labels = labels_for(item)
-    if developer_for(labels) is None or AUTO_MERGE not in labels:
-        raise Waiting("개발 승인 또는 자동 머지 승인을 기다립니다.")
+    developer = developer_for(labels)
+    if developer is None:
+        raise Waiting("개발 승인이 없거나 실행이 중단됐습니다.")
+    approval_label = CLAUDE_DEVELOP if developer == "claude" else DEVELOP
     events = paginated(f"repos/{repository()}/issues/{issue}/events?per_page=100")
     for event in reversed(events):
-        if (event.get("label") or {}).get("name") != AUTO_MERGE:
+        if (event.get("label") or {}).get("name") != approval_label:
             continue
         actor = (event.get("actor") or {}).get("login", "")
         if (event.get("event") == "labeled" and re.fullmatch(r"[A-Za-z0-9-]{1,39}", actor)
                 and api(f"repos/{repository()}/collaborators/{actor}/permission")["permission"] in {"admin", "maintain"}):
             return
         break
-    raise Waiting("관리자 또는 유지보수자의 자동 머지 승인을 확인할 수 없습니다.")
+    raise Waiting("관리자 또는 유지보수자의 개발 승인을 확인할 수 없습니다.")
 
 
 def completion_candidate(event, payload):
@@ -1549,13 +1550,8 @@ def completion_candidate(event, payload):
             return None
         return prs[0]["number"], ci["head_sha"]
 
-    if event == "issues":
-        issue = payload["issue"]["number"]
-        matches = [pr for pr in remote_prs(f"ai/issue-{issue}") if pr["state"] == "open" or pr.get("merged_at")]
-        return (matches[0]["number"], None) if len(matches) == 1 else None
-
     actor = os.environ.get("GITHUB_TRIGGERING_ACTOR") or os.environ["GITHUB_ACTOR"]
-    number = os.environ.get("AUTO_MERGE_PR", "")
+    number = os.environ.get("COMPLETION_PR", "")
     if (event != "workflow_dispatch" or not re.fullmatch(r"[1-9][0-9]{0,8}", number)
             or not re.fullmatch(r"[A-Za-z0-9-]{1,39}", actor)
             or api(f"repos/{repo}/collaborators/{actor}/permission")["permission"] not in {"admin", "maintain"}):

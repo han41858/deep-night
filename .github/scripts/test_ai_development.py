@@ -683,9 +683,9 @@ class PilotTests(unittest.TestCase):
                 with self.assertRaises(pilot.Waiting):
                     pilot.completion_proof(90, {"number": 91, "head": {"sha": "d" * 40}})
 
-    def test_completion_requires_latest_merge_label_from_maintainer(self):
-        item = {"labels": [{"name": pilot.DEVELOP}, {"name": pilot.AUTO_MERGE}]}
-        event = {"event": "labeled", "label": {"name": pilot.AUTO_MERGE}, "actor": {"login": "maintainer"}}
+    def test_completion_uses_only_the_current_development_label_from_maintainer(self):
+        item = {"labels": [{"name": pilot.DEVELOP}]}
+        event = {"event": "labeled", "label": {"name": pilot.DEVELOP}, "actor": {"login": "maintainer"}}
         with patch.object(pilot, "repository", return_value="owner/repo"):
             with patch.object(pilot, "paginated", return_value=[event]):
                 with patch.object(pilot, "api", return_value={"permission": "maintain"}):
@@ -693,6 +693,14 @@ class PilotTests(unittest.TestCase):
                 with patch.object(pilot, "api", return_value={"permission": "triage"}):
                     with self.assertRaises(pilot.Waiting):
                         pilot.completion_approval(90, item)
+            item["labels"].append({"name": pilot.CLAUDE_DEVELOP})
+            claude_event = dict(event, label={"name": pilot.CLAUDE_DEVELOP})
+            with patch.object(pilot, "paginated", return_value=[event]):
+                with self.assertRaises(pilot.Waiting):
+                    pilot.completion_approval(90, item)
+            with patch.object(pilot, "paginated", return_value=[event, claude_event]):
+                with patch.object(pilot, "api", return_value={"permission": "admin"}):
+                    pilot.completion_approval(90, item)
             item["labels"].append({"name": pilot.STOP})
             with self.assertRaises(pilot.Waiting):
                 pilot.completion_approval(90, item)
