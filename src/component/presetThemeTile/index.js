@@ -302,7 +302,6 @@ export const PresetThemeTile = function ({
 
         groupAndBookmark.render();
 
-        toolbar.current.update.accent();
 
         toolbar.current.update.style();
 

@@ -206,17 +206,6 @@ toolbarSetting.position = (parent) => {
 
 toolbarSetting.controls = (parent) => {
 
-  toolbarSetting.control.controls.accent = new Control_checkbox({
-    object: state.get.current(),
-    id: 'toolbar-accent-show',
-    path: 'toolbar.accent.show',
-    labelText: message.get('menuContentToolbarControlsAccent'),
-    action: () => {
-      toolbar.current.update.control();
-      data.save();
-    }
-  });
-
   toolbarSetting.control.controls.add = new Control_checkbox({
     object: state.get.current(),
     id: 'toolbar-add-show',
@@ -241,7 +230,6 @@ toolbarSetting.controls = (parent) => {
 
   parent.appendChild(
     node('div', [
-      toolbarSetting.control.controls.accent.wrap(),
       toolbarSetting.control.controls.add.wrap(),
       toolbarSetting.control.controls.edit.wrap()
     ])
