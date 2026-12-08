@@ -6,7 +6,7 @@ deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome �
 
 - 제품 표시 이름은 deepNight입니다. 기존 저장 키, 백업 식별자, 동기화 프로토콜 및 확장 ID는 브랜드 변경과 독립적으로 유지합니다.
 - deepNight는 nightTab 기반의 별도 프로젝트입니다. 앱 안의 프로젝트·이슈·번역·라이선스 링크는 `src/constant`의 `PROJECT_URL`을 사용하고, 원작의 후원·커뮤니티·위키·이슈로 연결하지 않습니다. 원작은 앱 정보의 기반 버전 표시, README, 라이선스와 저작권 표시로 존중합니다.
-- 로고 원본은 `asset/logo/`의 SVG입니다. 확장 아이콘(`src/icon/icon-*.png`, `icon-512.svg`), 파비콘(`src/icon/favicon.svg`), 앱 로고(`src/component/logo`)는 같은 도형을 사용하므로 로고를 바꾸면 함께 갱신합니다.
+- 로고 원본 SVG와 PNG 변환본은 `assets/logo/`에 둡니다. 확장 아이콘(`src/icon/icon-*.png`, `icon-512.svg`), 파비콘(`src/icon/favicon.svg`), 앱 로고(`src/component/logo`)는 같은 도형을 사용하므로 로고를 바꾸면 함께 갱신합니다.
 
 - 새 탭, 바로가기, 그룹, 테마, 레이아웃과 Chrome Cloud Sync를 deepNight의 제품 요구사항에 따라 개발합니다. 현재 JavaScript·Webpack 구성과 사용자 흐름을 기준으로 요청 범위만 변경합니다.
 - Chrome 동기화는 `chrome.storage.sync`를 우선 사용하며, 별도 인증·백엔드를 도입하지 않습니다. 기존 로컬 데이터, JSON 백업·복원 호환성을 유지하고 초기 동기화·충돌·삭제·오프라인·용량 초과로 인한 데이터 유실을 방지합니다.
