@@ -993,13 +993,9 @@
   white-space: nowrap;
 }
 
-.bookmark-link:has(.bookmark-favicons-footer) .bookmark-display-wrap {
-  padding-bottom: 1rem;
-}
-
 .bookmark-favicons-footer {
   position: absolute;
-  inset: auto 0 0.15rem;
+  inset: auto 0 0.45rem;
   z-index: 2;
   grid-auto-flow: column;
   grid-template-columns: none;
