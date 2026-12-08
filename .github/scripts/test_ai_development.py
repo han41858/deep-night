@@ -371,6 +371,55 @@ class PilotTests(unittest.TestCase):
                 with self.assertRaisesRegex(pilot.PilotError, "changed"):
                     pilot.check_request(state)
 
+    def test_review_stop_diagnostics_use_validated_codes_only(self):
+        path = "src/a.js"
+        finding = {"path": path, "line": 1, "blocking": True, "category": "regression",
+                   "code": "behavior-change", "reason": "unpublished model text"}
+        cases = [
+            ("changes_requested", [finding], "review_blocked", "needs_human", "리뷰 지적 확인 필요"),
+            ("needs_human", [], "review_needs_human", "needs_human", "리뷰 지적 확인 필요"),
+            ("approve", [{**finding, "code": "missing-test"}], "review_invalid_result", "failed", "재실행 가능"),
+            ("approve", [{**finding, "line": 2}], "review_invalid_result", "failed", "재실행 가능"),
+            ("bad-decision", [], "review_invalid_result", "failed", "재실행 가능"),
+        ]
+        for decision, findings, code, terminal, action in cases:
+            with self.subTest(decision=decision, findings=findings), self.assertRaises(pilot.ReviewError) as caught:
+                pilot.validate_review_result({"decision": decision, "findings": findings}, {path: 1})
+            error = caught.exception
+            self.assertEqual(error.code, code)
+            self.assertEqual(error.terminal, terminal)
+            self.assertIn(action, error.next_action())
+            with patch.object(pilot, "repository", return_value="han41858/deep-night"):
+                body = pilot.agentopia_comment({"issue": "78", "request": {"developer": "codex"}},
+                                             terminal, 1234, 1, diagnostics=error.diagnostic_lines())
+            self.assertIn(code, body)
+            self.assertNotIn("unpublished model text", body)
+            if code == "review_blocked":
+                self.assertIn("regression/behavior-change", body)
+                self.assertIn("src/a.js:1", body)
+        self.assertIn("code가 category", str(self.review_invalid_code(finding, path)))
+
+    def review_invalid_code(self, finding, path):
+        with self.assertRaises(pilot.ReviewError) as caught:
+            pilot.validate_review_result({"decision": "approve", "findings": [{**finding, "code": "missing-test"}]},
+                                         {path: 1})
+        return caught.exception
+
+    def test_input_limit_stops_review_without_marking_candidate_reviewed(self):
+        state = {"candidate_hash": "current", "validated": "current", "edits": ["src/a.js"], "new_paths": [],
+                 "request": {"developer": "codex"}}
+        with patch.object(pilot, "load_state", return_value=state), patch.object(pilot, "check_request"), \
+             patch.object(pilot, "attest"), patch.object(Path, "read_text", side_effect=["x" * 48_001, "old"]), \
+             patch.object(pilot, "explore") as explore, self.assertRaises(pilot.ReviewError) as caught:
+            pilot.review()
+        self.assertEqual(caught.exception.code, "review_input_limit")
+        self.assertEqual(caught.exception.terminal, "failed")
+        self.assertNotIn("reviewed", state)
+        explore.assert_not_called()
+        with patch.object(pilot, "load_state", return_value=state), patch.object(pilot, "attest"):
+            with self.assertRaisesRegex(pilot.PilotError, "needs validation and independent review"):
+                pilot.publish()
+
     def test_unreviewed_or_tampered_candidate_stops_publication(self):
         state = {"candidate_hash": "a", "validated": "a", "reviewed": "b", "edits": []}
         with patch.object(pilot, "load_state", return_value=state):
