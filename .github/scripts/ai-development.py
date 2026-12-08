@@ -22,6 +22,7 @@ DEVELOP = "ai:develop"
 CLAUDE_DEVELOP = "ai:develop:claude"
 SEQUENTIAL = "ai:sequential"
 STOP = "ai:stop"
+PREVIEW = "ai:preview"
 CI_WORKFLOW_ID = 441101019
 ACTIONS_BOT_ID = 41898282
 MAX_SOURCE = 24_000
@@ -433,16 +434,39 @@ def outputs(**values):
             print(f"{key}={value}", file=output)
 
 
+def merged_pilot_issue(sha):
+    """Return the Issue of the pilot PR whose merge created this default-branch commit."""
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise PilotError("Invalid pushed commit.")
+    for attempt in range(3):
+        # GitHub can list the merged PR for a commit slightly after the push event.
+        merged = [pr for pr in api(f"repos/{repository()}/commits/{sha}/pulls?per_page=100")
+                  if pr.get("merged_at") and pr.get("merge_commit_sha") == sha]
+        if merged or attempt == 2:
+            break
+        time.sleep(2)
+    if len(merged) != 1:
+        return None
+    pr = merged[0]
+    match = re.fullmatch(r"ai/issue-([1-9][0-9]{0,8})", pr["head"]["ref"])
+    if (not match or pr["base"]["ref"] != BASE
+            or str((pr["head"].get("repo") or {}).get("id")) != REPOSITORY_ID):
+        return None
+    return match[1]
+
+
 def route():
     event = os.environ["GITHUB_EVENT_NAME"]
     issue = os.environ.get("ISSUE_NUMBER", "")
-    if event == "pull_request_target":
-        payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-        pr = payload["pull_request"]
-        match = re.fullmatch(r"ai/issue-([1-9][0-9]{0,8})", pr["head"]["ref"])
-        if not pr["merged"] or pr["base"]["ref"] != BASE or not match:
-            raise PilotError("The event is not a merged pilot PR.")
-        issue = match[1]
+    merged_pr_event = event == "push"
+    if merged_pr_event:
+        # Every default-branch push arrives here; only a merged pilot PR continues a sequence.
+        if os.environ.get("GITHUB_REF") != f"refs/heads/{BASE}":
+            raise PilotError("The push is not on the default branch.")
+        issue = merged_pilot_issue(os.environ.get("GITHUB_SHA", ""))
+        if not issue:
+            outputs(run="false")
+            return
     if not re.fullmatch(r"[1-9][0-9]{0,8}", issue):
         raise PilotError("Invalid Issue number.")
     parent = issue_parent(issue)
@@ -452,10 +476,10 @@ def route():
     coordinator = int(issue) if parent_mode else (
         parent if parent and SEQUENTIAL in labels_for(issue_metadata(parent)) else None
     )
-    if event == "pull_request_target" and not coordinator:
+    if merged_pr_event and not coordinator:
         outputs(run="false")
         return
-    target = "" if parent_mode or event == "pull_request_target" else issue
+    target = "" if parent_mode or merged_pr_event else issue
     outputs(run="true", issue=target, parent=coordinator or "", key=coordinator or issue)
 
 
@@ -1537,6 +1561,21 @@ def completion_approval(issue, item):
     raise Waiting("관리자 또는 유지보수자의 개발 승인을 확인할 수 없습니다.")
 
 
+def completion_preview(issue, item):
+    """Hold the merge while a maintainer still has to look at the published change."""
+    if PREVIEW in labels_for(item):
+        raise Waiting(f"프리뷰 확인을 기다립니다. 확인한 뒤 `{PREVIEW}` 라벨을 제거하면 이어서 진행합니다.")
+    events = paginated(f"repos/{repository()}/issues/{issue}/events?per_page=100")
+    for event in reversed(events):
+        if (event.get("label") or {}).get("name") != PREVIEW:
+            continue
+        actor = (event.get("actor") or {}).get("login", "")
+        if (event.get("event") == "unlabeled" and re.fullmatch(r"[A-Za-z0-9-]{1,39}", actor)
+                and api(f"repos/{repository()}/collaborators/{actor}/permission")["permission"] in {"admin", "maintain"}):
+            return
+        raise Waiting("관리자 또는 유지보수자가 프리뷰 라벨을 제거했는지 확인할 수 없습니다.")
+
+
 def completion_candidate(event, payload):
     repo = repository()
     if event == "workflow_run":
@@ -1550,6 +1589,13 @@ def completion_candidate(event, payload):
         if len(prs) != 1 or prs[0]["base"]["ref"] != BASE:
             return None
         return prs[0]["number"], ci["head_sha"]
+
+    if event == "issues":
+        # Removing the preview label releases the hold for the Issue's own pilot PR.
+        if payload.get("action") != "unlabeled" or (payload.get("label") or {}).get("name") != PREVIEW:
+            return None
+        matches = [pr for pr in remote_prs(f"ai/issue-{payload['issue']['number']}") if pr["state"] == "open"]
+        return (matches[0]["number"], None) if len(matches) == 1 else None
 
     actor = os.environ.get("GITHUB_TRIGGERING_ACTOR") or os.environ["GITHUB_ACTOR"]
     number = os.environ.get("COMPLETION_PR", "")
@@ -1644,6 +1690,7 @@ def complete_issue():
         if not any(request["number"] == number and request["base"].get("sha") == proof["base"]
                    for request in ci["pull_requests"]):
             raise Waiting("필수 CI가 검증한 기본 브랜치 커밋과 게시 기록이 다릅니다.")
+        completion_preview(issue, item)
         completion_sequence(issue, number, proof["head"])
         status = api(f"repos/{repo}/commits/{proof['head']}")
         if [parent["sha"] for parent in status["parents"]] != [proof["base"]]:
@@ -1656,7 +1703,9 @@ def complete_issue():
                      if review.get("user") and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}}
         if "CHANGES_REQUESTED" in decisions.values():
             raise Waiting("현재 PR에 변경 요청 리뷰가 남아 있습니다.")
-        completion_approval(issue, issue_metadata(issue))
+        latest = issue_metadata(issue)
+        completion_approval(issue, latest)
+        completion_preview(issue, latest)
         if fingerprint(issue_body(issue)) != proof["issueHash"] or current_base() != proof["base"]:
             raise Waiting("머지 직전 이슈 또는 기본 브랜치가 변경됐습니다.")
         title, message = completion_commit_message(issue, request["title"], number, status, proof["developer"])

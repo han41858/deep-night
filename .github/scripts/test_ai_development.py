@@ -705,6 +705,41 @@ class PilotTests(unittest.TestCase):
             with self.assertRaises(pilot.Waiting):
                 pilot.completion_approval(90, item)
 
+    def test_preview_label_holds_the_merge_until_a_maintainer_removes_it(self):
+        added = {"event": "labeled", "label": {"name": pilot.PREVIEW}, "actor": {"login": "maintainer"}}
+        removed = dict(added, event="unlabeled")
+        other = {"event": "unlabeled", "label": {"name": "bug"}, "actor": {"login": "visitor"}}
+        with patch.object(pilot, "repository", return_value="owner/repo"):
+            with patch.object(pilot, "paginated") as events, patch.object(pilot, "api") as api:
+                with self.assertRaisesRegex(pilot.Waiting, "프리뷰 확인"):
+                    pilot.completion_preview(90, {"labels": [{"name": pilot.DEVELOP}, {"name": pilot.PREVIEW}]})
+                events.assert_not_called()
+                api.assert_not_called()
+            item = {"labels": [{"name": pilot.DEVELOP}]}
+            with patch.object(pilot, "paginated", return_value=[other]), patch.object(pilot, "api") as api:
+                pilot.completion_preview(90, item)
+                api.assert_not_called()
+            with patch.object(pilot, "paginated", return_value=[added, removed, other]):
+                with patch.object(pilot, "api", return_value={"permission": "admin"}):
+                    pilot.completion_preview(90, item)
+                with patch.object(pilot, "api", return_value={"permission": "triage"}):
+                    with self.assertRaisesRegex(pilot.Waiting, "프리뷰 라벨"):
+                        pilot.completion_preview(90, item)
+
+    def test_preview_label_removal_selects_the_open_pilot_pr_of_that_issue(self):
+        payload = {"action": "unlabeled", "label": {"name": pilot.PREVIEW}, "issue": {"number": 90}}
+        opened, closed = {"number": 91, "state": "open"}, {"number": 80, "state": "closed"}
+        with patch.object(pilot, "repository", return_value="owner/repo"):
+            with patch.object(pilot, "remote_prs", return_value=[closed, opened]) as prs:
+                self.assertEqual(pilot.completion_candidate("issues", payload), (91, None))
+                prs.assert_called_once_with("ai/issue-90")
+            with patch.object(pilot, "remote_prs", return_value=[closed]):
+                self.assertIsNone(pilot.completion_candidate("issues", payload))
+            with patch.object(pilot, "remote_prs") as prs:
+                self.assertIsNone(pilot.completion_candidate("issues", dict(payload, action="labeled")))
+                self.assertIsNone(pilot.completion_candidate("issues", dict(payload, label={"name": pilot.STOP})))
+                prs.assert_not_called()
+
     def test_completion_merges_then_closes_and_can_resume_after_merge(self):
         base, head, merged = "a" * 40, "b" * 40, "c" * 40
         repo_id = int(pilot.REPOSITORY_ID)
@@ -733,6 +768,7 @@ class PilotTests(unittest.TestCase):
                     stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, head)))
                     stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
                     stack.enter_context(patch.object(pilot, "completion_approval"))
+                    preview = stack.enter_context(patch.object(pilot, "completion_preview"))
                     stack.enter_context(patch.object(pilot, "completion_sequence"))
                     stack.enter_context(patch.object(pilot, "paginated", return_value=[]))
                     stack.enter_context(patch.object(pilot, "issue_body", return_value=request))
@@ -758,6 +794,8 @@ class PilotTests(unittest.TestCase):
                         pilot.complete_issue()
                         methods = [call.args[3] for call in commands.call_args_list]
                         self.assertEqual(methods, ["PATCH"] if already_merged else ["PUT", "PATCH"])
+                        # The hold is checked on entry and again right before the merge request.
+                        self.assertEqual(preview.call_count, 0 if already_merged else 2)
                         if not already_merged:
                             merge_args = commands.call_args_list[0].args
                             self.assertIn(f"sha={head}", merge_args)
@@ -780,6 +818,65 @@ class PilotTests(unittest.TestCase):
             with patch.object(pilot, "api", return_value=dict(pr, head={"sha": "new"}, mergeable_state="clean")):
                 with self.assertRaisesRegex(pilot.Waiting, "PR이 변경"):
                     pilot.wait_for_mergeability("pulls/91", pr, "reviewed")
+    def test_default_branch_push_routes_only_the_merge_commit_of_a_same_repository_pilot_pr(self):
+        sha, other = "a" * 40, "b" * 40
+        repo_id = int(pilot.REPOSITORY_ID)
+
+        def merged(branch="ai/issue-42", base="dev", merge_sha=sha, merged_at="2026-12-09T00:00:00Z", repo=repo_id):
+            return {"merged_at": merged_at, "merge_commit_sha": merge_sha, "base": {"ref": base},
+                    "head": {"ref": branch, "repo": {"id": repo} if repo else None}}
+
+        env = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/dev", "GITHUB_SHA": sha}
+        for prs, expected in (
+            ([merged()], True),
+            ([merged(branch="fix/bookmark")], False),
+            ([merged(branch="dev", base="main")], False),
+            ([merged(base="main")], False),
+            ([merged(merged_at=None)], False),
+            ([merged(merge_sha=other)], False),
+            ([merged(repo=repo_id + 1)], False),
+            ([merged(repo=None)], False),
+            ([merged(), merged(branch="ai/issue-43")], False),
+            ([], False),
+        ):
+            with self.subTest(prs=prs), patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"), \
+                    patch.object(pilot, "repository", return_value="owner/repo"), \
+                    patch.object(pilot.time, "sleep"), patch.object(pilot, "api", return_value=prs), \
+                    patch.object(pilot, "issue_parent", return_value=40) as parent, \
+                    patch.object(pilot, "issue_metadata", side_effect=[
+                        {"labels": []}, {"labels": [{"name": pilot.SEQUENTIAL}]}]), \
+                    patch.object(pilot, "outputs") as output:
+                pilot.route()
+                if expected:
+                    parent.assert_called_once_with("42")
+                    output.assert_called_once_with(run="true", issue="", parent=40, key=40)
+                else:
+                    parent.assert_not_called()
+                    output.assert_called_once_with(run="false")
+
+    def test_default_branch_push_waits_for_the_merged_pr_listing_and_rejects_other_refs(self):
+        sha = "a" * 40
+        listed = [{"merged_at": "2026-12-09T00:00:00Z", "merge_commit_sha": sha, "base": {"ref": "dev"},
+                   "head": {"ref": "ai/issue-42", "repo": {"id": int(pilot.REPOSITORY_ID)}}}]
+        env = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/dev", "GITHUB_SHA": sha}
+        with patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"), \
+                patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot.time, "sleep") as sleep, \
+                patch.object(pilot, "api", side_effect=[[], listed]) as api, \
+                patch.object(pilot, "issue_parent", return_value=None), \
+                patch.object(pilot, "issue_metadata", return_value={"labels": []}), \
+                patch.object(pilot, "outputs") as output:
+            pilot.route()
+            self.assertEqual(api.call_count, 2)
+            sleep.assert_called_once()
+            # A merged pilot PR outside a sequence has no follow-up work.
+            output.assert_called_once_with(run="false")
+        for ref, commit in (("refs/heads/main", sha), ("refs/heads/dev", "not-a-sha")):
+            with patch.dict(os.environ, {**env, "GITHUB_REF": ref, "GITHUB_SHA": commit}), \
+                    patch.object(pilot, "BASE", "dev"), patch.object(pilot, "api") as api:
+                with self.assertRaises(pilot.PilotError):
+                    pilot.route()
+                api.assert_not_called()
 
     def test_openai_json_mode_always_has_an_explicit_json_instruction(self):
         response = {"status": "completed", "output": [{"type": "message", "content": [
