@@ -1697,6 +1697,9 @@
   "bookmarkFormDisplayVisualTypeImage": {
     "message": "이미지"
   },
+  "bookmarkFormDisplayVisualTypeFavicon": {
+    "message": "파비콘"
+  },
   "bookmarkFormDisplayVisualSize": {
     "message": "모양 크기"
   },

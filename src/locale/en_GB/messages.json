@@ -2231,6 +2231,9 @@
     "message": "Image",
     "description": "Radio for bookmark tile visual image."
   },
+  "bookmarkFormDisplayVisualTypeFavicon": {
+    "message": "Favicon"
+  },
   "bookmarkFormDisplayVisualSize": {
     "message": "Visual size",
     "description": "Range for bookmark tile visual size."

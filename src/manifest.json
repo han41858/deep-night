@@ -5,7 +5,7 @@
   "version": "2026.1205.2353.25",
   "version_name": "20261205_235325",
   "manifest_version": 3,
-  "permissions": ["storage", "tabGroups"],
+  "permissions": ["storage", "tabGroups", "favicon"],
   "optional_permissions": ["tabs"],
   "default_locale": "en_GB",
   "chrome_url_overrides": {
