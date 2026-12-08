@@ -1517,9 +1517,6 @@
   "menuContentAppLink3": {
     "message": "GNU 일반 공중 사용 허가서 v3.0."
   },
-  "bookmarkTileControlReorder": {
-    "message": "그룹 안에서 왼쪽 또는 위쪽 방향키로 이 바로가기를 한 칸 앞으로, 오른쪽 또는 아래쪽 방향키로 한 칸 뒤로 옮깁니다."
-  },
   "bookmarkTileControlEdit": {
     "message": "이 바로가기 편집"
   },

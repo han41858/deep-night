@@ -1991,9 +1991,6 @@
     "message": "GNU General Public Licence v3.0.",
     "description": "Link to project project licence."
   },
-  "bookmarkTileControlReorder": {
-    "message": "Use Left or Up to move this bookmark one place earlier, or Right or Down to move it one place later, within the group."
-  },
   "bookmarkTileControlEdit": {
     "message": "Edit this bookmark",
     "description": "Button for bookmark tile edit control."
