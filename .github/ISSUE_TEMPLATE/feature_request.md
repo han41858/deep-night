@@ -27,6 +27,12 @@ _A clear and concise description of what you want to happen._
 
 ---
 
+**Acceptance checks**
+
+_Describe observable results and how to verify them. If this overlaps an existing flow, state where the new behavior applies and what should still happen in the existing flow. Link prerequisite issues if needed._
+
+---
+
 **Describe alternatives you've considered**
 
 _A clear and concise description of any alternative solutions or features you've considered._
