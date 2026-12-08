@@ -5,8 +5,7 @@ run-name: >-
 on:
   issues:
     types: [labeled]
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [main, dev]
   workflow_dispatch:
     inputs:
@@ -38,9 +37,7 @@ jobs:
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.repository_id == '1483678334' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'issues' && contains(fromJSON('["ai:develop","ai:develop:claude","ai:sequential"]'), github.event.label.name)) ||
-       (github.event_name == 'pull_request_target' && github.event.pull_request.merged &&
-        github.event.pull_request.head.repo.id == github.event.repository.id &&
-        startsWith(github.event.pull_request.head.ref, 'ai/issue-')))
+       (github.event_name == 'push' && !github.event.deleted))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

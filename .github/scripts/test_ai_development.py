@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 path = Path(__file__).with_name("ai-development.py")
 spec = importlib.util.spec_from_file_location("pilot", path)
@@ -666,6 +666,403 @@ class PilotTests(unittest.TestCase):
                 with patch.object(pilot, "outputs") as outputs:
                     pilot.route()
                     outputs.assert_called_once_with(run="true", issue="42", parent=40, key=40)
+
+    def test_completion_accepts_only_review_proof_for_current_head_from_actions(self):
+        pr = {"number": 91, "head": {"sha": "a" * 40}}
+        marker = {"status": "waiting_ci", "issue": 90, "pullNumber": 91,
+                  "head": "a" * 40, "base": "b" * 40, "issueHash": "c" * 64, "developer": "codex"}
+        body = "<!-- deep-night-ai-state:" + pilot.b64encode(json.dumps(marker).encode()).decode() + " -->"
+        with patch.object(pilot, "repository", return_value="owner/repo"):
+            with patch.object(pilot, "paginated", return_value=[{"user": {"id": 1}, "body": body}]):
+                with self.assertRaises(pilot.Waiting):
+                    pilot.completion_proof(90, pr)
+            with patch.object(pilot, "paginated", return_value=[{
+                "user": {"id": pilot.ACTIONS_BOT_ID}, "body": body
+            }]):
+                recorded = marker
+                self.assertEqual(pilot.completion_proof(90, pr), recorded)
+                moved = {"number": 91, "head": {"sha": "d" * 40}}
+                with self.assertRaises(pilot.Waiting):
+                    pilot.completion_proof(90, moved)
+                # The caller verifies a head that only merged dev into the reviewed commit.
+                self.assertEqual(pilot.completion_proof(90, moved, True), recorded)
+                with self.assertRaises(pilot.Waiting):
+                    pilot.completion_proof(90, {"number": 92, "head": {"sha": "d" * 40}}, True)
+
+    def test_synced_head_is_accepted_only_when_it_adds_dev_to_the_reviewed_commit(self):
+        reviewed, head, dev = "a" * 40, "b" * 40, "c" * 40
+        files = [{"filename": "src/a.css", "status": "modified", "sha": "1" * 40}]
+        original = {"parents": [{"sha": "d" * 40}], "files": files}
+        merge = {"parents": [{"sha": reviewed}, {"sha": dev}]}
+        ahead = {"status": "ahead", "files": []}
+        same = {"status": "ahead", "files": [dict(files[0], patch="@@")]}
+        with patch.object(pilot, "repository", return_value="owner/repo"):
+            with patch.object(pilot, "api", side_effect=[original, merge, ahead, same]) as api:
+                self.assertEqual(pilot.synced_base(reviewed, head), dev)
+                self.assertIn(f"compare/{reviewed}...{head}", api.call_args_list[2].args[0])
+                self.assertIn(f"compare/{dev}...{head}", api.call_args_list[3].args[0])
+            rejected = (
+                [original, {"parents": [{"sha": reviewed}]}],
+                [original, merge, {"status": "diverged", "files": []}, same],
+                [original, merge, ahead, {"status": "ahead", "files": [dict(files[0], sha="2" * 40)]}],
+                [original, merge, ahead, {"status": "ahead", "files": files + [
+                    {"filename": "src/b.css", "status": "added", "sha": "3" * 40}]}],
+            )
+            for responses in rejected:
+                with self.subTest(responses=len(responses)), patch.object(pilot, "api", side_effect=responses):
+                    with self.assertRaises(pilot.Waiting):
+                        pilot.synced_base(reviewed, head)
+
+    def test_completion_uses_only_the_current_development_label_from_maintainer(self):
+        item = {"labels": [{"name": pilot.DEVELOP}]}
+        event = {"event": "labeled", "label": {"name": pilot.DEVELOP}, "actor": {"login": "maintainer"}}
+        with patch.object(pilot, "repository", return_value="owner/repo"):
+            with patch.object(pilot, "paginated", return_value=[event]):
+                with patch.object(pilot, "api", return_value={"permission": "maintain"}):
+                    pilot.completion_approval(90, item)
+                with patch.object(pilot, "api", return_value={"permission": "triage"}):
+                    with self.assertRaises(pilot.Waiting):
+                        pilot.completion_approval(90, item)
+            item["labels"].append({"name": pilot.CLAUDE_DEVELOP})
+            claude_event = dict(event, label={"name": pilot.CLAUDE_DEVELOP})
+            with patch.object(pilot, "paginated", return_value=[event]):
+                with self.assertRaises(pilot.Waiting):
+                    pilot.completion_approval(90, item)
+            with patch.object(pilot, "paginated", return_value=[event, claude_event]):
+                with patch.object(pilot, "api", return_value={"permission": "admin"}):
+                    pilot.completion_approval(90, item)
+            item["labels"].append({"name": pilot.STOP})
+            with self.assertRaises(pilot.Waiting):
+                pilot.completion_approval(90, item)
+
+    def test_preview_label_holds_the_merge_until_a_maintainer_removes_it(self):
+        added = {"event": "labeled", "label": {"name": pilot.PREVIEW}, "actor": {"login": "maintainer"},
+                 "created_at": "2026-12-08T01:00:00Z"}
+        removed = dict(added, event="unlabeled", created_at="2026-12-08T03:00:00Z")
+        other = {"event": "unlabeled", "label": {"name": "bug"}, "actor": {"login": "visitor"}}
+        with patch.object(pilot, "repository", return_value="owner/repo"):
+            with patch.object(pilot, "paginated") as events, patch.object(pilot, "api") as api:
+                with self.assertRaisesRegex(pilot.Waiting, "프리뷰 확인"):
+                    pilot.completion_preview(90, {"labels": [{"name": pilot.DEVELOP}, {"name": pilot.PREVIEW}]})
+                events.assert_not_called()
+                api.assert_not_called()
+                # A maintainer's manual confirmation proceeds with the label still attached.
+                pilot.completion_preview(90, {"labels": [{"name": pilot.PREVIEW}]}, True)
+                events.assert_not_called()
+            item = {"labels": [{"name": pilot.DEVELOP}]}
+            with patch.object(pilot, "paginated", return_value=[other]), patch.object(pilot, "api") as api:
+                pilot.completion_preview(90, item)
+                api.assert_not_called()
+            with patch.object(pilot, "paginated", return_value=[added, removed, other]):
+                with patch.object(pilot, "api", return_value={"permission": "admin"}) as api:
+                    pilot.completion_preview(90, item, False, "2026-12-08T02:00:00Z")
+                    # A removal made before this PR existed does not confirm it.
+                    for published in ("2026-12-08T03:00:00Z", "2026-12-08T04:00:00Z"):
+                        with self.assertRaisesRegex(pilot.Waiting, "생성 전"):
+                            pilot.completion_preview(90, item, False, published)
+                    api.assert_called_once()
+                with patch.object(pilot, "api", return_value={"permission": "triage"}):
+                    with self.assertRaisesRegex(pilot.Waiting, "프리뷰 라벨"):
+                        pilot.completion_preview(90, item, False, "2026-12-08T02:00:00Z")
+
+    def test_preview_label_removal_selects_the_open_pilot_pr_of_that_issue(self):
+        payload = {"action": "unlabeled", "label": {"name": pilot.PREVIEW}, "issue": {"number": 90}}
+        opened, closed = {"number": 91, "state": "open"}, {"number": 80, "state": "closed"}
+        with patch.object(pilot, "repository", return_value="owner/repo"):
+            with patch.object(pilot, "remote_prs", return_value=[closed, opened]) as prs:
+                self.assertEqual(pilot.completion_candidate("issues", payload), (91, None))
+                prs.assert_called_once_with("ai/issue-90")
+            with patch.object(pilot, "remote_prs", return_value=[closed]):
+                self.assertIsNone(pilot.completion_candidate("issues", payload))
+            with patch.object(pilot, "remote_prs") as prs:
+                self.assertIsNone(pilot.completion_candidate("issues", dict(payload, action="labeled")))
+                self.assertIsNone(pilot.completion_candidate("issues", dict(payload, label={"name": pilot.STOP})))
+                prs.assert_not_called()
+
+    def test_only_a_manual_run_with_the_confirmation_input_overrides_the_preview_hold(self):
+        for event, value, attempt, expected in (
+                ("workflow_dispatch", "true", "1", True), ("workflow_dispatch", "true", "2", False),
+                ("workflow_dispatch", "false", "1", False), ("workflow_dispatch", "", "1", False),
+                ("workflow_run", "true", "1", False), ("issues", "true", "1", False)):
+            with self.subTest(event=event, value=value, attempt=attempt), \
+                    TemporaryDirectory() as directory, ExitStack() as stack:
+                path = Path(directory) / "event.json"
+                path.write_text("{}", encoding="utf-8")
+                stack.enter_context(patch.dict(os.environ, {
+                    "GITHUB_REF": "refs/heads/dev", "GITHUB_EVENT_NAME": event,
+                    "GITHUB_EVENT_PATH": str(path), "PREVIEW_CONFIRMED": value,
+                    "GITHUB_RUN_ATTEMPT": attempt}))
+                stack.enter_context(patch.object(pilot, "BASE", "dev"))
+                stack.enter_context(patch.object(pilot, "repository", return_value="owner/repo"))
+                stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, None)))
+                stack.enter_context(patch.object(pilot, "api", return_value={
+                    "number": 91, "state": "open", "draft": False, "merged": False, "base": {"ref": "dev"},
+                    "created_at": "2026-12-08T01:00:00Z",
+                    "head": {"sha": "b" * 40, "ref": "ai/issue-90", "repo": {"id": int(pilot.REPOSITORY_ID)}}}))
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open"}))
+                stack.enter_context(patch.object(pilot, "completion_approval"))
+                stack.enter_context(patch.object(pilot, "completion_proof", return_value={
+                    "head": "b" * 40, "base": "a" * 40, "issueHash": pilot.fingerprint({}), "developer": "codex"}))
+                stack.enter_context(patch.object(pilot, "issue_body", return_value={}))
+                stack.enter_context(patch.object(pilot, "ci_matches_predecessor", return_value=True))
+                stack.enter_context(patch.object(pilot, "result_summary"))
+                # Stop at the hold so the test observes only the flag handed to it.
+                preview = stack.enter_context(patch.object(pilot, "completion_preview", side_effect=pilot.Waiting("hold")))
+                stack.enter_context(patch.object(pilot, "run"))
+                pilot.api.return_value = dict(pilot.api.return_value, workflow_runs=[{
+                    "status": "completed", "conclusion": "success",
+                    "pull_requests": [{"number": 91, "base": {"sha": "a" * 40}}]}])
+                with self.assertRaises(pilot.Waiting):
+                    pilot.complete_issue()
+                preview.assert_called_once()
+                self.assertIs(preview.call_args.args[2], expected)
+                self.assertEqual(preview.call_args.args[3], "2026-12-08T01:00:00Z")
+
+    def completion_run(self, stack, *, pr, proof, request, api, current, synced=None):
+        path = Path(stack.enter_context(TemporaryDirectory())) / "event.json"
+        path.write_text("{}", encoding="utf-8")
+        stack.enter_context(patch.dict(os.environ, {
+            "GITHUB_REF": "refs/heads/dev", "GITHUB_EVENT_NAME": "workflow_run", "GITHUB_EVENT_PATH": str(path)}))
+        stack.enter_context(patch.object(pilot, "BASE", "dev"))
+        stack.enter_context(patch.object(pilot, "repository", return_value="owner/repo"))
+        stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, pr["head"]["sha"])))
+        stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
+        stack.enter_context(patch.object(pilot, "completion_approval"))
+        stack.enter_context(patch.object(pilot, "completion_preview"))
+        stack.enter_context(patch.object(pilot, "completion_sequence"))
+        stack.enter_context(patch.object(pilot, "paginated", return_value=[]))
+        stack.enter_context(patch.object(pilot, "issue_body", return_value=request))
+        stack.enter_context(patch.object(pilot, "base_enforced", return_value=True))
+        stack.enter_context(patch.object(pilot, "result_summary"))
+        stack.enter_context(patch.object(pilot, "current_base", side_effect=current))
+        stack.enter_context(patch.object(pilot, "api", side_effect=api))
+        if synced:
+            stack.enter_context(patch.object(pilot, "synced_base", return_value=synced))
+        return stack.enter_context(patch.object(pilot, "run"))
+
+    def test_head_that_merged_dev_waits_for_its_own_review_record(self):
+        base, reviewed, dev, head, newer = "a" * 40, "b" * 40, "d" * 40, "e" * 40, "f" * 40
+        opened = {"number": 91, "state": "open", "draft": False, "merged": False, "mergeable_state": "clean",
+                  "created_at": "2026-12-08T01:00:00Z", "base": {"ref": "dev"},
+                  "head": {"sha": head, "ref": "ai/issue-90", "repo": {"id": int(pilot.REPOSITORY_ID)}}}
+        request = {"title": "🎨 북마크: 아이콘 정렬 개선", "body": "", "developer": "codex"}
+        proof = {"head": reviewed, "base": base, "issueHash": pilot.fingerprint(request), "developer": "codex"}
+        merge = {"parents": [{"sha": reviewed}, {"sha": dev}]}
+        single = {"parents": [{"sha": base}]}
+        cases = (
+            # dev is unchanged since the sync: nothing to do until the new head is reviewed.
+            ([dev], [opened], "독립 리뷰 기록", 0),
+            # dev moved again: bring it in once more, still without merging.
+            ([newer], [opened, merge, single], "반영했습니다", 1),
+            # The branch already took dev twice.
+            ([newer], [opened, merge, merge], "상한", 0),
+        )
+        for current, responses, error, calls in cases:
+            with self.subTest(error=error), ExitStack() as stack:
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open"}))
+                commands = self.completion_run(stack, pr=opened, proof=proof, request=request,
+                                               current=current, synced=dev, api=responses)
+                commands.return_value.returncode = 0
+                with self.assertRaisesRegex(pilot.Waiting, error):
+                    pilot.complete_issue()
+                pilot.synced_base.assert_called_once_with(reviewed, head)
+                self.assertEqual(commands.call_count, calls)
+                self.assertFalse(any("merge" in str(call.args) and "/merge" in call.args[4]
+                                     for call in commands.call_args_list))
+
+    def test_refused_merge_syncs_the_branch_when_dev_moved_during_the_request(self):
+        base, head, newer = "a" * 40, "b" * 40, "c" * 40
+        repo_id = int(pilot.REPOSITORY_ID)
+        opened = {"number": 91, "state": "open", "draft": False, "merged": False, "mergeable_state": "clean",
+                  "created_at": "2026-12-08T01:00:00Z", "base": {"ref": "dev"},
+                  "head": {"sha": head, "ref": "ai/issue-90", "repo": {"id": repo_id}}}
+        request = {"title": "🎨 북마크: 아이콘 정렬 개선", "body": "", "developer": "codex"}
+        proof = {"head": head, "base": base, "issueHash": pilot.fingerprint(request), "developer": "codex"}
+        ci = {"head_sha": head, "head_branch": "ai/issue-90", "head_repository": {"id": repo_id},
+              "event": "pull_request", "created_at": "2026-12-08T02:00:00Z", "status": "completed",
+              "conclusion": "success", "pull_requests": [{"number": 91, "base": {"ref": "dev", "sha": base}}]}
+        commit = {"parents": [{"sha": base}], "files": []}
+        for moved, error in ((True, "반영했습니다"), (False, "거부")):
+            with self.subTest(moved=moved), ExitStack() as stack:
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open"}))
+                commands = self.completion_run(
+                    stack, pr=opened, proof=proof, request=request,
+                    current=[base, base, newer if moved else base],
+                    api=[opened, {"workflow_runs": [ci]}, commit, commit])
+                refused, synced = MagicMock(returncode=1), MagicMock(returncode=0)
+                commands.side_effect = [refused, synced]
+                with self.assertRaisesRegex(pilot.PilotError, error):
+                    pilot.complete_issue()
+                paths = [call.args[4] for call in commands.call_args_list]
+                self.assertEqual(paths, ["repos/owner/repo/pulls/91/merge"] + (
+                    ["repos/owner/repo/pulls/91/update-branch"] if moved else []))
+
+    def test_sync_reports_a_conflict_and_base_enforcement_reads_the_ruleset(self):
+        with patch.object(pilot, "run", return_value=MagicMock(returncode=1)), \
+                patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "api", return_value={"parents": [{"sha": "b" * 40}]}):
+            with self.assertRaisesRegex(pilot.Waiting, "충돌"):
+                pilot.sync_with_base("repos/owner/repo/pulls/91", "a" * 40)
+        rule = {"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": True}}
+        with patch.object(pilot, "repository", return_value="owner/repo"), patch.object(pilot, "BASE", "dev"):
+            with patch.object(pilot, "api", return_value=[{"type": "deletion"}, rule]) as api:
+                self.assertTrue(pilot.base_enforced())
+                api.assert_called_once_with("repos/owner/repo/rules/branches/dev")
+            rule["parameters"]["strict_required_status_checks_policy"] = False
+            with patch.object(pilot, "api", return_value=[rule]):
+                self.assertFalse(pilot.base_enforced())
+
+    def test_completion_merges_then_closes_and_can_resume_after_merge(self):
+        base, head, merged = "a" * 40, "b" * 40, "c" * 40
+        repo_id = int(pilot.REPOSITORY_ID)
+        opened = {"number": 91, "title": "AI change", "state": "open", "draft": False,
+                  "merged": False, "mergeable_state": "clean", "created_at": "2026-12-08T01:00:00Z",
+                  "base": {"ref": "dev"}, "head": {"sha": head, "ref": "ai/issue-90", "repo": {"id": repo_id}}}
+        closed_pr = dict(opened, state="closed", merged=True, merge_commit_sha=merged)
+        request = {"title": "🎨 북마크: 아이콘 정렬 개선", "body": "", "developer": "codex"}
+        proof = {"head": head, "base": base, "issueHash": pilot.fingerprint(request), "developer": "codex"}
+        ci = {"head_sha": head, "head_branch": "ai/issue-90", "head_repository": {"id": repo_id},
+              "event": "pull_request", "created_at": "2026-12-08T02:00:00Z", "status": "completed",
+              "conclusion": "success", "pull_requests": [{"number": 91, "base": {"ref": "dev", "sha": base}}]}
+        for already_merged, stale, ci_failed, enforced in (
+            (False, False, False, True), (True, False, False, True), (False, True, False, True),
+            (False, False, True, True), (False, False, False, False), (False, True, False, False)
+        ):
+            with self.subTest(already_merged=already_merged, stale=stale, ci_failed=ci_failed, enforced=enforced):
+                with TemporaryDirectory() as directory, ExitStack() as stack:
+                    path = Path(directory) / "event.json"
+                    path.write_text("{}", encoding="utf-8")
+                    stack.enter_context(patch.dict(os.environ, {
+                        "GITHUB_REF": "refs/heads/dev", "GITHUB_EVENT_NAME": "workflow_dispatch",
+                        "GITHUB_EVENT_PATH": str(path),
+                    }))
+                    stack.enter_context(patch.object(pilot, "BASE", "dev"))
+                    stack.enter_context(patch.object(pilot, "repository", return_value="owner/repo"))
+                    stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, head)))
+                    stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
+                    stack.enter_context(patch.object(pilot, "completion_approval"))
+                    preview = stack.enter_context(patch.object(pilot, "completion_preview"))
+                    stack.enter_context(patch.object(pilot, "completion_sequence"))
+                    stack.enter_context(patch.object(pilot, "paginated", return_value=[]))
+                    stack.enter_context(patch.object(pilot, "issue_body", return_value=request))
+                    stack.enter_context(patch.object(pilot, "current_base", return_value=merged if stale else base))
+                    stack.enter_context(patch.object(pilot, "base_enforced", return_value=enforced))
+                    stack.enter_context(patch.object(pilot, "result_summary"))
+                    snapshots = [{"state": "open"}, {"state": "open"}, {"state": "closed", "state_reason": "completed"}]
+                    if not already_merged:
+                        snapshots.insert(1, {"state": "open"})
+                    stack.enter_context(patch.object(pilot, "issue_metadata", side_effect=snapshots))
+                    responses = [closed_pr if already_merged else opened, {
+                        "workflow_runs": [dict(ci, conclusion="failure") if ci_failed else ci]
+                    }]
+                    if not already_merged and not ci_failed:
+                        responses.extend([{"parents": [{"sha": base}], "files": [{"filename": "src/bookmark.css"}]}, closed_pr])
+                    if stale and enforced:
+                        # The sync first reads the head commit to count earlier syncs.
+                        responses[2:] = [{"parents": [{"sha": base}], "files": []}]
+                    responses.append({"parents": [{"sha": base}]})
+                    stack.enter_context(patch.object(pilot, "api", side_effect=responses))
+                    commands = stack.enter_context(patch.object(pilot, "run"))
+                    commands.return_value.returncode = 0
+                    if stale and enforced:
+                        # A newer dev is merged into the work branch; the merge is retried after its CI.
+                        with self.assertRaisesRegex(pilot.Waiting, "반영했습니다"):
+                            pilot.complete_issue()
+                        commands.assert_called_once()
+                        self.assertIn("repos/owner/repo/pulls/91/update-branch", commands.call_args.args)
+                        self.assertIn(f"expected_head_sha={head}", commands.call_args.args)
+                    elif ci_failed or not enforced:
+                        with self.assertRaises(pilot.Waiting):
+                            pilot.complete_issue()
+                        commands.assert_not_called()
+                    else:
+                        pilot.complete_issue()
+                        methods = [call.args[3] for call in commands.call_args_list]
+                        self.assertEqual(methods, ["PATCH"] if already_merged else ["PUT", "PATCH"])
+                        # The hold is checked on entry and again right before the merge request.
+                        self.assertEqual(preview.call_count, 0 if already_merged else 2)
+                        self.assertTrue(all(call.args[2] is False for call in preview.call_args_list))
+                        if not already_merged:
+                            merge_args = commands.call_args_list[0].args
+                            self.assertIn(f"sha={head}", merge_args)
+                            self.assertIn("commit_title=🎨 북마크: 아이콘 정렬 개선 (#91)", merge_args)
+                            message = next(arg for arg in merge_args if arg.startswith("commit_message="))
+                            self.assertIn("src/bookmark.css", message)
+                            self.assertIn("Refs #90", message)
+                            self.assertIn("Co-authored-by: Codex <noreply@openai.com>", message)
+                        self.assertIn("state_reason=completed", commands.call_args_list[-1].args)
+
+    def test_mergeability_refresh_retries_and_stops_if_head_changes(self):
+        pr = {"head": {"sha": "reviewed"}, "base": {"ref": "dev"}, "state": "open",
+              "draft": False, "mergeable_state": "unknown"}
+        with patch.object(pilot, "BASE", "dev"), patch.object(pilot.time, "sleep") as sleep:
+            with patch.object(pilot, "api", side_effect=[
+                dict(pr, mergeable_state="blocked"), dict(pr, mergeable_state="clean")
+            ]):
+                pilot.wait_for_mergeability("pulls/91", pr, "reviewed")
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4])
+            with patch.object(pilot, "api", return_value=dict(pr, head={"sha": "new"}, mergeable_state="clean")):
+                with self.assertRaisesRegex(pilot.Waiting, "PR이 변경"):
+                    pilot.wait_for_mergeability("pulls/91", pr, "reviewed")
+    def test_default_branch_push_routes_only_the_merge_commit_of_a_same_repository_pilot_pr(self):
+        sha, other = "a" * 40, "b" * 40
+        repo_id = int(pilot.REPOSITORY_ID)
+
+        def merged(branch="ai/issue-42", base="dev", merge_sha=sha, merged_at="2026-12-09T00:00:00Z", repo=repo_id):
+            return {"merged_at": merged_at, "merge_commit_sha": merge_sha, "base": {"ref": base},
+                    "head": {"ref": branch, "repo": {"id": repo} if repo else None}}
+
+        env = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/dev", "GITHUB_SHA": sha}
+        for prs, expected in (
+            ([merged()], True),
+            ([merged(branch="fix/bookmark")], False),
+            ([merged(branch="dev", base="main")], False),
+            ([merged(base="main")], False),
+            ([merged(merged_at=None)], False),
+            ([merged(merge_sha=other)], False),
+            ([merged(repo=repo_id + 1)], False),
+            ([merged(repo=None)], False),
+            ([merged(), merged(branch="ai/issue-43")], False),
+            ([], False),
+        ):
+            with self.subTest(prs=prs), patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"), \
+                    patch.object(pilot, "repository", return_value="owner/repo"), \
+                    patch.object(pilot.time, "sleep"), patch.object(pilot, "api", return_value=prs), \
+                    patch.object(pilot, "issue_parent", return_value=40) as parent, \
+                    patch.object(pilot, "issue_metadata", side_effect=[
+                        {"labels": []}, {"labels": [{"name": pilot.SEQUENTIAL}]}]), \
+                    patch.object(pilot, "outputs") as output:
+                pilot.route()
+                if expected:
+                    parent.assert_called_once_with("42")
+                    output.assert_called_once_with(run="true", issue="", parent=40, key=40)
+                else:
+                    parent.assert_not_called()
+                    output.assert_called_once_with(run="false")
+
+    def test_default_branch_push_waits_for_the_merged_pr_listing_and_rejects_other_refs(self):
+        sha = "a" * 40
+        listed = [{"merged_at": "2026-12-09T00:00:00Z", "merge_commit_sha": sha, "base": {"ref": "dev"},
+                   "head": {"ref": "ai/issue-42", "repo": {"id": int(pilot.REPOSITORY_ID)}}}]
+        env = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/dev", "GITHUB_SHA": sha}
+        with patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"), \
+                patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot.time, "sleep") as sleep, \
+                patch.object(pilot, "api", side_effect=[[], listed]) as api, \
+                patch.object(pilot, "issue_parent", return_value=None), \
+                patch.object(pilot, "issue_metadata", return_value={"labels": []}), \
+                patch.object(pilot, "outputs") as output:
+            pilot.route()
+            self.assertEqual(api.call_count, 2)
+            sleep.assert_called_once()
+            # A merged pilot PR outside a sequence has no follow-up work.
+            output.assert_called_once_with(run="false")
+        for ref, commit in (("refs/heads/main", sha), ("refs/heads/dev", "not-a-sha")):
+            with patch.dict(os.environ, {**env, "GITHUB_REF": ref, "GITHUB_SHA": commit}), \
+                    patch.object(pilot, "BASE", "dev"), patch.object(pilot, "api") as api:
+                with self.assertRaises(pilot.PilotError):
+                    pilot.route()
+                api.assert_not_called()
 
     def test_openai_json_mode_always_has_an_explicit_json_instruction(self):
         response = {"status": "completed", "output": [{"type": "message", "content": [
