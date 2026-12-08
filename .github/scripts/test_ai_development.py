@@ -667,41 +667,65 @@ class PilotTests(unittest.TestCase):
                     pilot.route()
                     outputs.assert_called_once_with(run="true", issue="42", parent=40, key=40)
 
-    def test_pr_close_routes_only_merged_same_repository_pilot_prs(self):
-        with TemporaryDirectory() as directory:
-            path = Path(directory) / "event.json"
-            env = {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_EVENT_PATH": str(path)}
-            with patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"):
-                for branch, base, merged, repo_id, expected in (
-                    ("ai/issue-42", "dev", True, 1, True),
-                    ("fix/bookmark", "dev", True, 1, False),
-                    ("dev", "main", True, 1, False),
-                    ("ai/issue-42", "main", True, 1, False),
-                    ("ai/issue-42", "dev", False, 1, False),
-                    ("ai/issue-42", "dev", True, 2, False),
-                    ("ai/issue-42", "dev", True, None, False),
-                ):
-                    with self.subTest(branch=branch, base=base, merged=merged, repo_id=repo_id):
-                        path.write_text(json.dumps({
-                            "repository": {"id": 1},
-                            "pull_request": {
-                                "merged": merged,
-                                "base": {"ref": base},
-                                "head": {"ref": branch, "repo": {"id": repo_id} if repo_id else None},
-                            },
-                        }), encoding="utf-8")
-                        with patch.object(pilot, "issue_parent", return_value=40) as parent:
-                            with patch.object(pilot, "issue_metadata", side_effect=[
-                                {"labels": []}, {"labels": [{"name": pilot.SEQUENTIAL}]}
-                            ]), patch.object(pilot, "outputs") as output:
-                                if expected:
-                                    pilot.route()
-                                    output.assert_called_once_with(run="true", issue="", parent=40, key=40)
-                                else:
-                                    with self.assertRaisesRegex(pilot.PilotError, "not a merged pilot PR"):
-                                        pilot.route()
-                                    parent.assert_not_called()
-                                    output.assert_not_called()
+    def test_default_branch_push_routes_only_the_merge_commit_of_a_same_repository_pilot_pr(self):
+        sha, other = "a" * 40, "b" * 40
+        repo_id = int(pilot.REPOSITORY_ID)
+
+        def merged(branch="ai/issue-42", base="dev", merge_sha=sha, merged_at="2026-12-09T00:00:00Z", repo=repo_id):
+            return {"merged_at": merged_at, "merge_commit_sha": merge_sha, "base": {"ref": base},
+                    "head": {"ref": branch, "repo": {"id": repo} if repo else None}}
+
+        env = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/dev", "GITHUB_SHA": sha}
+        for prs, expected in (
+            ([merged()], True),
+            ([merged(branch="fix/bookmark")], False),
+            ([merged(branch="dev", base="main")], False),
+            ([merged(base="main")], False),
+            ([merged(merged_at=None)], False),
+            ([merged(merge_sha=other)], False),
+            ([merged(repo=repo_id + 1)], False),
+            ([merged(repo=None)], False),
+            ([merged(), merged(branch="ai/issue-43")], False),
+            ([], False),
+        ):
+            with self.subTest(prs=prs), patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"), \
+                    patch.object(pilot, "repository", return_value="owner/repo"), \
+                    patch.object(pilot.time, "sleep"), patch.object(pilot, "api", return_value=prs), \
+                    patch.object(pilot, "issue_parent", return_value=40) as parent, \
+                    patch.object(pilot, "issue_metadata", side_effect=[
+                        {"labels": []}, {"labels": [{"name": pilot.SEQUENTIAL}]}]), \
+                    patch.object(pilot, "outputs") as output:
+                pilot.route()
+                if expected:
+                    parent.assert_called_once_with("42")
+                    output.assert_called_once_with(run="true", issue="", parent=40, key=40)
+                else:
+                    parent.assert_not_called()
+                    output.assert_called_once_with(run="false")
+
+    def test_default_branch_push_waits_for_the_merged_pr_listing_and_rejects_other_refs(self):
+        sha = "a" * 40
+        listed = [{"merged_at": "2026-12-09T00:00:00Z", "merge_commit_sha": sha, "base": {"ref": "dev"},
+                   "head": {"ref": "ai/issue-42", "repo": {"id": int(pilot.REPOSITORY_ID)}}}]
+        env = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/dev", "GITHUB_SHA": sha}
+        with patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"), \
+                patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot.time, "sleep") as sleep, \
+                patch.object(pilot, "api", side_effect=[[], listed]) as api, \
+                patch.object(pilot, "issue_parent", return_value=None), \
+                patch.object(pilot, "issue_metadata", return_value={"labels": []}), \
+                patch.object(pilot, "outputs") as output:
+            pilot.route()
+            self.assertEqual(api.call_count, 2)
+            sleep.assert_called_once()
+            # A merged pilot PR outside a sequence has no follow-up work.
+            output.assert_called_once_with(run="false")
+        for ref, commit in (("refs/heads/main", sha), ("refs/heads/dev", "not-a-sha")):
+            with patch.dict(os.environ, {**env, "GITHUB_REF": ref, "GITHUB_SHA": commit}), \
+                    patch.object(pilot, "BASE", "dev"), patch.object(pilot, "api") as api:
+                with self.assertRaises(pilot.PilotError):
+                    pilot.route()
+                api.assert_not_called()
 
     def test_openai_json_mode_always_has_an_explicit_json_instruction(self):
         response = {"status": "completed", "output": [{"type": "message", "content": [
