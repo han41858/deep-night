@@ -431,16 +431,39 @@ def outputs(**values):
             print(f"{key}={value}", file=output)
 
 
+def merged_pilot_issue(sha):
+    """Return the Issue of the pilot PR whose merge created this default-branch commit."""
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise PilotError("Invalid pushed commit.")
+    for attempt in range(3):
+        # GitHub can list the merged PR for a commit slightly after the push event.
+        merged = [pr for pr in api(f"repos/{repository()}/commits/{sha}/pulls?per_page=100")
+                  if pr.get("merged_at") and pr.get("merge_commit_sha") == sha]
+        if merged or attempt == 2:
+            break
+        time.sleep(2)
+    if len(merged) != 1:
+        return None
+    pr = merged[0]
+    match = re.fullmatch(r"ai/issue-([1-9][0-9]{0,8})", pr["head"]["ref"])
+    if (not match or pr["base"]["ref"] != BASE
+            or str((pr["head"].get("repo") or {}).get("id")) != REPOSITORY_ID):
+        return None
+    return match[1]
+
+
 def route():
     event = os.environ["GITHUB_EVENT_NAME"]
     issue = os.environ.get("ISSUE_NUMBER", "")
-    if event == "pull_request_target":
-        payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-        pr = payload["pull_request"]
-        match = re.fullmatch(r"ai/issue-([1-9][0-9]{0,8})", pr["head"]["ref"])
-        if not pr["merged"] or pr["base"]["ref"] != BASE or not match:
-            raise PilotError("The event is not a merged pilot PR.")
-        issue = match[1]
+    merged_pr_event = event == "push"
+    if merged_pr_event:
+        # Every default-branch push arrives here; only a merged pilot PR continues a sequence.
+        if os.environ.get("GITHUB_REF") != f"refs/heads/{BASE}":
+            raise PilotError("The push is not on the default branch.")
+        issue = merged_pilot_issue(os.environ.get("GITHUB_SHA", ""))
+        if not issue:
+            outputs(run="false")
+            return
     if not re.fullmatch(r"[1-9][0-9]{0,8}", issue):
         raise PilotError("Invalid Issue number.")
     parent = issue_parent(issue)
@@ -450,10 +473,10 @@ def route():
     coordinator = int(issue) if parent_mode else (
         parent if parent and SEQUENTIAL in labels_for(issue_metadata(parent)) else None
     )
-    if event == "pull_request_target" and not coordinator:
+    if merged_pr_event and not coordinator:
         outputs(run="false")
         return
-    target = "" if parent_mode or event == "pull_request_target" else issue
+    target = "" if parent_mode or merged_pr_event else issue
     outputs(run="true", issue=target, parent=coordinator or "", key=coordinator or issue)
 
 
