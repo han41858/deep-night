@@ -29,6 +29,26 @@ AI context: `src/component/data/index.js:75-105`
 
 승인 파일은 파일당 128,000바이트, 합계 512,000바이트까지 허용합니다. 개발 모델은 줄 수가 포함된 파일 목록에서 문구를 검색하고 필요한 구간만 읽습니다. 파일 끝부분도 줄 번호로 조회할 수 있습니다. 탐색은 단계별 최대 두 차례이며, 한 차례에 최대 여섯 요청, 읽기는 요청당 최대 80줄과 차례당 총 16,000바이트입니다. 한 줄이 이 한도를 넘으면 누락된 줄 번호와 이어 읽을 위치를 반환합니다. 모델은 기존 파일 전체 대신 정확히 일치하는 원문과 교체문을 제출합니다. 최대 24개, 원문과 교체문의 합계 24,000바이트까지 허용합니다. 서로 겹치는 수정이나 중복·누락된 원문은 전체를 거부합니다. `AI paths`에는 기존 `src/`·`docs/` 텍스트 파일, `test/cloudSync.test.mjs`, en_GB·ko 메시지 JSON을 지정할 수 있습니다. 선택 항목인 `AI new paths`에는 생성할 `src/component/`·`src/utility/`의 `.mjs` 모듈과 `test/*.test.mjs`를 정확한 경로로 지정합니다. 두 목록을 합쳐 최대 여덟 개입니다. 새 경로는 Issue 본문에서만 지정합니다. 파일 이동·삭제, 확장 권한과 매니페스트, 의존성, GitHub 설정 및 자동화 파일은 사람이 별도로 처리합니다. 선택 항목인 `AI context`에 기존 승인 파일의 `경로:시작줄-끝줄`을 쉼표로 구분해 최대 여섯 개 지정할 수 있습니다. 실제 파일 줄 수를 벗어나는 범위는 모델 호출 전에 거부합니다. 자동 경로 선택에서는 선택한 파일의 범위만 개발 호출에 포함합니다. 범위당 최대 80줄을 첫 개발 호출에 전달하며 합계는 UTF-8 16,000바이트까지입니다. 남은 공간에는 80줄 이하이면서 4,000바이트 이하인 다른 파일을 승인 경로 순서대로 포함합니다. 자동 경로 선택 시 모델은 파일을 바로 선택하거나 허용 파일 전체에서 최대 네 개의 문구를 한 번 검색할 수 있습니다. 검색 결과는 제한된 발췌와 위치만 전달하며, 선택한 파일의 일치 구간을 첫 개발 호출에도 포함합니다. 이후의 코드 조회에도 같은 예산과 경로 제한을 적용합니다. 선택한 소스와 Issue는 모델 제공자에게 전달됩니다. 비밀이나 개인정보를 Issue에 붙여넣지 않습니다. 외부 작성자의 Issue는 실행 승인 전에 의도와 수정 범위를 확인하고, 생성된 PR의 코드는 머지 전에 사람이 검토합니다.
 
+## 독립 리뷰 중단 사유
+
+Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코드를 표시합니다. 리뷰어가 작성한 설명 원문은 공개하지 않습니다. 검증된 지적은 차단 여부, 분류와 세부 코드, 후보 파일과 줄 번호로 표시합니다.
+
+| 중단 코드 | 의미 |
+| --- | --- |
+| `review_input_limit` | 후보 diff가 독립 리뷰 입력 한도를 초과했습니다. |
+| `review_invalid_result` | 리뷰 응답이 불완전하거나 판정·지적 필드가 형식 검증을 통과하지 못했습니다. |
+| `review_blocked` | 독립 리뷰에서 차단 지적이 나왔습니다. |
+| `review_needs_human` | 리뷰어가 유지보수자 확인을 요청했습니다. |
+
+| 지적 분류 | 세부 코드와 의미 |
+| --- | --- |
+| `requirements` | 요구사항 누락 `requirement-missing`, 일부 구현 `requirement-partial`, 범위 밖 변경 `out-of-scope-change` |
+| `regression` | 동작 변경 `behavior-change`, UI 회귀 `ui-regression`, 호환성 손상 `compatibility-break` |
+| `security` | 신뢰할 수 없는 입력 `untrusted-input`, 권한 변경 `permission-change`, 외부 요청 `external-request`, 비밀 노출 `secret-exposure` |
+| `data-loss` | 데이터 덮어쓰기 `data-overwrite`, 삭제 `data-deletion`, 동기화·백업 유실 `sync-or-backup-loss` |
+| `weakened-tests` | 테스트 삭제 `test-removed`, 검증 조건 약화 `assertion-weakened` |
+| `insufficient-evidence` | 테스트 누락 `missing-test`, 동작 경로 미검증 `unverified-path` |
+
 ## 순차 실행
 
 1. 상위 Issue에는 `ai:sequential`만 부여하고, GitHub의 **Sub-issues**로 등록한 직접 하위 Issue를 순서대로 놓습니다. 각 하위 Issue는 자체 개발 승인 라벨을 갖습니다. 본문의 링크, 중첩 하위 Issue, 저장소 밖 선행 작업은 이 흐름으로 처리하지 않습니다.

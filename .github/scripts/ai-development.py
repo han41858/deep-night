@@ -35,7 +35,15 @@ NEEDS_HUMAN_REASONS = {
     "insufficient_context": "The inspection budget did not reveal enough of the approved files.",
     "unsafe_change": "The change risks data loss, security or compatibility.",
 }
-REVIEW_CATEGORIES = {"requirements", "regression", "security", "data-loss", "weakened-tests", "insufficient-evidence"}
+REVIEW_CODES = {
+    "requirements": ("requirement-missing", "requirement-partial", "out-of-scope-change"),
+    "regression": ("behavior-change", "ui-regression", "compatibility-break"),
+    "security": ("untrusted-input", "permission-change", "external-request", "secret-exposure"),
+    "data-loss": ("data-overwrite", "data-deletion", "sync-or-backup-loss"),
+    "weakened-tests": ("test-removed", "assertion-weakened"),
+    "insufficient-evidence": ("missing-test", "unverified-path"),
+}
+REVIEW_DECISIONS = ("approve", "changes_requested", "needs_human")
 ROOT = Path.cwd()
 STATE = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "deepnight-ai"
 WORK = STATE / "candidate"
@@ -69,7 +77,26 @@ class ValidationError(PilotError):
 
 
 class ReviewError(PilotError):
-    code = "independent_review"
+    def __init__(self, code, message, *, decision=None, findings=()):
+        super().__init__(message)
+        self.code = code
+        self.decision = decision
+        self.findings = findings
+        self.terminal = "needs_human" if code in {"review_blocked", "review_needs_human"} else "failed"
+        self.retryable = code == "review_invalid_result"
+
+    def diagnostic_lines(self):
+        lines = [f"리뷰 중단 사유 {self.code} · {self}"]
+        if self.decision:
+            lines.append(f"리뷰 판정 {self.decision}")
+        return [*lines, *self.findings]
+
+    def next_action(self):
+        if self.terminal == "needs_human":
+            return "리뷰 지적 확인 필요"
+        if self.retryable:
+            return "응답 형식 오류 · 재실행 가능"
+        return "리뷰 입력 한도 확인 필요"
 
 
 def repository():
@@ -628,7 +655,7 @@ STATUS_TEXT = {
 }
 
 
-def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=None):
+def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=None, diagnostics=()):
     developer = state["request"]["developer"]
     reviewer = "claude" if developer == "codex" else "codex"
     record = {"issue": int(state["issue"]), "runId": run_id, "attempt": attempt,
@@ -643,10 +670,11 @@ def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=
              f"- 갱신: {kst_timestamp()}"]
     if pull_number is not None:
         lines.append(f"- [PR #{pull_number}](https://github.com/{repo}/pull/{pull_number}) · HEAD `{head}`")
+    lines.extend(f"- {line}" for line in diagnostics)
     return "\n".join([*lines, "", f"<!-- deep-night-ai-state:{marker} -->"])
 
 
-def record_agentopia(state, status, *, pull_number=None, head=None):
+def record_agentopia(state, status, *, pull_number=None, head=None, diagnostics=()):
     token = os.environ.get("AI_STATUS_TOKEN")
     if not token:
         return
@@ -654,7 +682,8 @@ def record_agentopia(state, status, *, pull_number=None, head=None):
         run_id, attempt = (int(os.environ[key]) for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"))
         previous = state.get("agentopia", {})
         comment = previous.get("comment") if previous.get("attempt") == [run_id, attempt] else None
-        body = agentopia_comment(state, status, run_id, attempt, pull_number=pull_number, head=head)
+        body = agentopia_comment(state, status, run_id, attempt, pull_number=pull_number, head=head,
+                                 diagnostics=diagnostics)
         issues = f"repos/{repository()}/issues"
         endpoint = f"{issues}/comments/{comment}" if comment else f"{issues}/{state['issue']}/comments"
         env = {**os.environ, "GH_TOKEN": token}
@@ -675,12 +704,12 @@ def record_agentopia(state, status, *, pull_number=None, head=None):
         model_diagnostic(f"Agentopia 상태 댓글 갱신 실패: {detail}")
 
 
-def record_agentopia_failure(terminal="failed"):
+def record_agentopia_failure(terminal="failed", *, diagnostics=()):
     if not os.environ.get("AI_STATUS_TOKEN") or not STATE_FILE.exists():
         return
     state = load_state()
     if state.get("agentopia", {}).get("status") not in {"waiting_ci", "needs_human", "failed"}:
-        record_agentopia(state, terminal)
+        record_agentopia(state, terminal, diagnostics=diagnostics)
 
 
 def model_diagnostic(message):
@@ -809,11 +838,12 @@ def claude_result_schema(role):
         schema = obj({
             "status": {"type": "string", "enum": ["inspect"]},
             "requests": inspect,
-            "decision": {"type": "string", "enum": ["approve", "changes_requested", "needs_human"]},
+            "decision": {"type": "string", "enum": list(REVIEW_DECISIONS)},
             "findings": array(obj({
-                "path": string, "line": integer, "category": {"type": "string", "enum": sorted(REVIEW_CATEGORIES)},
+                "path": string, "line": integer, "category": {"type": "string", "enum": sorted(REVIEW_CODES)},
+                "code": {"type": "string", "enum": sorted(code for codes in REVIEW_CODES.values() for code in codes)},
                 "reason": string, "blocking": {"type": "boolean"},
-            }, ["path", "line", "category", "reason", "blocking"])),
+            }, ["path", "line", "category", "code", "reason", "blocking"])),
         }, [])
     else:
         schema = obj({
@@ -1251,6 +1281,53 @@ def validate():
     save_state(state)
 
 
+def validate_review_result(result, candidate_lines):
+    decision = result.get("decision")
+    findings = result.get("findings")
+    if decision not in REVIEW_DECISIONS:
+        raise ReviewError("review_invalid_result", "리뷰 판정 값이 허용 범위를 벗어났습니다.")
+    if not isinstance(findings, list):
+        raise ReviewError("review_invalid_result", "findings는 목록이어야 합니다.")
+    if len(findings) > 20:
+        raise ReviewError("review_invalid_result", "findings가 20개를 초과했습니다.")
+
+    lines = []
+    blocked = False
+    for index, item in enumerate(findings, 1):
+        def invalid(message):
+            return ReviewError("review_invalid_result", f"지적 {index} · {message}")
+
+        if not isinstance(item, dict):
+            raise invalid("지적은 객체여야 합니다.")
+        path, line = item.get("path"), item.get("line")
+        category, code = item.get("category"), item.get("code")
+        if not isinstance(path, str) or path not in candidate_lines:
+            raise invalid("path가 후보 파일 범위 밖입니다.")
+        if type(line) is not int or not 1 <= line <= candidate_lines[path]:
+            raise invalid("line이 후보 파일 줄 범위 밖입니다.")
+        if not isinstance(category, str) or category not in REVIEW_CODES:
+            raise invalid("category가 허용 범위 밖입니다.")
+        if code not in REVIEW_CODES[category]:
+            raise invalid("code가 category의 허용 범위 밖입니다.")
+        if type(item.get("blocking")) is not bool:
+            raise invalid("blocking은 참 또는 거짓이어야 합니다.")
+        if not isinstance(item.get("reason"), str) or not item["reason"].strip():
+            raise invalid("reason은 비어 있지 않은 문자열이어야 합니다.")
+        blocked |= item["blocking"]
+        scope = "차단" if item["blocking"] else "참고"
+        lines.append(f"{scope} · {category}/{code} · `{path}:{line}`")
+
+    if decision == "needs_human":
+        raise ReviewError("review_needs_human", "리뷰어가 사람 확인을 요청했습니다.",
+                          decision=decision, findings=lines)
+    if decision == "changes_requested" and not blocked:
+        raise ReviewError("review_invalid_result", "changes_requested에는 차단 지적이 필요합니다.")
+    if blocked:
+        raise ReviewError("review_blocked", "독립 리뷰에서 차단 지적을 확인했습니다.",
+                          decision=decision, findings=lines)
+    return lines
+
+
 def review():
     state = load_state()
     check_request(state)
@@ -1267,35 +1344,27 @@ def review():
         "Do not implement changes. Check completion criteria, regression, security, data loss, "
         "and whether tests are weakened. Review conservatively when evidence is incomplete. "
         "Submit one result object {decision: approve or changes_requested or needs_human, "
-        "findings: [{path, line, category, reason, blocking: boolean}]}. "
+        "findings: [{path, line, category, code, reason, blocking: boolean}]}. "
+        "Use a code from the allowed list for its category. "
         "Category is one of requirements, regression, security, data-loss, weakened-tests, "
         "or insufficient-evidence. Never approve with a blocker."
     )
     reviewer = "codex" if state["request"]["developer"] == "claude" else "claude"
     if sum(len(diff.encode("utf-8")) for diff in changes.values()) > 48_000:
-        raise ReviewError("The candidate diff exceeds the independent review input limit.")
+        raise ReviewError("review_input_limit", "후보 diff가 독립 리뷰의 48,000바이트 입력 한도를 초과했습니다.")
     review_files = {path: (WORK / path).read_text(encoding="utf-8") for path in state["edits"]}
     review_files["test/cloudSync.test.mjs (baseline)"] = (ROOT / "test/cloudSync.test.mjs").read_text(encoding="utf-8")
     record_agentopia(state, "reviewing")
-    result, _ = explore(reviewer, "review", instructions, {
-        "issue": state["request"], "diffs": changes,
-    }, review_files, 8192 if reviewer == "claude" else 4096, lambda: check_request(state))
-    findings = result.get("findings")
-    if not isinstance(findings, list) or len(findings) > 20 or any(
-        not isinstance(item, dict) or type(item.get("blocking")) is not bool
-        or not isinstance(item.get("reason"), str) or not item["reason"].strip()
-        or item.get("path") not in state["edits"]
-        or type(item.get("line")) is not int or not 1 <= item["line"] <= max(1, len(review_files[item["path"]].splitlines()))
-        or not isinstance(item.get("category"), str) or item["category"] not in REVIEW_CATEGORIES
-        for item in findings
-    ):
-        raise ReviewError("The independent review returned invalid findings.")
-    for item in findings:
-        scope = "차단" if item["blocking"] else "참고"
-        summary(f"- {scope} · {item['category']} · `{item['path']}:{item['line']}`")
-    if result.get("decision") != "approve" or any(item["blocking"] for item in findings):
-        summary(f"- 독립 리뷰 사람 확인 필요. 차단 지적 {sum(item['blocking'] for item in findings)}건.")
-        raise ReviewError("Independent review needs human attention. Candidate publication stopped.")
+    try:
+        result, _ = explore(reviewer, "review", instructions, {
+            "issue": state["request"], "diffs": changes, "finding_codes": REVIEW_CODES,
+        }, review_files, 8192 if reviewer == "claude" else 4096, lambda: check_request(state))
+    except ModelResultError:
+        raise ReviewError("review_invalid_result", "리뷰 모델이 완전한 결과를 제출하지 못했습니다.") from None
+    candidate_lines = {path: max(1, len(review_files[path].splitlines())) for path in state["edits"]}
+    findings = validate_review_result(result, candidate_lines)
+    for finding in findings:
+        summary(f"- {finding}")
     state["reviewed"] = state["candidate_hash"]
     state["review_count"] = len(findings)
     save_state(state)
@@ -1380,12 +1449,20 @@ if __name__ == "__main__":
         if sys.argv[1] != "prepare":
             sys.exit(str(error))
     except PilotError as error:
-        if error.code in NEEDS_HUMAN_REASONS or isinstance(error, ReviewError):
+        if isinstance(error, ReviewError):
+            diagnostics = error.diagnostic_lines()
+            record_agentopia_failure(error.terminal, diagnostics=diagnostics)
+            for line in diagnostics[1:]:
+                summary(f"- {line}")
+        elif error.code in NEEDS_HUMAN_REASONS:
             record_agentopia_failure("needs_human")
         summary(f"- 중단: {error}")
         stage = sys.argv[1]
         retry = "재실행 가능" if error.retryable else "원인 확인 후 재실행"
         detail = f" / {error.detail}" if isinstance(error, ModelAPIError) and error.detail else ""
+        if isinstance(error, ReviewError):
+            retry = error.next_action()
+            detail = " / " + " · ".join([str(error), *diagnostics[1:]])
         print(f"::error title=AI 개발 중단::{stage} / {error.code}{detail} / {retry}", flush=True)
         sys.exit(str(error))
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError):
