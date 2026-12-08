@@ -1,6 +1,7 @@
 const maximumUnits = 4;
 const defaultFaviconSize = 32;
 const representativeFaviconSize = 64;
+const highDensityFaviconSize = 128;
 
 export function faviconPreview(bookmark) {
   const units = bookmark.savedTabGroup?.units ?? [[{ url: bookmark.url }]];
@@ -32,7 +33,10 @@ export function faviconUrl(value, runtime = globalThis.chrome?.runtime, size = d
 
 export function renderFavicons(bookmark, footer = false) {
   const fallback = 'icon/favicon.svg';
-  const size = footer ? defaultFaviconSize : representativeFaviconSize;
+  const representativeSize = globalThis.devicePixelRatio > 1
+    ? highDensityFaviconSize
+    : representativeFaviconSize;
+  const size = footer ? defaultFaviconSize : representativeSize;
   const { units, hidden } = faviconPreview(bookmark);
   const preview = document.createElement('span');
   preview.className = 'bookmark-favicons';

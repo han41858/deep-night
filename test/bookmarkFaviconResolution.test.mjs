@@ -36,7 +36,7 @@ function stubDocument(t) {
   });
 }
 
-test('bookmark previews request 64px for representative icons and 32px for footer icons', (t) => {
+test('bookmark previews use device density only for representative icons', async (t) => {
   stubDocument(t);
   stubGlobal(t, 'chrome', { runtime });
   const urls = ['https://example.com/first', 'https://example.org/second'];
@@ -44,12 +44,17 @@ test('bookmark previews request 64px for representative icons and 32px for foote
     savedTabGroup: { units: [urls.map((url) => ({ url }))] },
   };
 
-  for (const [footer, size] of [[false, '64'], [true, '32']]) {
-    const preview = renderFavicons(bookmark, footer);
-    const requests = preview.children[0].children.map((image) => new URL(image.src));
-    assert.deepEqual(requests.map((request) => request.pathname), ['/_favicon/', '/_favicon/']);
-    assert.deepEqual(requests.map((request) => request.searchParams.get('pageUrl')), urls);
-    assert.deepEqual(requests.map((request) => request.searchParams.get('size')), [size, size]);
+  for (const [density, representativeSize] of [[1, '64'], [2, '128']]) {
+    await t.test(`DPR ${density}`, (densityTest) => {
+      stubGlobal(densityTest, 'devicePixelRatio', density);
+      for (const [footer, size] of [[false, representativeSize], [true, '32']]) {
+        const preview = renderFavicons(bookmark, footer);
+        const requests = preview.children[0].children.map((image) => new URL(image.src));
+        assert.deepEqual(requests.map((request) => request.pathname), ['/_favicon/', '/_favicon/']);
+        assert.deepEqual(requests.map((request) => request.searchParams.get('pageUrl')), urls);
+        assert.deepEqual(requests.map((request) => request.searchParams.get('size')), [size, size]);
+      }
+    });
   }
 });
 
