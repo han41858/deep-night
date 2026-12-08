@@ -278,6 +278,7 @@
 }
 
 .bookmark-display-wrap {
+  container: bookmark-body / size;
   width: 100%;
   height: 100%;
   display: flex;
@@ -289,6 +290,7 @@
 
 .bookmark-display {
   display: flex;
+  max-inline-size: 100%;
   gap: calc(var(--bookmark-display-gutter) * 0.025em);
   font-size: 1em;
   transition: font-size var(--layout-transition-extra-fast);
@@ -541,7 +543,9 @@
 }
 
 .bookmark-display-visual {
-  --visual-scale-origin: center;
+  --visual-requested-size: calc(var(--bookmark-display-visual-size) * 0.1em);
+  --visual-max-inline: 100cqi;
+  --visual-max-block: 100cqb;
   color: rgb(var(--bookmark-display-visual-color));
   line-height: 1;
   display: flex;
@@ -556,36 +560,22 @@
   color: hsl(var(--bookmark-display-visual-color-focus-hover));
 }
 
-.is-bookmark-direction-vertical.is-bookmark-order-visual-name .bookmark-display-visual:has(+ .bookmark-display-name) {
-  --visual-scale-origin: center bottom;
+.is-bookmark-direction-vertical .bookmark-display-visual:has(+ .bookmark-display-name) {
+  --visual-max-block: calc(100cqb - var(--bookmark-display-name-size) * 0.16em - var(--bookmark-display-gutter) * 0.025em);
 }
 
-.is-bookmark-direction-vertical.is-bookmark-order-name-visual .bookmark-display-visual:has(+ .bookmark-display-name) {
-  --visual-scale-origin: center top;
-}
-
-.is-bookmark-direction-horizontal.is-bookmark-order-visual-name .bookmark-display-visual:has(+ .bookmark-display-name) {
-  --visual-scale-origin: right center;
-}
-
-.is-bookmark-direction-horizontal.is-bookmark-order-name-visual .bookmark-display-visual:has(+ .bookmark-display-name) {
-  --visual-scale-origin: left center;
+.is-bookmark-direction-horizontal .bookmark-display-visual:has(+ .bookmark-display-name) {
+  --visual-max-inline: calc(100cqi - var(--bookmark-display-name-size) * 0.5em - var(--bookmark-display-gutter) * 0.025em);
 }
 
 .bookmark-display-visual-letter {
   font-family: var(--theme-font-display-name);
   font-weight: var(--theme-font-display-weight);
   font-style: var(--theme-font-display-style);
-  font-size: calc(var(--bookmark-display-visual-size) * 0.1em);
+  font-size: min(var(--visual-requested-size), var(--visual-max-inline), var(--visual-max-block));
   line-height: 1.1;
-  /* Keep the name anchored while giving each line more room. */
-  margin-block: calc(-0.05em * var(--bookmark-letter-lines, 1));
   text-align: center;
   white-space: pre-line;
-}
-
-.bookmark-display-visual-icon {
-  font-size: calc(var(--bookmark-display-visual-size) * 0.1em);
 }
 
 .bookmark-display-visual-image {
@@ -595,19 +585,34 @@
   background-repeat: no-repeat;
   width: 1em;
   height: 1em;
-  font-size: calc(var(--bookmark-display-visual-size) * 0.1em);
+}
+
+.bookmark-display-visual-image {
+  font-size: min(calc(var(--visual-requested-size) * 1.18), var(--visual-max-inline), var(--visual-max-block));
 }
 
 .bookmark-display-visual-icon,
-.bookmark-display-visual-image,
 .bookmark-display-visual-emoji {
-  scale: 1.18;
-  transform-origin: var(--visual-scale-origin);
+  /* Some glyphs are wider than one em. */
+  font-size: min(calc(var(--visual-requested-size) * 1.18), calc(var(--visual-max-inline) / 1.3), calc(var(--visual-max-block) / 1.1));
+}
+
+@container bookmark-body (max-height: 5.75rem) {
+  .is-bookmark-style-block .is-bookmark-direction-vertical.is-bookmark-alignment-center-center .bookmark-display-visual:has(+ .bookmark-display-name) {
+    /* Reserve room for the lower preview and keep the body centered in both card types. */
+    --visual-max-block: calc(100cqb - 1.68rem - var(--bookmark-display-name-size) * 0.16em - var(--bookmark-display-gutter) * 0.025em);
+  }
+
+  .is-bookmark-style-block .is-bookmark-direction-vertical.is-bookmark-alignment-center-center .bookmark-display-visual-letter:not(.bookmark-display-visual-emoji) {
+    font-size: min(var(--visual-requested-size), var(--visual-max-inline), calc(var(--visual-max-block) / 2.2));
+  }
 }
 
 .bookmark-display-name {
   color: hsl(var(--bookmark-display-name-color));
   font-size: calc(var(--bookmark-display-name-size) * 0.1em);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   display: flex;
   justify-content: center;
   transition: color var(--layout-transition-extra-fast);
@@ -987,13 +992,11 @@
   gap: var(--favicon-unit-gap);
   width: 1em;
   height: 1em;
-  font-size: calc(var(--bookmark-display-visual-size) * 0.1em);
   pointer-events: none;
 }
 
 .bookmark-favicons:not(.bookmark-favicons-footer) {
-  scale: var(--favicon-scale, 1.18);
-  transform-origin: var(--visual-scale-origin);
+  font-size: min(calc(var(--visual-requested-size) * var(--favicon-scale, 1.18)), var(--visual-max-inline), var(--visual-max-block));
 }
 
 .bookmark-favicons-grid {
@@ -1035,7 +1038,7 @@
   position: absolute;
   inset: 0;
   margin: auto;
-  inline-size: calc(1px / var(--favicon-scale, 1));
+  inline-size: 1px;
   block-size: calc(0.85 * min(100cqb, (100cqi - var(--split-gap)) / 2));
   background-color: hsl(var(--theme-primary-text-010));
   opacity: 0.25;
@@ -1049,7 +1052,7 @@
 }
 
 .bookmark-favicons-footer {
-  --split-gap: 0.12em;
+  --split-gap: 0.167em;
   --favicon-unit-gap: 0.18rem;
   position: absolute;
   /* Use the lower edge on compact cards to clear the centered name. */
