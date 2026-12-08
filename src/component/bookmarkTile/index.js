@@ -13,6 +13,7 @@ import { StagedBookmark } from '../stagedBookmark';
 import { StagedGroup } from '../stagedGroup';
 import { BookmarkForm } from '../bookmarkForm';
 import { createTabGroupEditor } from '../savedTabGroup/compose';
+import { renderFavicons } from './favicon.mjs';
 import { openSavedTabGroup } from '../savedTabGroup/model.mjs';
 
 import { node } from '../../utility/node';
@@ -62,27 +63,6 @@ const BookmarkTile = function({
   };
 
   if (preview) { this.element.bookmark.classList.add('bookmark-preview'); }
-
-  if (!preview) {
-    this.element.content.link.addEventListener('keydown', event => {
-      if (!state.get.current().bookmark.edit || state.get.current().search
-        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const offset = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
-      if (offset === undefined) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const { group: groupIndex, item } = bookmarkData.position.origin;
-      const items = bookmark.all[groupIndex]?.items;
-      const destination = item + offset;
-      if (items?.[item] !== bookmarkData.link || destination < 0 || destination >= items.length) return;
-
-      bookmarkData.position.destination.item = destination;
-      bookmark.item.mod.move(bookmarkData);
-      groupAndBookmark.render();
-      bookmark.tile.current.find(tile => tile.data.link === bookmarkData.link)?.element.content.link.focus();
-      data.save();
-    });
-  }
 
   if (!preview && bookmarkData.link.savedTabGroup) {
     let opening = false;
@@ -263,15 +243,9 @@ const BookmarkTile = function({
       link.draggable = false;
       link.setAttribute('role', 'group');
       link.setAttribute('aria-label', bookmarkData.link.display.name.text || bookmarkData.link.url);
-      if (canMove) {
-        link.setAttribute('aria-description', message.get('bookmarkTileControlReorder'));
-      } else {
-        link.removeAttribute('aria-description');
-      }
     } else {
       link.removeAttribute('role');
       link.removeAttribute('aria-label');
-      link.removeAttribute('aria-description');
       link.removeAttribute('draggable');
       link.setAttribute('href', hasUrl ? trimString(bookmarkData.link.url) : '#');
       if (!preview && !bookmarkData.link.savedTabGroup && state.get.current().bookmark.newTab) {
@@ -469,6 +443,11 @@ const BookmarkTile = function({
     if (bookmarkData.link.display.visual.show || bookmarkData.link.display.name.show) {
       if (bookmarkData.link.display.visual.show) {
         switch (bookmarkData.link.display.visual.type) {
+          case 'favicon':
+            this.element.content.display.visual.visual.appendChild(renderFavicons(bookmarkData.link));
+            this.element.content.display.display.appendChild(this.element.content.display.visual.visual);
+            break;
+
           case 'letter':
             if (isValidString(bookmarkData.link.display.visual.letter.text)) {
               this.element.content.display.visual.visual.appendChild(this.element.content.display.visual.letter);
@@ -540,6 +519,10 @@ const BookmarkTile = function({
 
       this.element.content.link.appendChild(this.element.content.background.wrap);
 
+    }
+
+    if (bookmarkData.link.savedTabGroup && bookmarkData.link.display.visual.type !== 'favicon') {
+      this.element.content.link.appendChild(renderFavicons(bookmarkData.link, true));
     }
 
     this.element.bookmark.appendChild(this.element.front);

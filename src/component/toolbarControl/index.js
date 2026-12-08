@@ -16,8 +16,6 @@ import * as form from '../form';
 import { Button } from '../button';
 import { Dropdown } from '../dropdown';
 
-import { Control_inputButton } from '../control/inputButton';
-
 import { node } from '../../utility/node';
 import { applyCSSVar } from '../../utility/applyCSSVar';
 import { applyCSSClass } from '../../utility/applyCSSClass';
@@ -36,28 +34,6 @@ export const ToolbarControl = function() {
   this.control = {};
 
   this.control.button = {
-    accent: new Control_inputButton({
-      object: state.get.current(),
-      path: 'theme.accent',
-      id: 'theme-accent-quick',
-      type: 'color',
-      labelText: message.get('toolbarAccent'),
-      srOnly: true,
-      inputButtonStyle: ['dot', 'line'],
-      inputButtonClassList: ['toolbar-item'],
-      action: () => {
-        applyCSSVar([
-          'theme.accent.rgb.r',
-          'theme.accent.rgb.g',
-          'theme.accent.rgb.b',
-          'theme.accent.hsl.h',
-          'theme.accent.hsl.s',
-          'theme.accent.hsl.l'
-        ]);
-        this.update.style();
-        data.save();
-      }
-    }),
     add: new Dropdown({
       title: message.get('toolbarAddLabel'),
       text: message.get('toolbarAddLabel'),
@@ -133,18 +109,6 @@ export const ToolbarControl = function() {
       case 'header':
         this.element.group.classList.remove('form-group-reverse');
         break;
-
-    }
-
-    if (state.get.current().toolbar.accent.show) {
-
-      this.element.group.appendChild(this.control.button.accent.button);
-
-    } else {
-
-      if (this.element.group.contains(this.control.button.accent.button)) {
-        this.element.group.removeChild(this.control.button.accent.button);
-      }
 
     }
 
@@ -305,7 +269,6 @@ export const ToolbarControl = function() {
 
       }
 
-      this.control.button.accent.inputButtonStyle.update(['dot', 'link']);
       this.control.button.edit.style.update(['line', 'link']);
       this.control.button.setting.style.update(['link']);
       this.control.button.add.buttonStyle.update(['link']);
@@ -314,7 +277,6 @@ export const ToolbarControl = function() {
 
       remove();
 
-      this.control.button.accent.inputButtonStyle.update(['dot', 'line']);
       this.control.button.edit.style.update(['line']);
       this.control.button.setting.style.update(['line']);
       this.control.button.add.buttonStyle.update(['line']);
@@ -367,12 +329,6 @@ export const ToolbarControl = function() {
 
   this.update.control = () => {
     this.assemble();
-  };
-
-  this.update.accent = () => {
-
-    this.control.button.accent.update();
-
   };
 
   this.assemble();

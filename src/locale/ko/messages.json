@@ -1517,9 +1517,6 @@
   "menuContentAppLink3": {
     "message": "GNU 일반 공중 사용 허가서 v3.0."
   },
-  "bookmarkTileControlReorder": {
-    "message": "그룹 안에서 왼쪽 또는 위쪽 방향키로 이 바로가기를 한 칸 앞으로, 오른쪽 또는 아래쪽 방향키로 한 칸 뒤로 옮깁니다."
-  },
   "bookmarkTileControlEdit": {
     "message": "이 바로가기 편집"
   },
@@ -1584,7 +1581,7 @@
     "message": "모양과 이름"
   },
   "bookmarkFormSectionVisualDescription": {
-    "message": "이 바로가기 타일에 문자, 아이콘, 이미지와 이름을 표시합니다."
+    "message": "이 바로가기 타일에 파비콘, 문자, 아이콘 또는 이미지를 선택하고 이름을 표시할 수 있습니다."
   },
   "bookmarkFormSectionAddressHeading": {
     "message": "주소"
@@ -1689,7 +1686,7 @@
     "message": "모양 표시"
   },
   "bookmarkFormDisplayVisualShowDescription": {
-    "message": "이 바로가기에 문자, 아이콘 또는 이미지를 표시합니다."
+    "message": "이 바로가기에 파비콘, 문자, 아이콘 또는 이미지를 표시합니다."
   },
   "bookmarkFormDisplayVisualTypeLetter": {
     "message": "문자"
@@ -1699,6 +1696,9 @@
   },
   "bookmarkFormDisplayVisualTypeImage": {
     "message": "이미지"
+  },
+  "bookmarkFormDisplayVisualTypeFavicon": {
+    "message": "파비콘"
   },
   "bookmarkFormDisplayVisualSize": {
     "message": "모양 크기"

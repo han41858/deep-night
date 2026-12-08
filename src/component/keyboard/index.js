@@ -91,7 +91,6 @@ keyboard.ctrAltR = new KeyboardShortcut({
   alt: true,
   action: () => {
     theme.accent.random.render();
-    toolbar.current.update.accent();
     if (themeSetting.control.accent.color) {
       themeSetting.control.accent.color.update();
     }

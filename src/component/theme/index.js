@@ -1,6 +1,5 @@
 import { state } from '../state';
 import { APP_NAME } from '../../constant';
-import { toolbar } from '../toolbar';
 import { bookmark } from '../bookmark';
 import { bookmarkDefault } from '../bookmarkDefault';
 import { groupAndBookmark } from '../groupAndBookmark';
@@ -230,10 +229,6 @@ theme.accent.cycle = {
 
         if (state.get.current().menu) {
           themeSetting.control.accent.color.update();
-        }
-
-        if (state.get.current().toolbar.accent.show) {
-          toolbar.current.update.accent();
         }
 
       }, state.get.current().theme.accent.cycle.speed);

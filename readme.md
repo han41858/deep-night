@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="asset/logo/deep-night.svg">
-    <img src="asset/logo/deep-night-light.svg" alt="deepNight logo" width="112" height="112">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/deep-night.svg">
+    <img src="assets/logo/deep-night-light.svg" alt="deepNight logo" width="112" height="112">
   </picture>
 </p>
 

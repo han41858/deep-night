@@ -228,6 +228,7 @@ export const BookmarkForm = function({
         type: new Control_radio({
           object: bookmarkData.link,
           radioGroup: [
+            { id: 'display-visual-type-favicon', labelText: message.get('bookmarkFormDisplayVisualTypeFavicon'), value: 'favicon' },
             { id: 'display-visual-type-letter', labelText: message.get('bookmarkFormDisplayVisualTypeLetter'), value: 'letter' },
             { id: 'display-visual-type-icon', labelText: message.get('bookmarkFormDisplayVisualTypeIcon'), value: 'icon' },
             { id: 'display-visual-type-image', labelText: message.get('bookmarkFormDisplayVisualTypeImage'), value: 'image' }
@@ -725,6 +726,7 @@ export const BookmarkForm = function({
           form.indent({
             children: [
               this.control.bookmark.display.visual.type.radioSet[0].wrap(),
+              this.control.bookmark.display.visual.type.radioSet[1].wrap(),
               form.wrap({
                 children: [
                   form.indent({
@@ -734,7 +736,7 @@ export const BookmarkForm = function({
                   })
                 ]
               }),
-              this.control.bookmark.display.visual.type.radioSet[1].wrap(),
+              this.control.bookmark.display.visual.type.radioSet[2].wrap(),
               form.wrap({
                 children: [
                   form.indent({
@@ -756,7 +758,7 @@ export const BookmarkForm = function({
                   })
                 ]
               }),
-              this.control.bookmark.display.visual.type.radioSet[2].wrap(),
+              this.control.bookmark.display.visual.type.radioSet[3].wrap(),
               form.wrap({
                 children: [
                   form.indent({
@@ -1152,12 +1154,17 @@ export const BookmarkForm = function({
           this.control.bookmark.display.visual.image.url.disable();
           break;
 
+        case 'favicon':
         case 'image':
           this.control.bookmark.display.visual.letter.text.disable();
           this.control.bookmark.display.visual.icon.text.disable();
           this.control.bookmark.display.visual.icon.preview.disable();
           this.control.bookmark.display.visual.icon.remove.disable();
-          this.control.bookmark.display.visual.image.url.enable();
+          if (bookmarkData.link.display.visual.type === 'image') {
+            this.control.bookmark.display.visual.image.url.enable();
+          } else {
+            this.control.bookmark.display.visual.image.url.disable();
+          }
           break;
       }
     } else {
@@ -1209,6 +1216,7 @@ export const BookmarkForm = function({
         this.helper.bookmark.display.visual.shadow.size.enable();
         break;
 
+      case 'favicon':
       case 'image':
         this.control.bookmark.display.visual.shadow.size.disable();
         this.helper.bookmark.display.visual.shadow.size.disable();
