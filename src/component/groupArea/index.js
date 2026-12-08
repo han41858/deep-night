@@ -45,29 +45,6 @@ export const GroupArea = function({
   this.control = {};
 
   this.control.button = {
-    up: new Button({
-      text: message.get('groupAreaControlUp'),
-      srOnly: true,
-      iconName: 'arrowKeyboardUp',
-      style: ['line'],
-      title: message.get('groupAreaControlUp'),
-      classList: ['group-control-button', 'group-control-up'],
-      func: () => {
-
-        groupData.position.destination--;
-
-        if (groupData.position.destination < 0) {
-          groupData.position.destination = 0;
-        }
-
-        group.item.mod.move(groupData);
-
-        groupAndBookmark.render();
-
-        data.save();
-
-      }
-    }),
     sort: new Button({
       text: message.get('groupAreaControlSort'),
       srOnly: true,
@@ -75,29 +52,6 @@ export const GroupArea = function({
       style: ['line'],
       title: message.get('groupAreaControlSort'),
       classList: ['group-control-button', 'group-control-sort'],
-    }),
-    down: new Button({
-      text: message.get('groupAreaControlDown'),
-      srOnly: true,
-      iconName: 'arrowKeyboardDown',
-      style: ['line'],
-      title: message.get('groupAreaControlDown'),
-      classList: ['group-control-button', 'group-control-up'],
-      func: () => {
-
-        groupData.position.destination++;
-
-        if (groupData.position.destination > bookmark.all.length - 1) {
-          groupData.position.destination = bookmark.all.length - 1;
-        }
-
-        group.item.mod.move(groupData);
-
-        groupAndBookmark.render();
-
-        data.save();
-
-      }
     }),
     edit: new Button({
       text: message.get('groupAreaControlEdit'),
@@ -355,12 +309,8 @@ export const GroupArea = function({
   this.control.searchState = () => {
 
     if (state.get.current().search) {
-      this.control.button.up.disable();
-      this.control.button.down.disable();
       this.control.button.sort.disable();
-    } else if (state.get.current().group.edit && !state.get.current().search) {
-      this.control.button.up.enable();
-      this.control.button.down.enable();
+    } else if (state.get.current().group.edit) {
       this.control.button.sort.enable();
     }
 
@@ -372,11 +322,7 @@ export const GroupArea = function({
 
     this.element.name.name.appendChild(this.element.name.text);
 
-    this.element.control.group.appendChild(this.control.button.up.button);
-
     this.element.control.group.appendChild(this.control.button.sort.button);
-
-    this.element.control.group.appendChild(this.control.button.down.button);
 
     this.element.control.group.appendChild(this.control.button.edit.button);
 
