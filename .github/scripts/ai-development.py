@@ -117,14 +117,20 @@ def issue_metadata(issue):
     return api(f"repos/{repository()}/issues/{issue}")
 
 
-def issue_paths(body):
-    lines = [line for line in body.splitlines() if line.startswith("AI paths:")]
+def issue_directive(body, name):
+    # Recognize a directive even when Markdown obscures its required syntax.
+    prefix = rf"^\s*(?:(?:[-+*>#_`]|\d+[.)])\s*)*{re.escape(name)}\b(?=\s*[:\x60*_]|\s*$)"
+    lines = [line for line in body.splitlines() if re.match(prefix, line, flags=re.IGNORECASE)]
     if not lines:
         return ""
-    match = re.fullmatch(r"AI paths: `([^`]+)`", lines[0].rstrip())
+    match = re.fullmatch(rf"{re.escape(name)}: `([^`]+)`[ 	]*", lines[0])
     if len(lines) != 1 or not match:
-        raise PilotError("Use one AI paths line with backtick-delimited files.")
+        raise PilotError(f"Use one {name} line with a backtick-delimited value.")
     return match[1]
+
+
+def issue_paths(body):
+    return issue_directive(body, "AI paths")
 
 
 def issue_body(issue):
@@ -179,22 +185,14 @@ def summary(message):
 
 
 def issue_new_paths(body):
-    lines = [line for line in body.splitlines() if line.startswith("AI new paths:")]
-    if not lines:
-        return ""
-    if len(lines) != 1 or not (match := re.fullmatch(r"AI new paths: `([^`]+)`[ \t]*", lines[0])):
-        raise PilotError("Use one AI new paths line with backtick-delimited files.")
-    return match[1]
+    return issue_directive(body, "AI new paths")
 
 
 def approved_context(body, paths):
-    lines = [line for line in body.splitlines() if line.startswith("AI context:")]
-    if not lines:
+    value = issue_directive(body, "AI context")
+    if not value:
         return []
-    match = re.fullmatch(r"AI context: `([^`]+)`[ \t]*", lines[0])
-    if len(lines) != 1 or not match:
-        raise PilotError("Use one AI context line with backtick-delimited path:start-end ranges.")
-    ranges = [value.strip() for value in match[1].split(",")]
+    ranges = [item.strip() for item in value.split(",")]
     if not 1 <= len(ranges) <= 6 or len(set(ranges)) != len(ranges):
         raise PilotError("Choose up to six distinct AI context ranges.")
     requests = []

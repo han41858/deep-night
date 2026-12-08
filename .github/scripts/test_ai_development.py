@@ -402,8 +402,14 @@ class PilotTests(unittest.TestCase):
     def test_missing_issue_paths_uses_automatic_scope(self):
         self.assertEqual(pilot.issue_paths("Remove the bookmark arrow-key handler."), "")
         self.assertEqual(pilot.approved_paths("", allow_empty=True), ([], []))
-        with self.assertRaises(pilot.PilotError):
-            pilot.issue_paths("AI paths: src/a.js")
+        self.assertEqual(pilot.issue_paths("AI paths are optional."), "")
+        for name in ("AI paths", "AI new paths", "AI context"):
+            for line in (
+                f"- {name}: `src/a.js`", f"**{name}:** `src/a.js`",
+                f"  {name}: `src/a.js`", f"{name.lower()}: `src/a.js`", f"{name}: src/a.js",
+            ):
+                with self.subTest(line=line), self.assertRaises(pilot.PilotError):
+                    pilot.issue_directive(line, name)
 
     def test_automatic_scope_accepts_only_eligible_tracked_files(self):
         path = "src/component/bookmarkTile/index.js"
