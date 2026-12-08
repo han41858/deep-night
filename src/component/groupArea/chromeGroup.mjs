@@ -1,6 +1,6 @@
 import { splitBookmarkId, validSplitPairs } from '../group/splitPairs.mjs';
 
-function canOpenTabs(browser) {
+export function canOpenChromeTabs(browser) {
   const tabs = browser?.tabs;
   return typeof tabs?.getCurrent === 'function'
     && typeof tabs.create === 'function'
@@ -8,13 +8,13 @@ function canOpenTabs(browser) {
 }
 
 export function canOpenChromeGroup(browser) {
-  return canOpenTabs(browser)
+  return canOpenChromeTabs(browser)
     && typeof browser.tabs.group === 'function'
     && typeof browser.tabGroups?.update === 'function';
 }
 
 export function canOpenChromeSplit(browser) {
-  return canOpenTabs(browser) && typeof browser.tabs.createSplit === 'function';
+  return canOpenChromeTabs(browser) && typeof browser.tabs.createSplit === 'function';
 }
 
 function splitLaunchUnits(group) {

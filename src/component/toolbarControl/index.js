@@ -8,7 +8,7 @@ import { group } from '../group';
 import { header } from '../header';
 import { saveTabGroup } from '../savedTabGroup';
 import { composeSavedTabGroup } from '../savedTabGroup/compose';
-import { canOpenChromeGroup } from '../groupArea/chromeGroup.mjs';
+import { canOpenChromeTabs } from '../groupArea/chromeGroup.mjs';
 import { canSaveTabGroup } from '../savedTabGroup/model.mjs';
 
 import * as form from '../form';
@@ -44,7 +44,7 @@ export const ToolbarControl = function() {
       menuItem: [
         { text: message.get('toolbarAddGroup'), iconName: 'addGroup', action: () => { group.add.render(); } },
         { text: message.get('toolbarAddBookmark'), iconName: 'addBookmark', action: () => { bookmark.add.render(); } },
-        ...(canOpenChromeGroup(globalThis.chrome) ? [{
+        ...(canOpenChromeTabs(globalThis.chrome) ? [{
           text: message.get('composeTabHeading'),
           iconName: 'group',
           action: () => { composeSavedTabGroup(globalThis.chrome); }

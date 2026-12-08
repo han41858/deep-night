@@ -2199,10 +2199,10 @@
     "message": "이 그룹을 저장하지 못했습니다. 모든 탭에 웹 주소가 로드됐고 각 분할 쌍이 그룹 안에 있는지 확인하세요."
   },
   "savedTabGroupOpen": {
-    "message": "저장한 Chrome 탭 그룹 열기"
+    "message": "저장한 탭 그룹 열기"
   },
   "savedTabGroupOpenError": {
-    "message": "이 그룹을 열지 못했습니다. Chrome이 탭 그룹과 저장한 분할 탭을 지원하는지 확인하세요."
+    "message": "이 그룹을 열지 못했습니다. Chrome이 저장한 분할 탭을 지원하는지 확인하세요."
   },
   "savedTabGroupFixedTabs": {
     "message": "탭 목록과 분할 쌍은 함께 저장됩니다. 변경하려면 Chrome 탭 그룹을 다시 저장하세요."

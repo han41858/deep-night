@@ -143,7 +143,7 @@ test('split actions do nothing when the API or a valid pair is unavailable', asy
   assert.deepEqual(calls, []);
 });
 
-test('a saved Chrome group restores tab strip order and the left and right side of every split', async () => {
+test('a saved Chrome group reopens as plain tabs in tab strip order with the left and right side of every split', async () => {
   const { browser, calls } = chromeFixture();
   browser.tabs.createSplit = async ids => { calls.push(['split', ids]); };
   browser.tabs.query = async () => [];
@@ -164,12 +164,32 @@ test('a saved Chrome group restores tab strip order and the left and right side 
   await openSavedTabGroup(browser, JSON.parse(JSON.stringify(snapshot)));
   assert.deepEqual(calls.filter(([type]) => type === 'create').map(([, options]) => options.url),
     [tabs[4], tabs[0], tabs[1], tabs[2], tabs[3]].map(tab => tab.url));
+  assert.ok(calls.slice(0, 5).every(([, options]) => options.windowId === 9 && options.active === false));
+  // No Chrome tab group is created: Chrome would keep a saved copy of it after every open.
   assert.deepEqual(calls.slice(5), [
-    ['group', { tabIds: [40, 41, 42, 43, 44], createProperties: { windowId: 9 } }],
-    ['title', 20, { title: 'Research' }],
     ['split', [40, 41]],
     ['split', [43, 44]]
   ]);
+});
+
+test('a saved group opens without the tab group API and rolls back its own tabs if a split fails', async () => {
+  const { browser, calls } = chromeFixture();
+  delete browser.tabs.group;
+  delete browser.tabGroups;
+  const single = { title: 'Solo', units: [[{ url: 'https://example.com/a' }], [{ url: 'https://example.com/b' }]] };
+  await openSavedTabGroup(browser, single);
+  assert.deepEqual(calls.map(([type, options]) => [type, options.url]),
+    [['create', 'https://example.com/a'], ['create', 'https://example.com/b']]);
+
+  calls.length = 0;
+  const paired = { title: 'Pair', units: [[{ url: 'https://example.com/a' }, { url: 'https://example.com/b' }]] };
+  await assert.rejects(openSavedTabGroup(browser, paired), /Cannot restore/);
+  await assert.rejects(openSavedTabGroup({ tabs: { create: browser.tabs.create } }, single), /Cannot restore/);
+  assert.deepEqual(calls, []);
+
+  browser.tabs.createSplit = async () => { throw new Error('Split unavailable'); };
+  await assert.rejects(openSavedTabGroup(browser, paired), /Split unavailable/);
+  assert.deepEqual(calls.slice(2), [['remove', 42], ['remove', 43]]);
 });
 
 test('a manually composed group validates URLs and restores ordered split pairs without tab read permission', async () => {
@@ -222,7 +242,7 @@ test('capture reads only the selected group, preserves its empty title, and rele
     ['removePermission', permission]
   ]);
   await openSavedTabGroup(browser, snapshot);
-  assert.deepEqual(calls.at(-1), ['title', 20, { title: '' }]);
+  assert.deepEqual(calls.at(-1), ['create', { url: 'https://example.com/loading', windowId: 9, active: false }]);
 
   browser.tabs.query = async () => { throw new Error('Group closed'); };
   await assert.rejects(captureTabGroup(browser, group), /Group closed/);
