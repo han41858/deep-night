@@ -998,13 +998,9 @@
   position: absolute;
   inset: auto 0 0.45rem;
   z-index: 2;
-  grid-auto-flow: column;
-  grid-template-columns: none;
-  grid-auto-columns: minmax(0, 1.25rem);
+  display: flex;
   width: max-content;
-  box-sizing: content-box;
-  max-width: calc(90% - var(--split-gap));
-  padding-inline: calc(var(--split-gap) / 2);
+  max-width: 90%;
   height: 0.75rem;
   margin-inline: auto;
   gap: 0.18rem;
@@ -1012,10 +1008,14 @@
   font-size: 0.65rem;
 }
 
+.bookmark-favicons-footer > * {
+  width: 1.25rem;
+  min-width: 0;
+}
+
 .bookmark-favicons-footer .bookmark-favicon-split {
   position: relative;
-  justify-self: center;
-  width: calc(100% + var(--split-gap));
+  width: calc(1.25rem + var(--split-gap));
   column-gap: var(--split-gap);
 }
 
@@ -1040,4 +1040,5 @@
 
 .bookmark-favicons-footer .bookmark-favicon-more {
   font-size: 1em;
+  text-align: center;
 }
