@@ -1,4 +1,7 @@
 const maximumUnits = 4;
+const defaultFaviconSize = 32;
+const representativeFaviconSize = 64;
+const highDensityFaviconSize = 128;
 
 export function faviconPreview(bookmark) {
   const units = bookmark.savedTabGroup?.units ?? [[{ url: bookmark.url }]];
@@ -8,7 +11,7 @@ export function faviconPreview(bookmark) {
   return { units: visible, hidden: units.length - visible.length };
 }
 
-export function faviconUrl(value, runtime = globalThis.chrome?.runtime) {
+export function faviconUrl(value, runtime = globalThis.chrome?.runtime, size = defaultFaviconSize) {
   if (!runtime?.id || typeof runtime.getURL !== 'function') return '';
 
   let page;
@@ -24,12 +27,16 @@ export function faviconUrl(value, runtime = globalThis.chrome?.runtime) {
 
   const icon = new URL(runtime.getURL('/_favicon/'));
   icon.searchParams.set('pageUrl', page.href);
-  icon.searchParams.set('size', '32');
+  icon.searchParams.set('size', String(size));
   return icon.href;
 }
 
 export function renderFavicons(bookmark, footer = false) {
   const fallback = 'icon/favicon.svg';
+  const representativeSize = globalThis.devicePixelRatio > 1
+    ? highDensityFaviconSize
+    : representativeFaviconSize;
+  const size = footer ? defaultFaviconSize : representativeSize;
   const { units, hidden } = faviconPreview(bookmark);
   const preview = document.createElement('span');
   preview.className = 'bookmark-favicons';
@@ -47,7 +54,7 @@ export function renderFavicons(bookmark, footer = false) {
       image.draggable = false;
       image.decoding = 'async';
       image.addEventListener('error', () => { image.src = fallback; }, { once: true });
-      image.src = faviconUrl(url) || fallback;
+      image.src = faviconUrl(url, undefined, size) || fallback;
       cell.append(image);
     }
     preview.append(cell);
