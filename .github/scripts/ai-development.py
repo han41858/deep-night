@@ -1462,7 +1462,7 @@ if __name__ == "__main__":
         detail = f" / {error.detail}" if isinstance(error, ModelAPIError) and error.detail else ""
         if isinstance(error, ReviewError):
             retry = error.next_action()
-            detail = " / " + " · ".join(diagnostics)
+            detail = " / " + " · ".join([str(error), *diagnostics[1:]])
         print(f"::error title=AI 개발 중단::{stage} / {error.code}{detail} / {retry}", flush=True)
         sys.exit(str(error))
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError):
