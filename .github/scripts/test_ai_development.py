@@ -5,6 +5,7 @@ from http.client import IncompleteRead
 from io import BytesIO
 import json
 import os
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -427,6 +428,40 @@ class PilotTests(unittest.TestCase):
         with patch.object(pilot, "ask_model", return_value={"paths": [path, path]}):
             with self.assertRaises(pilot.PilotError):
                 pilot.select_edit_paths(state)
+
+    def test_scope_search_finds_bookmark_callers_before_path_selection(self):
+        path = "src/component/bookmarkTile/index.js"
+        state = {"request": {"developer": "codex"}, "context_ranges": [], "new_paths": []}
+        with patch.object(pilot, "check_request") as check, patch.object(
+            pilot, "ask_model", side_effect=[{"search_terms": ["bookmark-drag-handle"]}, {"paths": [path]}]
+        ) as ask:
+            self.assertEqual(pilot.select_edit_paths(state), [path])
+        check.assert_called_once_with(state)
+        hits = ask.call_args.args[3]["search_results"]["bookmark-drag-handle"]
+        self.assertIn(path, [hit["path"] for hit in hits])
+        self.assertTrue(state["scope_ranges"])
+        self.assertTrue(all(item["path"] == path for item in state["scope_ranges"]))
+
+    def test_development_can_request_one_last_lookup_without_overriding_human_review(self):
+        path = "src/example.js"
+        files = {path: "first\nneeded\nlast"}
+        inspect = {"status": "inspect", "requests": [{"path": path, "op": "read", "start": 1, "end": 1}]}
+        pending = {"status": "in_progress", "requests": [{"path": path, "op": "read", "start": 2, "end": 2}]}
+        complete = {"status": "completed", "edits": []}
+        human = {"status": "needs_human", "reason": "insufficient_context"}
+        for last, result, calls in [(pending, complete, 4), (human, human, 3)]:
+            with self.subTest(last=last), patch.object(
+                pilot, "ask_model", side_effect=[inspect, inspect, last, complete]
+            ) as ask:
+                submitted, context = pilot.explore("codex", "development", "", {}, files, 100, Mock())
+                self.assertEqual(submitted, result)
+                self.assertEqual(ask.call_count, calls)
+                if calls == 4:
+                    self.assertIn(["needed"], [item["lines"] for item in context["inspection_results"]])
+
+    def test_isolated_check_exposes_only_fixed_diagnostics(self):
+        command = [sys.executable, "-c", "print('private candidate output: ERR_ASSERTION'); raise SystemExit(1)"]
+        self.assertEqual(pilot.isolated_check(command), (1, "test assertion failed"))
 
     def test_approval_and_true_merge_gate_the_next_child(self):
         plan = {"order": [41, 42], "proofs": {}, "active": None}
