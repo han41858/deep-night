@@ -2893,10 +2893,10 @@
     "message": "This group could not be saved. Check that all tabs have loaded web addresses and each split pair is inside the group."
   },
   "savedTabGroupOpen": {
-    "message": "Open saved Chrome tab group"
+    "message": "Open saved tab group"
   },
   "savedTabGroupOpenError": {
-    "message": "This group could not be opened. Check that Chrome supports tab groups and any saved split tabs."
+    "message": "This group could not be opened. Check that Chrome supports any saved split tabs."
   },
   "savedTabGroupFixedTabs": {
     "message": "The tabs and split pairs are saved together. To change them, save the Chrome tab group again."

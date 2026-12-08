@@ -2,7 +2,7 @@ import { bookmark } from '../bookmark';
 import { Button } from '../button';
 import { message } from '../message';
 import { Modal } from '../modal';
-import { canOpenChromeGroup, canOpenChromeSplit } from '../groupArea/chromeGroup.mjs';
+import { canOpenChromeSplit, canOpenChromeTabs } from '../groupArea/chromeGroup.mjs';
 import { composeTabGroup, openSavedTabGroup } from './model.mjs';
 
 function button(parent, key, func, disabled = false) {
@@ -99,7 +99,7 @@ export function composeSavedTabGroup(browser) {
     cancelText: message.get('bookmarkAddCancelText'), maxHeight: true,
     openAction: () => {
       button(modal.element.control, 'composeTabSave', () => { void save(false); });
-      if (canOpenChromeGroup(browser)) {
+      if (canOpenChromeTabs(browser)) {
         button(modal.element.control, 'composeTabSaveOpen', () => { void save(true); });
       }
     }
