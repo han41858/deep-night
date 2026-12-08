@@ -1893,7 +1893,7 @@
     "message": "이 그룹을 위로 이동"
   },
   "groupAreaControlSort": {
-    "message": "드래그하거나 위·아래 방향키를 눌러 그룹 순서를 바꿀 수 있습니다."
+    "message": "드래그하여 그룹 순서 변경"
   },
   "groupAreaControlDown": {
     "message": "이 그룹을 아래로 이동"

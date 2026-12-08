@@ -127,25 +127,6 @@ export const GroupArea = function({
     })
   };
 
-  this.control.button.sort.button.addEventListener('keydown', event => {
-    if (!state.get.current().group.edit || state.get.current().search
-      || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const offset = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-    if (offset === undefined) return;
-    event.preventDefault();
-    event.stopPropagation();
-
-    const { origin } = groupData.position;
-    const destination = origin + offset;
-    if (bookmark.all[origin] !== groupData.group || destination < 0 || destination >= bookmark.all.length) return;
-
-    groupData.position.destination = destination;
-    group.item.mod.move(groupData);
-    groupAndBookmark.render();
-    group.area.current[destination]?.control.button.sort.button.focus();
-    data.save();
-  });
-
   this.openAll = {
     button: new Button({
       text: message.get('groupAreaControlOpenAll'),
