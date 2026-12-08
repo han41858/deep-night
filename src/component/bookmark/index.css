@@ -1126,7 +1126,8 @@
   max-inline-size: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: pre;
+  /* Stored line breaks collapse to spaces here; tiles keep them. */
+  white-space: nowrap;
 }
 
 .is-bookmark-style-list .bookmark-link:has(> .bookmark-favicons-footer) .bookmark-display-name {
