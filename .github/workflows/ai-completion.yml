@@ -1,0 +1,53 @@
+name: AI 개발 머지 및 이슈 완료
+
+on:
+  workflow_run:
+    workflows: [Cloud Sync 검증]
+    types: [completed]
+  issues:
+    types: [unlabeled]
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: 완료를 확인하거나 다시 시도할 자동 개발 PR 번호
+        required: true
+        type: number
+      preview_confirmed:
+        description: preview 라벨을 그대로 두고 프리뷰 확인 완료로 진행
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  complete:
+    name: 승인된 PR 머지 및 이슈 완료 확인
+    if: |
+      github.repository_id == '1483678334' && github.event.repository.default_branch == 'dev' &&
+      github.ref == 'refs/heads/dev' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'issues' && github.event.label.name == 'preview') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.id == github.event.repository.id &&
+        startsWith(github.event.workflow_run.head_branch, 'ai/issue-')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ai-development
+    concurrency:
+      group: ai-completion-dev
+      cancel-in-progress: false
+    steps:
+      - name: 기본 브랜치 체크아웃
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: 현재 HEAD 검증 후 머지하고 이슈 완료
+        env:
+          GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
+          AI_BASE_BRANCH: dev
+          COMPLETION_PR: ${{ inputs.pull_request }}
+          PREVIEW_CONFIRMED: ${{ inputs.preview_confirmed }}
+        run: python3 .github/scripts/ai-development.py complete
