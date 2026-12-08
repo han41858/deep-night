@@ -48,7 +48,6 @@ export const AccentPresetButton = function ({ presetData = false } = {}) {
 
         toolbar.current.update.style();
 
-        toolbar.current.update.accent();
 
         themeSetting.control.accent.color.update();
 

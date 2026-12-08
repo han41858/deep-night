@@ -550,7 +550,6 @@ themeSetting.accent = (parent) => {
         'theme.accent.hsl.l'
       ]);
       toolbar.current.update.style();
-      toolbar.current.update.accent();
       data.save();
     }
   });
@@ -599,7 +598,6 @@ themeSetting.accent = (parent) => {
         'theme.accent.hsl.l'
       ]);
       toolbar.current.update.style();
-      toolbar.current.update.accent();
       themeSetting.control.accent.color.update();
       data.save();
     }
