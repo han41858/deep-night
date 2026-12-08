@@ -1020,6 +1020,11 @@
   grid-template-rows: repeat(2, minmax(0, 1fr));
 }
 
+.bookmark-favicons-grid:has(> .bookmark-favicon-unit:nth-child(2):last-child) {
+  grid-template-rows: calc((100% - var(--favicon-unit-gap)) / 2);
+  align-content: center;
+}
+
 .bookmark-favicons:not(.bookmark-favicons-footer):has(> .bookmark-favicon-split:only-child) {
   --favicon-scale: 1.45;
 }
