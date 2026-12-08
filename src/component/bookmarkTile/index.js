@@ -13,6 +13,7 @@ import { StagedBookmark } from '../stagedBookmark';
 import { StagedGroup } from '../stagedGroup';
 import { BookmarkForm } from '../bookmarkForm';
 import { createTabGroupEditor } from '../savedTabGroup/compose';
+import { renderFavicons } from './favicon.mjs';
 import { openSavedTabGroup } from '../savedTabGroup/model.mjs';
 
 import { node } from '../../utility/node';
@@ -442,6 +443,11 @@ const BookmarkTile = function({
     if (bookmarkData.link.display.visual.show || bookmarkData.link.display.name.show) {
       if (bookmarkData.link.display.visual.show) {
         switch (bookmarkData.link.display.visual.type) {
+          case 'favicon':
+            this.element.content.display.visual.visual.appendChild(renderFavicons(bookmarkData.link));
+            this.element.content.display.display.appendChild(this.element.content.display.visual.visual);
+            break;
+
           case 'letter':
             if (isValidString(bookmarkData.link.display.visual.letter.text)) {
               this.element.content.display.visual.visual.appendChild(this.element.content.display.visual.letter);
@@ -513,6 +519,10 @@ const BookmarkTile = function({
 
       this.element.content.link.appendChild(this.element.content.background.wrap);
 
+    }
+
+    if (bookmarkData.link.savedTabGroup && bookmarkData.link.display.visual.type !== 'favicon') {
+      this.element.content.link.appendChild(renderFavicons(bookmarkData.link, true));
     }
 
     this.element.bookmark.appendChild(this.element.front);

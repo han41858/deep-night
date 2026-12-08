@@ -2076,7 +2076,7 @@
     "description": "Heading for bookmark form visual page."
   },
   "bookmarkFormSectionVisualDescription": {
-    "message": "Display Letters, Icon, Image and a Name on this Bookmark tile.",
+    "message": "Choose a favicon, letter, icon or image and show a name on this bookmark tile.",
     "description": "Description for bookmark form visual page."
   },
   "bookmarkFormSectionAddressHeading": {
@@ -2216,7 +2216,7 @@
     "description": "Checkbox to show bookmark tile visual."
   },
   "bookmarkFormDisplayVisualShowDescription": {
-    "message": "Display Letters, Icon or an Image on this Bookmark hexagon.",
+    "message": "Show a favicon, letter, icon or image on this bookmark tile.",
     "description": "Description to show bookmark tile visual."
   },
   "bookmarkFormDisplayVisualTypeLetter": {
@@ -2230,6 +2230,9 @@
   "bookmarkFormDisplayVisualTypeImage": {
     "message": "Image",
     "description": "Radio for bookmark tile visual image."
+  },
+  "bookmarkFormDisplayVisualTypeFavicon": {
+    "message": "Favicon"
   },
   "bookmarkFormDisplayVisualSize": {
     "message": "Visual size",
