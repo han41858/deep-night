@@ -1484,7 +1484,8 @@ def publish():
         plan["proofs"][issue] = {"pr": matches[0]["number"], "head": sha}
         plan["active"] = None
         write_plan(context["parent"], context["comment"], plan, f"PR #{matches[0]['number']} 검증 및 머지 대기")
-    summary(f"- PR #{matches[0]['number']} · 검증한 HEAD `{sha}`")
+    result_summary("PR 게시 완료 · 필수 CI 대기", "publish",
+                   reason=f"검증한 HEAD `{sha}`", state=state, pull_number=matches[0]["number"])
 
 
 def record_failure():

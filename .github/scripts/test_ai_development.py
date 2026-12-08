@@ -1,4 +1,5 @@
 from base64 import b64decode
+from contextlib import ExitStack
 from datetime import datetime, timezone
 import importlib.util
 from http.client import IncompleteRead
@@ -31,6 +32,31 @@ class PilotTests(unittest.TestCase):
                 self.assertIn(link, result)
             self.assertNotIn("다음 조치", result)
             self.assertTrue(result.endswith("검증 상세\n"))
+
+    def test_publish_writes_the_verified_pull_to_the_step_summary(self):
+        state = {"issue": "78", "branch": "ai/issue-78", "edits": ["src/a.js"],
+                 "sha": "base", "candidate_hash": "candidate", "validated": "candidate",
+                 "reviewed": "candidate", "review_count": 0,
+                 "request": {"title": "파비콘 개선", "developer": "codex"}}
+        pull = {"state": "open", "draft": False, "head": {"sha": "head"}, "number": 81}
+        with TemporaryDirectory() as directory, ExitStack() as stack:
+            path = Path(directory) / "summary.md"
+            env = {"GITHUB_STEP_SUMMARY": str(path), "GITHUB_RUN_ID": "1234", "GITHUB_RUN_ATTEMPT": "2"}
+            stack.enter_context(patch.dict(os.environ, env))
+            for name in ("attest", "check_request", "push_candidate", "record_agentopia"):
+                stack.enter_context(patch.object(pilot, name))
+            stack.enter_context(patch.object(pilot, "repository", return_value="han41858/deep-night"))
+            stack.enter_context(patch.object(pilot, "load_state", return_value=state))
+            stack.enter_context(patch.object(pilot, "remote_branch", return_value=""))
+            stack.enter_context(patch.object(pilot, "remote_prs", side_effect=[[], [pull]]))
+            stack.enter_context(patch.object(pilot, "api", return_value={"login": "bot", "id": 1}))
+            stack.enter_context(patch.object(pilot, "run", return_value=Mock(stdout="head")))
+            pilot.publish()
+            result = path.read_text(encoding="utf-8")
+        self.assertTrue(result.startswith("## 실행 결과 · PR 게시 완료"))
+        for expected in ("검증한 HEAD `head`", "/issues/78", "/pull/81", "/actions/runs/1234/attempts/2"):
+            self.assertIn(expected, result)
+        self.assertNotIn("다음 조치", result)
 
     def test_generated_pull_keeps_issue_open_and_distinguishes_verification(self):
         state = {"issue": "78", "edits": ["src/component/bookmarkTile/favicon.mjs"],
