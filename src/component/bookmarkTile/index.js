@@ -63,27 +63,6 @@ const BookmarkTile = function({
 
   if (preview) { this.element.bookmark.classList.add('bookmark-preview'); }
 
-  if (!preview) {
-    this.element.content.link.addEventListener('keydown', event => {
-      if (!state.get.current().bookmark.edit || state.get.current().search
-        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const offset = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
-      if (offset === undefined) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const { group: groupIndex, item } = bookmarkData.position.origin;
-      const items = bookmark.all[groupIndex]?.items;
-      const destination = item + offset;
-      if (items?.[item] !== bookmarkData.link || destination < 0 || destination >= items.length) return;
-
-      bookmarkData.position.destination.item = destination;
-      bookmark.item.mod.move(bookmarkData);
-      groupAndBookmark.render();
-      bookmark.tile.current.find(tile => tile.data.link === bookmarkData.link)?.element.content.link.focus();
-      data.save();
-    });
-  }
-
   if (!preview && bookmarkData.link.savedTabGroup) {
     let opening = false;
     this.element.content.link.addEventListener('click', async event => {
@@ -263,15 +242,9 @@ const BookmarkTile = function({
       link.draggable = false;
       link.setAttribute('role', 'group');
       link.setAttribute('aria-label', bookmarkData.link.display.name.text || bookmarkData.link.url);
-      if (canMove) {
-        link.setAttribute('aria-description', message.get('bookmarkTileControlReorder'));
-      } else {
-        link.removeAttribute('aria-description');
-      }
     } else {
       link.removeAttribute('role');
       link.removeAttribute('aria-label');
-      link.removeAttribute('aria-description');
       link.removeAttribute('draggable');
       link.setAttribute('href', hasUrl ? trimString(bookmarkData.link.url) : '#');
       if (!preview && !bookmarkData.link.savedTabGroup && state.get.current().bookmark.newTab) {
