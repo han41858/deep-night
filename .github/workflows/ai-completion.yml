@@ -12,6 +12,10 @@ on:
         description: 완료를 확인하거나 다시 시도할 자동 개발 PR 번호
         required: true
         type: number
+      preview_confirmed:
+        description: preview 라벨을 그대로 두고 프리뷰 확인 완료로 진행
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,4 +49,5 @@ jobs:
           GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
           AI_BASE_BRANCH: dev
           COMPLETION_PR: ${{ inputs.pull_request }}
+          PREVIEW_CONFIRMED: ${{ inputs.preview_confirmed }}
         run: python3 .github/scripts/ai-development.py complete

@@ -715,6 +715,9 @@ class PilotTests(unittest.TestCase):
                     pilot.completion_preview(90, {"labels": [{"name": pilot.DEVELOP}, {"name": pilot.PREVIEW}]})
                 events.assert_not_called()
                 api.assert_not_called()
+                # A maintainer's manual confirmation proceeds with the label still attached.
+                pilot.completion_preview(90, {"labels": [{"name": pilot.PREVIEW}]}, True)
+                events.assert_not_called()
             item = {"labels": [{"name": pilot.DEVELOP}]}
             with patch.object(pilot, "paginated", return_value=[other]), patch.object(pilot, "api") as api:
                 pilot.completion_preview(90, item)
@@ -739,6 +742,40 @@ class PilotTests(unittest.TestCase):
                 self.assertIsNone(pilot.completion_candidate("issues", dict(payload, action="labeled")))
                 self.assertIsNone(pilot.completion_candidate("issues", dict(payload, label={"name": pilot.STOP})))
                 prs.assert_not_called()
+
+    def test_only_a_manual_run_with_the_confirmation_input_overrides_the_preview_hold(self):
+        for event, value, expected in (("workflow_dispatch", "true", True), ("workflow_dispatch", "false", False),
+                                       ("workflow_dispatch", "", False), ("workflow_run", "true", False),
+                                       ("issues", "true", False)):
+            with self.subTest(event=event, value=value), TemporaryDirectory() as directory, ExitStack() as stack:
+                path = Path(directory) / "event.json"
+                path.write_text("{}", encoding="utf-8")
+                stack.enter_context(patch.dict(os.environ, {
+                    "GITHUB_REF": "refs/heads/dev", "GITHUB_EVENT_NAME": event,
+                    "GITHUB_EVENT_PATH": str(path), "PREVIEW_CONFIRMED": value}))
+                stack.enter_context(patch.object(pilot, "BASE", "dev"))
+                stack.enter_context(patch.object(pilot, "repository", return_value="owner/repo"))
+                stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, None)))
+                stack.enter_context(patch.object(pilot, "api", return_value={
+                    "number": 91, "state": "open", "draft": False, "merged": False, "base": {"ref": "dev"},
+                    "head": {"sha": "b" * 40, "ref": "ai/issue-90", "repo": {"id": int(pilot.REPOSITORY_ID)}}}))
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open"}))
+                stack.enter_context(patch.object(pilot, "completion_approval"))
+                stack.enter_context(patch.object(pilot, "completion_proof", return_value={
+                    "head": "b" * 40, "base": "a" * 40, "issueHash": pilot.fingerprint({}), "developer": "codex"}))
+                stack.enter_context(patch.object(pilot, "issue_body", return_value={}))
+                stack.enter_context(patch.object(pilot, "ci_matches_predecessor", return_value=True))
+                stack.enter_context(patch.object(pilot, "result_summary"))
+                # Stop at the hold so the test observes only the flag handed to it.
+                preview = stack.enter_context(patch.object(pilot, "completion_preview", side_effect=pilot.Waiting("hold")))
+                stack.enter_context(patch.object(pilot, "run"))
+                pilot.api.return_value = dict(pilot.api.return_value, workflow_runs=[{
+                    "status": "completed", "conclusion": "success",
+                    "pull_requests": [{"number": 91, "base": {"sha": "a" * 40}}]}])
+                with self.assertRaises(pilot.Waiting):
+                    pilot.complete_issue()
+                preview.assert_called_once()
+                self.assertIs(preview.call_args.args[2], expected)
 
     def test_completion_merges_then_closes_and_can_resume_after_merge(self):
         base, head, merged = "a" * 40, "b" * 40, "c" * 40
@@ -796,6 +833,7 @@ class PilotTests(unittest.TestCase):
                         self.assertEqual(methods, ["PATCH"] if already_merged else ["PUT", "PATCH"])
                         # The hold is checked on entry and again right before the merge request.
                         self.assertEqual(preview.call_count, 0 if already_merged else 2)
+                        self.assertTrue(all(call.args[2] is False for call in preview.call_args_list))
                         if not already_merged:
                             merge_args = commands.call_args_list[0].args
                             self.assertIn(f"sha={head}", merge_args)

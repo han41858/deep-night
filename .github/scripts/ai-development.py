@@ -1561,8 +1561,10 @@ def completion_approval(issue, item):
     raise Waiting("관리자 또는 유지보수자의 개발 승인을 확인할 수 없습니다.")
 
 
-def completion_preview(issue, item):
+def completion_preview(issue, item, confirmed=False):
     """Hold the merge while a maintainer still has to look at the published change."""
+    if confirmed:
+        return
     if PREVIEW in labels_for(item):
         raise Waiting(f"프리뷰 확인을 기다립니다. 확인한 뒤 `{PREVIEW}` 라벨을 제거하면 이어서 진행합니다.")
     events = paginated(f"repos/{repository()}/issues/{issue}/events?per_page=100")
@@ -1662,6 +1664,8 @@ def complete_issue():
     if not candidate:
         return
     number, event_head = candidate
+    # completion_candidate already limits manual runs to maintainers, so their confirmation replaces the label removal.
+    previewed = event == "workflow_dispatch" and os.environ.get("PREVIEW_CONFIRMED") == "true"
     pr_path = f"repos/{repo}/pulls/{number}"
     pr = api(pr_path)
     branch = re.fullmatch(r"ai/issue-([1-9][0-9]{0,8})", pr["head"]["ref"])
@@ -1690,7 +1694,7 @@ def complete_issue():
         if not any(request["number"] == number and request["base"].get("sha") == proof["base"]
                    for request in ci["pull_requests"]):
             raise Waiting("필수 CI가 검증한 기본 브랜치 커밋과 게시 기록이 다릅니다.")
-        completion_preview(issue, item)
+        completion_preview(issue, item, previewed)
         completion_sequence(issue, number, proof["head"])
         status = api(f"repos/{repo}/commits/{proof['head']}")
         if [parent["sha"] for parent in status["parents"]] != [proof["base"]]:
@@ -1705,7 +1709,7 @@ def complete_issue():
             raise Waiting("현재 PR에 변경 요청 리뷰가 남아 있습니다.")
         latest = issue_metadata(issue)
         completion_approval(issue, latest)
-        completion_preview(issue, latest)
+        completion_preview(issue, latest, previewed)
         if fingerprint(issue_body(issue)) != proof["issueHash"] or current_base() != proof["base"]:
             raise Waiting("머지 직전 이슈 또는 기본 브랜치가 변경됐습니다.")
         title, message = completion_commit_message(issue, request["title"], number, status, proof["developer"])
