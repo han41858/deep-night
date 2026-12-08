@@ -670,7 +670,7 @@ class PilotTests(unittest.TestCase):
     def test_completion_accepts_only_review_proof_for_current_head_from_actions(self):
         pr = {"number": 91, "head": {"sha": "a" * 40}}
         marker = {"status": "waiting_ci", "issue": 90, "pullNumber": 91,
-                  "head": "a" * 40, "base": "b" * 40, "issueHash": "c" * 64}
+                  "head": "a" * 40, "base": "b" * 40, "issueHash": "c" * 64, "developer": "codex"}
         body = "<!-- deep-night-ai-state:" + pilot.b64encode(json.dumps(marker).encode()).decode() + " -->"
         with patch.object(pilot, "repository", return_value="owner/repo"):
             with patch.object(pilot, "paginated", return_value=[{"user": {"id": 1}, "body": body}]):
@@ -712,8 +712,8 @@ class PilotTests(unittest.TestCase):
                   "merged": False, "mergeable_state": "clean", "created_at": "2026-12-08T01:00:00Z",
                   "base": {"ref": "dev"}, "head": {"sha": head, "ref": "ai/issue-90", "repo": {"id": repo_id}}}
         closed_pr = dict(opened, state="closed", merged=True, merge_commit_sha=merged)
-        request = {"title": "Task", "body": "", "developer": "codex"}
-        proof = {"head": head, "base": base, "issueHash": pilot.fingerprint(request)}
+        request = {"title": "🎨 북마크: 아이콘 정렬 개선", "body": "", "developer": "codex"}
+        proof = {"head": head, "base": base, "issueHash": pilot.fingerprint(request), "developer": "codex"}
         ci = {"head_sha": head, "head_branch": "ai/issue-90", "head_repository": {"id": repo_id},
               "event": "pull_request", "created_at": "2026-12-08T02:00:00Z", "status": "completed",
               "conclusion": "success", "pull_requests": [{"number": 91, "base": {"ref": "dev", "sha": base}}]}
@@ -746,7 +746,7 @@ class PilotTests(unittest.TestCase):
                         "workflow_runs": [dict(ci, conclusion="failure") if ci_failed else ci]
                     }]
                     if not already_merged and not ci_failed:
-                        responses.extend([{"parents": [{"sha": base}]}, closed_pr])
+                        responses.extend([{"parents": [{"sha": base}], "files": [{"filename": "src/bookmark.css"}]}, closed_pr])
                     responses.append({"parents": [{"sha": base}]})
                     stack.enter_context(patch.object(pilot, "api", side_effect=responses))
                     commands = stack.enter_context(patch.object(pilot, "run"))
@@ -759,8 +759,27 @@ class PilotTests(unittest.TestCase):
                         methods = [call.args[3] for call in commands.call_args_list]
                         self.assertEqual(methods, ["PATCH"] if already_merged else ["PUT", "PATCH"])
                         if not already_merged:
-                            self.assertIn(f"sha={head}", commands.call_args_list[0].args)
+                            merge_args = commands.call_args_list[0].args
+                            self.assertIn(f"sha={head}", merge_args)
+                            self.assertIn("commit_title=🎨 북마크: 아이콘 정렬 개선 (#91)", merge_args)
+                            message = next(arg for arg in merge_args if arg.startswith("commit_message="))
+                            self.assertIn("src/bookmark.css", message)
+                            self.assertIn("Refs #90", message)
+                            self.assertIn("Co-authored-by: Codex <noreply@openai.com>", message)
                         self.assertIn("state_reason=completed", commands.call_args_list[-1].args)
+
+    def test_mergeability_refresh_retries_and_stops_if_head_changes(self):
+        pr = {"head": {"sha": "reviewed"}, "base": {"ref": "dev"}, "state": "open",
+              "draft": False, "mergeable_state": "unknown"}
+        with patch.object(pilot, "BASE", "dev"), patch.object(pilot.time, "sleep") as sleep:
+            with patch.object(pilot, "api", side_effect=[
+                dict(pr, mergeable_state="blocked"), dict(pr, mergeable_state="clean")
+            ]):
+                pilot.wait_for_mergeability("pulls/91", pr, "reviewed")
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4])
+            with patch.object(pilot, "api", return_value=dict(pr, head={"sha": "new"}, mergeable_state="clean")):
+                with self.assertRaisesRegex(pilot.Waiting, "PR이 변경"):
+                    pilot.wait_for_mergeability("pulls/91", pr, "reviewed")
 
     def test_openai_json_mode_always_has_an_explicit_json_instruction(self):
         response = {"status": "completed", "output": [{"type": "message", "content": [

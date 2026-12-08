@@ -1512,6 +1512,7 @@ def completion_proof(issue, pr):
         if (isinstance(proof, dict) and proof.get("status") == "waiting_ci"
                 and proof.get("issue") == issue and proof.get("pullNumber") == pr["number"]
                 and proof.get("head") == pr["head"]["sha"]
+                and proof.get("developer") in {"codex", "claude"}
                 and re.fullmatch(r"[0-9a-f]{40}", str(proof.get("base", "")))
                 and re.fullmatch(r"[0-9a-f]{64}", str(proof.get("issueHash", "")))):
             return proof
@@ -1575,6 +1576,36 @@ def completion_sequence(issue, number, head):
             raise Waiting("순차 계획의 선행 PR 머지를 기다립니다.")
 
 
+def wait_for_mergeability(pr_path, pr, head):
+    for delay in (0, 2, 4, 8):
+        if delay:
+            time.sleep(delay)
+            pr = api(pr_path)
+        if (pr["head"]["sha"] != head or pr["base"]["ref"] != BASE
+                or pr["state"] != "open" or pr["draft"]):
+            raise Waiting("머지 가능 상태 확인 중 PR이 변경됐습니다.")
+        if pr.get("mergeable_state") == "clean":
+            return
+        if pr.get("mergeable_state") not in {None, "unknown", "blocked"}:
+            break
+    raise Waiting("GitHub에서 현재 PR의 머지 가능 상태를 확인하지 못했습니다.")
+
+
+def completion_commit_message(issue, title, number, commit, developer):
+    title = " ".join(title.split()).replace("#", "＃")
+    # Issue text must not introduce additional GitHub issue-closing links.
+    if re.search(r"https?://", title, re.I) or not re.match(r"^[^\x00-\x7f]+ [^:]+: \S", title):
+        title = f"🔧 AI 개발: 이슈 {issue} 변경 반영"
+    files = [file["filename"] for file in commit.get("files", [])
+             if re.fullmatch(r"[A-Za-z0-9_./@+-]+", file.get("filename", ""))]
+    changes = "\n".join(f"- `{path}`" for path in files[:8])
+    model = model_name(developer)
+    address = {"Codex": "noreply@openai.com", "Claude": "noreply@anthropic.com"}[model]
+    body = f"{title}\n\n{changes}\n\nRefs #{issue}\n\nCo-authored-by: {model} <{address}>"
+    suffix = f" (#{number})"
+    return title[:72 - len(suffix)].rstrip() + suffix, body
+
+
 def complete_issue():
     repo = repository()
     if BASE != "dev" or os.environ.get("GITHUB_REF") != "refs/heads/dev":
@@ -1599,7 +1630,8 @@ def complete_issue():
         return
     completion_approval(issue, item)
     proof = completion_proof(issue, pr)
-    if fingerprint(issue_body(issue)) != proof["issueHash"]:
+    request = issue_body(issue)
+    if fingerprint(request) != proof["issueHash"]:
         raise Waiting("이슈 내용 또는 개발 승인이 바뀌어 재검토가 필요합니다.")
     ci_runs = api(f"repos/{repo}/actions/workflows/cloud-sync-checks.yml/runs"
                   f"?head_sha={proof['head']}&event=pull_request&per_page=20")["workflow_runs"]
@@ -1616,18 +1648,21 @@ def complete_issue():
         status = api(f"repos/{repo}/commits/{proof['head']}")
         if [parent["sha"] for parent in status["parents"]] != [proof["base"]]:
             raise Waiting("게시 기록과 후보 커밋의 기준이 일치하지 않습니다.")
+        if current_base() != proof["base"]:
+            raise Waiting("dev가 갱신돼 재검증이 필요합니다.")
+        wait_for_mergeability(pr_path, pr, proof["head"])
         reviews = paginated(f"{pr_path}/reviews?per_page=100")
         decisions = {review["user"]["id"]: review["state"] for review in reviews
                      if review.get("user") and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}}
-        if (pr["mergeable_state"] != "clean" or "CHANGES_REQUESTED" in decisions.values()
-                or current_base() != proof["base"]):
-            raise Waiting("머지 조건이 충족되지 않았거나 dev가 갱신돼 재검증이 필요합니다.")
+        if "CHANGES_REQUESTED" in decisions.values():
+            raise Waiting("현재 PR에 변경 요청 리뷰가 남아 있습니다.")
         completion_approval(issue, issue_metadata(issue))
         if fingerprint(issue_body(issue)) != proof["issueHash"] or current_base() != proof["base"]:
             raise Waiting("머지 직전 이슈 또는 기본 브랜치가 변경됐습니다.")
+        title, message = completion_commit_message(issue, request["title"], number, status, proof["developer"])
         run("gh", "api", "--method", "PUT", f"{pr_path}/merge",
             "-f", "merge_method=squash", "-f", f"sha={proof['head']}",
-            "-f", f"commit_title={pr['title']} (#{number})")
+            "-f", f"commit_title={title}", "-f", f"commit_message={message}")
         pr = api(pr_path)
 
     if (not pr["merged"] or pr["base"]["ref"] != BASE or pr["head"]["sha"] != proof["head"]
@@ -1674,7 +1709,9 @@ if __name__ == "__main__":
         stages[sys.argv[1]]()
     except Waiting as error:
         result_summary("대기", sys.argv[1], reason=str(error))
-        if sys.argv[1] not in {"prepare", "complete"}:
+        if sys.argv[1] == "complete":
+            print(f"::notice title=자동 완료 대기::{str(error).replace('%', '%25').replace(chr(10), '%0A').replace(chr(13), '%0D')}")
+        elif sys.argv[1] != "prepare":
             sys.exit(str(error))
     except PilotError as error:
         if isinstance(error, ReviewError):
