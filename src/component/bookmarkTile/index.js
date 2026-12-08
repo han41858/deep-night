@@ -450,7 +450,11 @@ const BookmarkTile = function({
 
           case 'letter':
             if (isValidString(bookmarkData.link.display.visual.letter.text)) {
-              this.element.content.display.visual.visual.appendChild(this.element.content.display.visual.letter);
+              const letter = this.element.content.display.visual.letter;
+              const text = bookmarkData.link.display.visual.letter.text.trim();
+              letter.textContent = text;
+              letter.classList.toggle('bookmark-display-visual-emoji', /^(?:\p{RGI_Emoji})+$/v.test(text));
+              this.element.content.display.visual.visual.appendChild(letter);
               this.element.content.display.display.appendChild(this.element.content.display.visual.visual);
             }
             break;

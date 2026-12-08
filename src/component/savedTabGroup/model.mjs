@@ -1,4 +1,4 @@
-import { canOpenChromeGroup, canOpenChromeSplit, openChromeTabs } from '../groupArea/chromeGroup.mjs';
+import { canOpenChromeGroup, canOpenChromeSplit, canOpenChromeTabs, openChromeTabs } from '../groupArea/chromeGroup.mjs';
 
 const isWebUrl = value => {
   if (typeof value !== 'string') return false;
@@ -80,9 +80,10 @@ export async function openSavedTabGroup(browser, snapshot) {
       || unit.some(tab => !isWebUrl(tab?.url)))) {
     throw new Error('Saved group is invalid.');
   }
-  if (!canOpenChromeGroup(browser) || (units.some(unit => unit.length === 2) && !canOpenChromeSplit(browser))) {
+  if (!canOpenChromeTabs(browser) || (units.some(unit => unit.length === 2) && !canOpenChromeSplit(browser))) {
     throw new Error('Cannot restore saved group in this browser.');
   }
 
-  await openChromeTabs(browser, units.map(unit => unit.map(tab => tab.url)), { grouped: true, title });
+  // Chrome keeps every tab group it has seen, so reopening as a group would pile up saved copies.
+  await openChromeTabs(browser, units.map(unit => unit.map(tab => tab.url)), { grouped: false });
 }
