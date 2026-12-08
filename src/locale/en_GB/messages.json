@@ -2491,7 +2491,7 @@
     "description": "Button for bookmark group move up control."
   },
   "groupAreaControlSort": {
-    "message": "Drag group to reorder",
+    "message": "Drag to reorder this group, or use the Up and Down arrow keys.",
     "description": "Button for bookmark group drag to sort control."
   },
   "groupAreaControlDown": {
