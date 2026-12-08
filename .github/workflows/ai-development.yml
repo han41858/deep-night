@@ -15,7 +15,7 @@ on:
         required: true
         type: number
       paths:
-        description: 수정 승인 경로 (비워두면 Issue의 AI paths 사용)
+        description: 수정 경로 제한 (선택, 없으면 모델이 탐색)
         type: string
       confirm_plan:
         description: 순차 상위 Issue의 변경된 계획을 재확인
@@ -71,7 +71,7 @@ jobs:
       group: ai-development-${{ needs.route.outputs.key }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 28
     environment: ai-development
     permissions:
       actions: read
@@ -115,7 +115,7 @@ jobs:
           docker pull "$AI_NODE_IMAGE"
       - name: 승인된 모델로 수정안 생성
         if: steps.prepare.outputs.ready == 'true'
-        timeout-minutes: 11
+        timeout-minutes: 14
         env:
           GH_TOKEN: ${{ github.token }}
           AI_STATUS_TOKEN: ${{ github.token }}
