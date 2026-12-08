@@ -71,7 +71,7 @@ jobs:
       group: ai-development-${{ needs.route.outputs.key }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 28
+    timeout-minutes: 34
     environment: ai-development
     permissions:
       actions: read
@@ -115,7 +115,7 @@ jobs:
           docker pull "$AI_NODE_IMAGE"
       - name: 승인된 모델로 수정안 생성
         if: steps.prepare.outputs.ready == 'true'
-        timeout-minutes: 14
+        timeout-minutes: 20
         env:
           GH_TOKEN: ${{ github.token }}
           AI_STATUS_TOKEN: ${{ github.token }}
