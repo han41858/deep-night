@@ -1009,6 +1009,34 @@
   font-size: 0.65rem;
 }
 
+.bookmark-favicons-footer .bookmark-favicon-split {
+  position: relative;
+}
+
+.bookmark-favicons-footer .bookmark-favicon-split::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0;
+  inline-size: min(1px, 8%);
+  margin-inline: auto;
+  background-color: currentColor;
+  opacity: 0.35;
+}
+
+.bookmark-favicons-footer .bookmark-favicon-split img {
+  box-sizing: border-box;
+}
+
+.bookmark-favicons-footer .bookmark-favicon-split img:first-child {
+  padding-inline-end: min(2px, 10%);
+}
+
+.bookmark-favicons-footer .bookmark-favicon-split img + img {
+  border-inline-start: 0;
+  padding-inline-start: min(2px, 10%);
+}
+
 .bookmark-favicons-footer .bookmark-favicon-more {
   font-size: 1em;
 }
