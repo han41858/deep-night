@@ -1,5 +1,5 @@
 """Maintainer-approved AI development with bounded source inspection."""
-from base64 import b64encode
+from base64 import b64encode, b64decode
 from datetime import datetime, timedelta, timezone
 import difflib
 import hashlib
@@ -22,6 +22,9 @@ DEVELOP = "ai:develop"
 CLAUDE_DEVELOP = "ai:develop:claude"
 SEQUENTIAL = "ai:sequential"
 STOP = "ai:stop"
+AUTO_MERGE = "ai:auto-merge"
+CI_WORKFLOW_ID = 441101019
+ACTIONS_BOT_ID = 41898282
 MAX_SOURCE = 24_000
 MAX_FILE = 128_000
 MAX_APPROVED = 512_000
@@ -709,6 +712,8 @@ def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=
               "status": status, "developer": developer, "reviewer": reviewer}
     if pull_number is not None:
         record.update(pullNumber=pull_number, head=head)
+        if status == "waiting_ci" and state.get("sha") and state.get("issue_hash"):
+            record.update(base=state["sha"], issueHash=state["issue_hash"])
     marker = b64encode(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode()).decode()
     repo = repository()
     link = attempt_url(repo, run_id, attempt)
@@ -1488,6 +1493,167 @@ def publish():
                    reason=f"검증한 HEAD `{sha}`", state=state, pull_number=matches[0]["number"])
 
 
+def paginated(path):
+    result = run("gh", "api", "--paginate", "--slurp", path)
+    return [item for page in json.loads(result.stdout) for item in page]
+
+
+def completion_proof(issue, pr):
+    comments = paginated(f"repos/{repository()}/issues/{issue}/comments?per_page=100")
+    for comment in reversed(comments):
+        if (comment.get("user") or {}).get("id") != ACTIONS_BOT_ID:
+            continue
+        markers = re.findall(r"^<!-- deep-night-ai-state:([A-Za-z0-9+/=]+) -->$", comment["body"], re.M)
+        if len(markers) != 1:
+            continue
+        try:
+            proof = json.loads(b64decode(markers[0], validate=True))
+        except (ValueError, UnicodeError):
+            continue
+        if (isinstance(proof, dict) and proof.get("status") == "waiting_ci"
+                and proof.get("issue") == issue and proof.get("pullNumber") == pr["number"]
+                and proof.get("head") == pr["head"]["sha"]
+                and re.fullmatch(r"[0-9a-f]{40}", str(proof.get("base", "")))
+                and re.fullmatch(r"[0-9a-f]{64}", str(proof.get("issueHash", "")))):
+            return proof
+    raise Waiting("현재 PR HEAD에 대응하는 자동 검증·독립 리뷰 기록이 없습니다.")
+
+
+def completion_approval(issue, item):
+    labels = labels_for(item)
+    if developer_for(labels) is None or AUTO_MERGE not in labels:
+        raise Waiting("개발 승인 또는 자동 머지 승인을 기다립니다.")
+    events = paginated(f"repos/{repository()}/issues/{issue}/events?per_page=100")
+    for event in reversed(events):
+        if (event.get("label") or {}).get("name") != AUTO_MERGE:
+            continue
+        actor = (event.get("actor") or {}).get("login", "")
+        if (event.get("event") == "labeled" and re.fullmatch(r"[A-Za-z0-9-]{1,39}", actor)
+                and api(f"repos/{repository()}/collaborators/{actor}/permission")["permission"] in {"admin", "maintain"}):
+            return
+        break
+    raise Waiting("관리자 또는 유지보수자의 자동 머지 승인을 확인할 수 없습니다.")
+
+
+def completion_candidate(event, payload):
+    repo = repository()
+    if event == "workflow_run":
+        ci = payload["workflow_run"]
+        if (ci["workflow_id"] != CI_WORKFLOW_ID or ci["event"] != "pull_request"
+                or ci["conclusion"] != "success"
+                or str((ci.get("head_repository") or {}).get("id")) != REPOSITORY_ID
+                or not re.fullmatch(r"ai/issue-[1-9][0-9]{0,8}", ci["head_branch"])):
+            return None
+        prs = ci.get("pull_requests", [])
+        if len(prs) != 1 or prs[0]["base"]["ref"] != BASE:
+            return None
+        return prs[0]["number"], ci["head_sha"]
+
+    if event == "issues":
+        issue = payload["issue"]["number"]
+        matches = [pr for pr in remote_prs(f"ai/issue-{issue}") if pr["state"] == "open" or pr.get("merged_at")]
+        return (matches[0]["number"], None) if len(matches) == 1 else None
+
+    actor = os.environ.get("GITHUB_TRIGGERING_ACTOR") or os.environ["GITHUB_ACTOR"]
+    number = os.environ.get("AUTO_MERGE_PR", "")
+    if (event != "workflow_dispatch" or not re.fullmatch(r"[1-9][0-9]{0,8}", number)
+            or not re.fullmatch(r"[A-Za-z0-9-]{1,39}", actor)
+            or api(f"repos/{repo}/collaborators/{actor}/permission")["permission"] not in {"admin", "maintain"}):
+        raise PilotError("관리자 또는 유지보수자가 유효한 PR 번호로 실행해야 합니다.")
+    return int(number), None
+
+
+def completion_sequence(issue, number, head):
+    parent = issue_parent(issue)
+    if not parent or SEQUENTIAL not in labels_for(issue_metadata(parent)):
+        return
+    sequence_parent(parent)
+    order, dependencies, _ = sequence_topology(parent)
+    _, plan = read_plan(parent, api("user")["id"])
+    if (not plan or issue not in order or plan["order"] != order or plan["dependencies"] != dependencies
+            or plan["proofs"].get(str(issue)) != {"pr": number, "head": head}):
+        raise Waiting("현재 순차 계획에 등록된 PR과 HEAD를 확인할 수 없습니다.")
+    for earlier in order[:order.index(issue)]:
+        proof = plan["proofs"].get(str(earlier))
+        if not proof or not predecessor_complete(earlier, proof):
+            raise Waiting("순차 계획의 선행 PR 머지를 기다립니다.")
+
+
+def complete_issue():
+    repo = repository()
+    if BASE != "dev" or os.environ.get("GITHUB_REF") != "refs/heads/dev":
+        raise Waiting("자동 머지는 기본 브랜치 dev에서만 실행합니다.")
+    event = os.environ["GITHUB_EVENT_NAME"]
+    payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    candidate = completion_candidate(event, payload)
+    if not candidate:
+        return
+    number, event_head = candidate
+    pr_path = f"repos/{repo}/pulls/{number}"
+    pr = api(pr_path)
+    branch = re.fullmatch(r"ai/issue-([1-9][0-9]{0,8})", pr["head"]["ref"])
+    if (not branch or pr["base"]["ref"] != BASE or pr["draft"]
+            or str((pr["head"].get("repo") or {}).get("id")) != REPOSITORY_ID
+            or not (pr["merged"] or pr["state"] == "open")
+            or (event_head and event_head != pr["head"]["sha"])):
+        raise Waiting("현재 기본 브랜치의 검증된 자동 개발 PR이 아닙니다.")
+    issue = int(branch[1])
+    item = issue_metadata(issue)
+    if item["state"] == "closed" and item.get("state_reason") == "completed" and pr["merged"]:
+        return
+    completion_approval(issue, item)
+    proof = completion_proof(issue, pr)
+    if fingerprint(issue_body(issue)) != proof["issueHash"]:
+        raise Waiting("이슈 내용 또는 개발 승인이 바뀌어 재검토가 필요합니다.")
+    ci_runs = api(f"repos/{repo}/actions/workflows/cloud-sync-checks.yml/runs"
+                  f"?head_sha={proof['head']}&event=pull_request&per_page=20")["workflow_runs"]
+    ci = next((entry for entry in ci_runs if ci_matches_predecessor(
+        entry, pr, {"head": proof["head"], "pr": number})), None)
+    if not ci or ci["status"] != "completed" or ci["conclusion"] != "success":
+        raise Waiting("현재 HEAD의 필수 CI 성공을 기다립니다.")
+
+    if not pr["merged"]:
+        if not any(request["number"] == number and request["base"].get("sha") == proof["base"]
+                   for request in ci["pull_requests"]):
+            raise Waiting("필수 CI가 검증한 기본 브랜치 커밋과 게시 기록이 다릅니다.")
+        completion_sequence(issue, number, proof["head"])
+        status = api(f"repos/{repo}/commits/{proof['head']}")
+        if [parent["sha"] for parent in status["parents"]] != [proof["base"]]:
+            raise Waiting("게시 기록과 후보 커밋의 기준이 일치하지 않습니다.")
+        reviews = paginated(f"{pr_path}/reviews?per_page=100")
+        decisions = {review["user"]["id"]: review["state"] for review in reviews
+                     if review.get("user") and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}}
+        if (pr["mergeable_state"] != "clean" or "CHANGES_REQUESTED" in decisions.values()
+                or current_base() != proof["base"]):
+            raise Waiting("머지 조건이 충족되지 않았거나 dev가 갱신돼 재검증이 필요합니다.")
+        completion_approval(issue, issue_metadata(issue))
+        if fingerprint(issue_body(issue)) != proof["issueHash"] or current_base() != proof["base"]:
+            raise Waiting("머지 직전 이슈 또는 기본 브랜치가 변경됐습니다.")
+        run("gh", "api", "--method", "PUT", f"{pr_path}/merge",
+            "-f", "merge_method=squash", "-f", f"sha={proof['head']}",
+            "-f", f"commit_title={pr['title']} (#{number})")
+        pr = api(pr_path)
+
+    if (not pr["merged"] or pr["base"]["ref"] != BASE or pr["head"]["sha"] != proof["head"]
+            or not re.fullmatch(r"[0-9a-f]{40}", pr.get("merge_commit_sha") or "")):
+        raise PilotError("검증한 HEAD가 dev에 머지됐는지 확인할 수 없습니다.")
+    merge = api(f"repos/{repo}/commits/{pr['merge_commit_sha']}")
+    if merge["parents"][0]["sha"] != proof["base"]:
+        raise Waiting("머지 커밋의 기준이 검증한 기준과 다릅니다. 이슈 종료 전 확인이 필요합니다.")
+    item = issue_metadata(issue)
+    if item["state"] != "closed":
+        completion_approval(issue, item)
+        if fingerprint(issue_body(issue)) != proof["issueHash"]:
+            raise Waiting("머지 뒤 이슈 내용이 달라졌습니다. 종료 전 확인이 필요합니다.")
+        run("gh", "api", "--method", "PATCH", f"repos/{repo}/issues/{issue}",
+            "-f", "state=closed", "-f", "state_reason=completed")
+        item = issue_metadata(issue)
+    if item["state"] != "closed" or item.get("state_reason") != "completed":
+        raise PilotError("머지 후 이슈가 완료로 닫혔는지 확인할 수 없습니다.")
+    result_summary("머지 및 이슈 완료 확인", "complete", state={"issue": issue}, pull_number=number,
+                   reason=f"dev 머지 커밋 `{pr['merge_commit_sha']}`")
+
+
 def record_failure():
     record_agentopia_failure()
     if not STATE_FILE.exists():
@@ -1506,12 +1672,13 @@ def record_failure():
 if __name__ == "__main__":
     stages = {"route": route, "prepare": prepare, "check-model-settings": check_model_settings,
               "develop": develop, "validate": validate,
-              "review": review, "publish": publish, "record-failure": record_failure}
+              "review": review, "publish": publish, "record-failure": record_failure,
+              "complete": complete_issue}
     try:
         stages[sys.argv[1]]()
     except Waiting as error:
         result_summary("대기", sys.argv[1], reason=str(error))
-        if sys.argv[1] != "prepare":
+        if sys.argv[1] not in {"prepare", "complete"}:
             sys.exit(str(error))
     except PilotError as error:
         if isinstance(error, ReviewError):

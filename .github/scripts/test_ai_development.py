@@ -667,6 +667,93 @@ class PilotTests(unittest.TestCase):
                     pilot.route()
                     outputs.assert_called_once_with(run="true", issue="42", parent=40, key=40)
 
+    def test_completion_accepts_only_review_proof_for_current_head_from_actions(self):
+        pr = {"number": 91, "head": {"sha": "a" * 40}}
+        marker = {"status": "waiting_ci", "issue": 90, "pullNumber": 91,
+                  "head": "a" * 40, "base": "b" * 40, "issueHash": "c" * 64}
+        body = "<!-- deep-night-ai-state:" + pilot.b64encode(json.dumps(marker).encode()).decode() + " -->"
+        with patch.object(pilot, "repository", return_value="owner/repo"):
+            with patch.object(pilot, "paginated", return_value=[{"user": {"id": 1}, "body": body}]):
+                with self.assertRaises(pilot.Waiting):
+                    pilot.completion_proof(90, pr)
+            with patch.object(pilot, "paginated", return_value=[{
+                "user": {"id": pilot.ACTIONS_BOT_ID}, "body": body
+            }]):
+                self.assertEqual(pilot.completion_proof(90, pr), marker)
+                with self.assertRaises(pilot.Waiting):
+                    pilot.completion_proof(90, {"number": 91, "head": {"sha": "d" * 40}})
+
+    def test_completion_requires_latest_merge_label_from_maintainer(self):
+        item = {"labels": [{"name": pilot.DEVELOP}, {"name": pilot.AUTO_MERGE}]}
+        event = {"event": "labeled", "label": {"name": pilot.AUTO_MERGE}, "actor": {"login": "maintainer"}}
+        with patch.object(pilot, "repository", return_value="owner/repo"):
+            with patch.object(pilot, "paginated", return_value=[event]):
+                with patch.object(pilot, "api", return_value={"permission": "maintain"}):
+                    pilot.completion_approval(90, item)
+                with patch.object(pilot, "api", return_value={"permission": "triage"}):
+                    with self.assertRaises(pilot.Waiting):
+                        pilot.completion_approval(90, item)
+            item["labels"].append({"name": pilot.STOP})
+            with self.assertRaises(pilot.Waiting):
+                pilot.completion_approval(90, item)
+
+    def test_completion_merges_then_closes_and_can_resume_after_merge(self):
+        base, head, merged = "a" * 40, "b" * 40, "c" * 40
+        repo_id = int(pilot.REPOSITORY_ID)
+        opened = {"number": 91, "title": "AI change", "state": "open", "draft": False,
+                  "merged": False, "mergeable_state": "clean", "created_at": "2026-12-08T01:00:00Z",
+                  "base": {"ref": "dev"}, "head": {"sha": head, "ref": "ai/issue-90", "repo": {"id": repo_id}}}
+        closed_pr = dict(opened, state="closed", merged=True, merge_commit_sha=merged)
+        request = {"title": "Task", "body": "", "developer": "codex"}
+        proof = {"head": head, "base": base, "issueHash": pilot.fingerprint(request)}
+        ci = {"head_sha": head, "head_branch": "ai/issue-90", "head_repository": {"id": repo_id},
+              "event": "pull_request", "created_at": "2026-12-08T02:00:00Z", "status": "completed",
+              "conclusion": "success", "pull_requests": [{"number": 91, "base": {"ref": "dev", "sha": base}}]}
+        for already_merged, stale, ci_failed in (
+            (False, False, False), (True, False, False), (False, True, False), (False, False, True)
+        ):
+            with self.subTest(already_merged=already_merged, stale=stale, ci_failed=ci_failed):
+                with TemporaryDirectory() as directory, ExitStack() as stack:
+                    path = Path(directory) / "event.json"
+                    path.write_text("{}", encoding="utf-8")
+                    stack.enter_context(patch.dict(os.environ, {
+                        "GITHUB_REF": "refs/heads/dev", "GITHUB_EVENT_NAME": "workflow_dispatch",
+                        "GITHUB_EVENT_PATH": str(path),
+                    }))
+                    stack.enter_context(patch.object(pilot, "BASE", "dev"))
+                    stack.enter_context(patch.object(pilot, "repository", return_value="owner/repo"))
+                    stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, head)))
+                    stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
+                    stack.enter_context(patch.object(pilot, "completion_approval"))
+                    stack.enter_context(patch.object(pilot, "completion_sequence"))
+                    stack.enter_context(patch.object(pilot, "paginated", return_value=[]))
+                    stack.enter_context(patch.object(pilot, "issue_body", return_value=request))
+                    stack.enter_context(patch.object(pilot, "current_base", return_value=merged if stale else base))
+                    stack.enter_context(patch.object(pilot, "result_summary"))
+                    snapshots = [{"state": "open"}, {"state": "open"}, {"state": "closed", "state_reason": "completed"}]
+                    if not already_merged:
+                        snapshots.insert(1, {"state": "open"})
+                    stack.enter_context(patch.object(pilot, "issue_metadata", side_effect=snapshots))
+                    responses = [closed_pr if already_merged else opened, {
+                        "workflow_runs": [dict(ci, conclusion="failure") if ci_failed else ci]
+                    }]
+                    if not already_merged and not ci_failed:
+                        responses.extend([{"parents": [{"sha": base}]}, closed_pr])
+                    responses.append({"parents": [{"sha": base}]})
+                    stack.enter_context(patch.object(pilot, "api", side_effect=responses))
+                    commands = stack.enter_context(patch.object(pilot, "run"))
+                    if stale or ci_failed:
+                        with self.assertRaises(pilot.Waiting):
+                            pilot.complete_issue()
+                        commands.assert_not_called()
+                    else:
+                        pilot.complete_issue()
+                        methods = [call.args[3] for call in commands.call_args_list]
+                        self.assertEqual(methods, ["PATCH"] if already_merged else ["PUT", "PATCH"])
+                        if not already_merged:
+                            self.assertIn(f"sha={head}", commands.call_args_list[0].args)
+                        self.assertIn("state_reason=completed", commands.call_args_list[-1].args)
+
     def test_openai_json_mode_always_has_an_explicit_json_instruction(self):
         response = {"status": "completed", "output": [{"type": "message", "content": [
             {"type": "output_text", "text": '{"decision":"approve"}'},
