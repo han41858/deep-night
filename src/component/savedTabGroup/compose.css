@@ -42,3 +42,13 @@
   cursor: default;
   opacity: 0.5;
 }
+
+.compose-tab-dragging {
+  opacity: 0.5;
+}
+
+.compose-tab-drop-target {
+  outline: 2px dashed hsla(var(--theme-primary-text-020), 0.55);
+  outline-offset: -2px;
+  background-color: hsla(var(--theme-primary-text-020), 0.08);
+}
