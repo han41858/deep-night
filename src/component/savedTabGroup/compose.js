@@ -4,6 +4,7 @@ import { message } from '../message';
 import { Modal } from '../modal';
 import { canOpenChromeSplit, canOpenChromeTabs } from '../groupArea/chromeGroup.mjs';
 import { composeTabGroup, composeTabGroupPreview, openSavedTabGroup } from './model.mjs';
+import { createTabRowReorder } from './reorder.mjs';
 import './compose.css';
 
 function button(parent, key, func, disabled = false) {
@@ -20,7 +21,6 @@ export function createTabGroupEditor(browser, initial) {
   const splitSupported = Boolean(initial) || canOpenChromeSplit(browser);
   let title = initial?.title ?? '';
   let onChange;
-  let draggedIndex;
 
   function notifyChange() {
     if (onChange) onChange(composeTabGroupPreview(title, units));
@@ -43,14 +43,11 @@ export function createTabGroupEditor(browser, initial) {
     return field;
   }
 
-  function move(from, to) {
-    if (from === undefined || from === to || to < 0 || to >= units.length) return;
-    const [unit] = units.splice(from, 1);
-    units.splice(to, 0, unit);
-    render(to, true);
-  }
+  const bindReorder = createTabRowReorder(units, render, index => {
+    rows.children[index].querySelector('.compose-tab-drag-handle').focus();
+  });
 
-  function render(focusIndex, focusHandle = false) {
+  function render(focusIndex) {
     rows.replaceChildren();
     units.forEach((unit, index) => {
       const row = document.createElement('fieldset');
@@ -61,29 +58,8 @@ export function createTabGroupEditor(browser, initial) {
       handle.type = 'button';
       handle.className = 'compose-tab-drag-handle';
       handle.textContent = '⠿';
-      handle.draggable = units.length > 1;
-      handle.disabled = units.length < 2;
       handle.setAttribute('aria-label', `${message.get('composeTabReorder')} ${index + 1}`);
-      handle.addEventListener('dragstart', event => {
-        draggedIndex = index;
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('application/x-deepnight-tab-row', String(index));
-      });
-      // The row may be detached after a successful drop, so reset at the source too.
-      handle.addEventListener('dragend', () => { draggedIndex = undefined; });
-
-      row.addEventListener('dragover', event => {
-        if (draggedIndex === undefined) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'move';
-      });
-      row.addEventListener('drop', event => {
-        if (draggedIndex === undefined) return;
-        event.preventDefault();
-        const from = draggedIndex;
-        draggedIndex = undefined;
-        move(from, index);
-      });
+      bindReorder(row, handle, index);
 
       legend.append(handle, String(index + 1));
       row.append(legend);
@@ -118,7 +94,7 @@ export function createTabGroupEditor(browser, initial) {
       }
       row.append(actions);
       rows.append(row);
-      if (focusIndex === index) (focusHandle ? handle : fields[0]).focus();
+      if (focusIndex === index) fields[0].focus();
     });
     notifyChange();
   }
