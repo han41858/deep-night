@@ -277,6 +277,7 @@ group.sort = {
     group.sort.sortable = Sortable.create(list, {
       handle: '.group-control-sort',
       ghostClass: 'group-sort-placeholder',
+      dragClass: 'group-sort-dragging',
       animation: 180,
       easing: 'ease-out',
       onStart: ({ item }) => {
