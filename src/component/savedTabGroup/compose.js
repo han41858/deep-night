@@ -86,7 +86,10 @@ export function createTabGroupEditor(browser, initial) {
   let title = initial?.title ?? '';
   input(content, 'composeTabTitle', title, value => { title = value; });
   content.append(rows);
-  button(content, 'composeTabAdd', () => { units.push(['']); render(units.length - 1); });
+  button(content, 'composeTabAdd', () => {
+    units.push(['']);
+    render(units.length - 1);
+  }).classList.add('compose-tab-add');
   render();
   return { content, snapshot: () => composeTabGroup(title, units) };
 }
