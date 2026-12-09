@@ -103,6 +103,7 @@ const BookmarkTile = function({
     const originalGroup = newBookmarkData.link.savedTabGroup;
     const editor = originalGroup ? createTabGroupEditor(globalThis.chrome, originalGroup) : null;
     const bookmarkForm = new BookmarkForm({ bookmarkData: newBookmarkData, tabGroupEditor: editor?.content });
+    editor?.onChange(draft => bookmarkForm.preview.update.tabGroup(draft));
     const status = node('p|role:status');
     status.hidden = true;
 

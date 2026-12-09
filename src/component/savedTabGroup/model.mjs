@@ -23,6 +23,15 @@ export function composeTabGroup(title, units) {
   return { title: title.trim(), units: urls.map(unit => unit.map(url => ({ url }))) };
 }
 
+export function composeTabGroupPreview(title, units) {
+  const previewUnits = units.map(unit => unit
+    .map(url => url.trim())
+    .filter(isWebUrl)
+    .map(url => ({ url })))
+    .filter(unit => unit.length > 0);
+  return { title: title.trim(), units: previewUnits };
+}
+
 export function canSaveTabGroup(browser) {
   return canOpenChromeGroup(browser)
     && canOpenChromeSplit(browser)
