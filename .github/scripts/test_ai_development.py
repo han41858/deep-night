@@ -617,6 +617,47 @@ class PilotTests(unittest.TestCase):
                 if calls == 4:
                     self.assertIn(["needed"], [item["lines"] for item in context["inspection_results"]])
 
+    def test_final_development_search_returns_source_instead_of_only_a_line_number(self):
+        path = "src/example.js"
+        files = {path: "top\nuseful anchor\nend\n"}
+        repeated = {"status": "inspect", "requests": [{"path": path, "op": "read", "start": 1, "end": 1}]}
+        final_search = {"status": "inspect", "requests": [{"path": path, "op": "search", "text": "useful anchor"}]}
+        complete = {"status": "completed", "edits": []}
+        with patch.object(pilot, "ask_model", side_effect=[repeated, repeated, final_search, complete]) as ask:
+            result, context = pilot.explore("claude", "development", "Rules.", {}, files, 100, Mock())
+        self.assertEqual(result, complete)
+        self.assertEqual(ask.call_count, 4)
+        self.assertEqual(len(context["inspection_results"]), 2)
+        self.assertEqual(context["inspection_results"][-1]["matches"], [2])
+        self.assertIn("useful anchor", context["inspection_results"][-1]["lines"])
+
+    def test_development_repairs_invalid_json_once_but_does_not_retry_a_refusal(self):
+        files = {"src/a.js": "anchor"}
+        complete = {"status": "completed", "edits": []}
+        invalid = pilot.ModelResultError("Invalid JSON.", code="model_invalid_json")
+        with patch.object(pilot, "ask_model", side_effect=[invalid, complete]) as ask:
+            recheck = Mock()
+            self.assertEqual(pilot.explore("claude", "development", "Rules.", {}, files, 100, recheck)[0], complete)
+            self.assertEqual(recheck.call_count, 2)
+            self.assertIn("short, unique anchors", ask.call_args.args[2])
+        for error, calls in (
+                (pilot.ModelResultError("Refused.", code="model_incomplete"), 1),
+                (pilot.ModelResultError("Too long.", code="model_output_limit"), 2)):
+            with self.subTest(code=error.code), patch.object(pilot, "ask_model", side_effect=error) as ask:
+                with self.assertRaises(pilot.ModelResultError):
+                    pilot.explore("claude", "development", "Rules.", {}, files, 100, Mock())
+                self.assertEqual(ask.call_count, calls)
+
+    def test_unique_search_context_uses_the_same_byte_budget(self):
+        files = {"src/a.js": "12345\nneedle\nend"}
+        queries = [{"path": "src/a.js", "op": "search", "text": "needle"},
+                   {"path": ".github/workflows/ci.yml", "op": "search", "text": "needle"}]
+        first, protected = pilot.inspect_sources(queries, files, 13, search_context=True)
+        self.assertEqual(first["matches"], [2])
+        self.assertEqual(first["lines"], ["12345", "needle"])
+        self.assertTrue(first["limited"])
+        self.assertIn("error", protected)
+
     def test_isolated_check_exposes_only_fixed_diagnostics(self):
         command = [sys.executable, "-c", "print('private candidate output: ERR_ASSERTION'); raise SystemExit(1)"]
         self.assertEqual(pilot.isolated_check(command), (1, "test assertion failed"))

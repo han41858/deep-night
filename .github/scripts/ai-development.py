@@ -80,7 +80,9 @@ class ProviderConfigError(PilotError):
 
 
 class ModelResultError(PilotError):
-    code = "model_result"
+    def __init__(self, message, *, code="model_result"):
+        super().__init__(message)
+        self.code = code
 
 
 class ValidationError(PilotError):
@@ -943,9 +945,9 @@ def decode(text):
     try:
         result = json.loads(text)
     except (ValueError, TypeError):
-        raise ModelResultError("The model did not return a complete JSON result.") from None
+        raise ModelResultError("The model did not return a complete JSON result.", code="model_invalid_json") from None
     if not isinstance(result, dict):
-        raise ModelResultError("Invalid structured result.")
+        raise ModelResultError("Invalid structured result.", code="model_invalid_json")
     return result
 
 
@@ -997,11 +999,17 @@ def claude_result(data, title):
     ] if isinstance(blocks, list) else []
     model_diagnostic(f"{title}: 종료 상태 `{stop}`, 텍스트 블록 {len(parts)}개")
     if stop != "end_turn" or not parts:
-        raise ModelResultError(f"{title} did not finish its structured response (stop: {stop}, text blocks: {len(parts)}).")
+        raise ModelResultError(
+            f"{title} did not finish its structured response (stop: {stop}, text blocks: {len(parts)}).",
+            code="model_output_limit" if stop == "max_tokens" else "model_incomplete",
+        )
     try:
         return decode("".join(parts))
     except PilotError:
-        raise ModelResultError(f"{title} returned invalid structured JSON (text blocks: {len(parts)}).") from None
+        raise ModelResultError(
+            f"{title} returned invalid structured JSON (text blocks: {len(parts)}).",
+            code="model_invalid_json",
+        ) from None
 
 
 def codex_result(data, title):
@@ -1025,7 +1033,9 @@ def codex_result(data, title):
     model_diagnostic(f"{title}: 종료 상태 `{status}`, 미완료 사유 `{reason}`, 텍스트 블록 {len(parts)}개, 거절 {refusals}개")
     if status != "completed" or not parts:
         raise ModelResultError(f"{title} did not finish its structured response (status: {status}, reason: {reason}, "
-                         f"text blocks: {len(parts)}, refusals: {refusals}).")
+                         f"text blocks: {len(parts)}, refusals: {refusals}).",
+                         code="model_output_limit" if reason == "max_output_tokens" and not refusals
+                         else "model_incomplete")
     return decode("".join(parts))
 
 
@@ -1060,7 +1070,7 @@ def model_name(provider):
     return {"codex": "Codex", "claude": "Claude"}[provider]
 
 
-def inspect_sources(requests, files, budget):
+def inspect_sources(requests, files, budget, *, search_context=False):
     if not isinstance(requests, list) or not 1 <= len(requests) <= 6:
         return [{"error": "Request between 1 and 6 inspections."}]
     results = []
@@ -1070,19 +1080,25 @@ def inspect_sources(requests, files, budget):
             results.append({"error": "Only listed paths can be inspected."})
             continue
         lines = files[path].splitlines()
-        if query.get("op") == "search":
+        operation = query.get("op")
+        matches = None
+        if operation == "search":
             needle = query.get("text")
             if not isinstance(needle, str) or not 1 <= len(needle) <= 200 or "\n" in needle:
                 results.append({"path": path, "error": "Use a single literal search term (1–200 characters)."})
                 continue
             matches = [index for index, line in enumerate(lines, 1) if needle in line]
-            results.append({"path": path, "matches": matches[:30], "more": len(matches) > 30})
-            continue
-        start = query.get("start")
-        if query.get("op") != "read" or type(start) is not int or not 1 <= start <= len(lines):
+            if not search_context or len(matches) != 1:
+                results.append({"path": path, "matches": matches[:30], "more": len(matches) > 30})
+                continue
+            # A unique result already identifies the source needed for the edit.
+            start, stop = max(1, matches[0] - 8), matches[0] + 8
+        else:
+            start = query.get("start")
+            stop = query.get("end", start + 79) if type(start) is int else None
+        if operation not in {"read", "search"} or type(start) is not int or not 1 <= start <= len(lines):
             results.append({"path": path, "error": "Read requires a valid 1-based start line."})
             continue
-        stop = query.get("end", start + 79)
         if type(stop) is not int or stop < start:
             results.append({"path": path, "error": "Read end must be an integer at or after start."})
             continue
@@ -1103,6 +1119,7 @@ def inspect_sources(requests, files, budget):
             excerpt.append(line)
             next_line += 1
         results.append({"path": path, "start": start, "lines": excerpt, **note,
+                        **({"matches": matches} if matches is not None else {}),
                         "next": next_line if next_line <= len(lines) else None,
                         "limited": bool(note) or end < min(stop, len(lines))})
     return results
@@ -1128,6 +1145,25 @@ def explore(provider, role, instructions, content, files, output_limit, recheck,
     catalog = {path: len(text.splitlines()) for path, text in files.items()}
     evidence = list(initial_evidence)
     context = {"file_line_counts": catalog, "inspection_results": evidence}
+    development = role == "development"
+    repaired_response = False
+
+    def submit(options):
+        nonlocal repaired_response
+        recheck()
+        try:
+            return ask_model(provider, role, instructions + options, {**content, **context}, output_limit)
+        except ModelResultError as error:
+            if not development or repaired_response or error.code not in {"model_output_limit", "model_invalid_json"}:
+                raise
+            repaired_response = True
+            model_diagnostic(f"development: {error.code}, 응답 형식 교정 1회")
+            recheck()
+            return ask_model(provider, role, instructions + options + (
+                " The prior response was unusable. Return one complete JSON object. "
+                "Use short, unique anchors and keep the full set of edits concise."
+            ), {**content, **context}, output_limit)
+
     for attempt in range(3):
         can_inspect = attempt < 2
         options = (
@@ -1136,36 +1172,35 @@ def explore(provider, role, instructions, content, files, output_limit, recheck,
             if can_inspect else " Inspection is finished. Submit the final result now from the inspection results; "
             "request human review only under the rules above."
         )
-        if role == "development" and not can_inspect:
-            options += (
-                " If the only missing evidence is a specific source range or symbol in the listed files, "
-                "you may return {status: in_progress, requests: [...]} to request one final targeted lookup."
-            )
-        recheck()
+        if development:
+            if can_inspect:
+                options += " A unique search match includes nearby source lines within the same read budget."
+            else:
+                options += (
+                    " If only a specific source range or symbol is missing, return "
+                    "{status: in_progress, requests: [...]} for one final targeted lookup."
+                )
         model_diagnostic(f"{role}: 탐색·제출 {attempt + 1}/3회차, 누적 조회 결과 {len(evidence)}개")
-        result = ask_model(provider, role, instructions + options, {
-            **content, **context,
-        }, output_limit)
-        if role == "development" and not can_inspect and result.get("status") == "in_progress":
-            requests = result.get("requests")
-            recovery = inspect_sources(requests, files, INSPECTION_BYTES)
-            if any((item.get("lines") or item.get("matches")) and item not in evidence for item in recovery):
-                evidence.extend(recovery)
-                recheck()
+        result = submit(options)
+        if development and not can_inspect and result.get("status") in ("inspect", "in_progress"):
+            recovery = inspect_sources(result.get("requests"), files, INSPECTION_BYTES, search_context=True)
+            if any(item.get("lines") and item not in evidence for item in recovery):
+                evidence.extend(item for item in recovery if item not in evidence)
                 model_diagnostic("development: 문맥 보완 후 최종 제출 1회")
-                result = ask_model(provider, role, instructions + " Submit the final result now.",
-                                   {**content, **context}, output_limit)
-            if result.get("status") == "in_progress":
-                error = ModelResultError("Development still lacks evidence after the targeted lookup.")
-                error.code = "insufficient_context"
-                raise error
+                result = submit(" Submit the final result now.")
+            if result.get("status") in ("inspect", "in_progress"):
+                raise ModelResultError("Development still lacks evidence after the targeted lookup.",
+                                       code="insufficient_context")
             return result, context
         if result.get("status") != "inspect":
             return result, context
         if can_inspect:
-            # Bound evidence independently of the size of an approved file.
-            evidence.extend(inspect_sources(result.get("requests"), files, INSPECTION_BYTES))
-    raise ModelResultError(f"{role} did not submit a result within the inspection budget.")
+            for item in inspect_sources(result.get("requests"), files, INSPECTION_BYTES,
+                                        search_context=development):
+                if item not in evidence:
+                    evidence.append(item)
+    raise ModelResultError(f"{role} did not submit a result within the inspection budget.",
+                           code="model_inspection_limit")
 
 
 class EditError(PilotError):
@@ -1881,7 +1916,7 @@ if __name__ == "__main__":
         result = "유지보수자 확인 필요" if (error.code in NEEDS_HUMAN_REASONS
                                                or isinstance(error, ReviewError) and error.terminal == "needs_human") else "실패"
         result_summary(result, stage, reason=f"{error.code} · {error}", action=retry)
-        if stage == "prepare" or isinstance(error, PublishingTokenError):
+        if stage == "prepare" or isinstance(error, (PublishingTokenError, ModelResultError)):
             # Escape annotation syntax. Messages may reference approved Issue paths;
             # raw command output and credentials are never included here.
             message = str(error).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
