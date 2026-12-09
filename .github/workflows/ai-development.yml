@@ -86,7 +86,9 @@ jobs:
       - name: Issue 승인 및 게시 자격 확인
         id: prepare
         env:
-          GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
+          # A sequential run also updates its coordinator record during prepare.
+          GH_TOKEN: ${{ needs.route.outputs.parent != '' && secrets.AI_GITHUB_TOKEN || github.token }}
+          AI_PREPARE_PUBLISH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ needs.route.outputs.issue }}
           PARENT_NUMBER: ${{ needs.route.outputs.parent }}
           APPROVED_PATHS: ${{ inputs.paths }}

@@ -19,6 +19,33 @@ spec.loader.exec_module(pilot)
 
 
 class PilotTests(unittest.TestCase):
+    def test_prepare_reports_missing_publishing_token(self):
+        repo = "han41858/deep-night"
+        env = {"GITHUB_REF": "refs/heads/dev", "GITHUB_ACTOR": "maintainer",
+               "GITHUB_TRIGGERING_ACTOR": "", "AI_PREPARE_PUBLISH_TOKEN": ""}
+        with patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"), \
+             patch.object(pilot, "repository", return_value=repo), \
+             patch.object(pilot, "api", return_value={"permission": "admin"}) as api:
+            with self.assertRaises(pilot.PreparePublishingError) as failure:
+                pilot.prepare()
+            self.assertEqual(failure.exception.code, "ai_github_token_missing")
+            api.assert_called_once_with(f"repos/{repo}/collaborators/maintainer/permission")
+
+    def test_prepare_checks_publishing_access_with_the_dedicated_token(self):
+        repo = "han41858/deep-night"
+        env = {"GITHUB_REF": "refs/heads/dev", "GITHUB_ACTOR": "maintainer",
+               "GITHUB_TRIGGERING_ACTOR": "", "AI_PREPARE_PUBLISH_TOKEN": "publishing-test-token"}
+        with patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"), \
+             patch.object(pilot, "repository", return_value=repo), \
+             patch.object(pilot, "api", side_effect=[
+                 {"permission": "admin"}, pilot.PilotError("GitHub API read failed (HTTP 401)."),
+             ]) as api:
+            with self.assertRaises(pilot.PreparePublishingError) as failure:
+                pilot.prepare()
+            self.assertEqual(failure.exception.code, "ai_github_token_access")
+            self.assertNotIn(env["AI_PREPARE_PUBLISH_TOKEN"], str(failure.exception))
+            api.assert_called_with(f"repos/{repo}", token=env["AI_PREPARE_PUBLISH_TOKEN"])
+
     def test_result_summary_prioritizes_outcome_and_keeps_previous_details(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "summary.md"
