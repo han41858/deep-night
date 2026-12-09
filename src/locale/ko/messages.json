@@ -2246,11 +2246,8 @@
   "composeTabPair": {
     "message": "다음 탭과 분할"
   },
-  "composeTabAddTop": {
-    "message": "맨 위에 탭 추가"
-  },
   "composeTabAdd": {
-    "message": "맨 아래에 탭 추가"
+    "message": "탭 추가"
   },
   "composeTabSave": {
     "message": "저장"

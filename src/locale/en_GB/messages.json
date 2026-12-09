@@ -2940,11 +2940,8 @@
   "composeTabPair": {
     "message": "Pair with next tab"
   },
-  "composeTabAddTop": {
-    "message": "Add tab at top"
-  },
   "composeTabAdd": {
-    "message": "Add tab at end"
+    "message": "Add tab"
   },
   "composeTabSave": {
     "message": "Save"
