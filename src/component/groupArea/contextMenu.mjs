@@ -85,7 +85,7 @@ export const openContextMenu = ({ document, x, y, items }) => {
 
 const bookmarkControl = 'button, [role="button"], [draggable="true"], .bookmark-drag-handle';
 
-export const bindBookmarkContextMenu = (tile, { preview, getLink, opensInNewTab, labels, edit }) => {
+export const bindBookmarkContextMenu = (tile, { preview, getLink, opensInNewTab, labels, edit, savedTabGroupActions }) => {
   const getUrl = () => {
     const link = getLink();
     if (preview || link?.savedTabGroup || typeof link?.url !== 'string') {
@@ -113,7 +113,30 @@ export const bindBookmarkContextMenu = (tile, { preview, getLink, opensInNewTab,
     }
 
     const control = event.target.closest?.(bookmarkControl);
-    if ((control && tile.contains(control)) || !getUrl()) {
+    if (preview || (control && tile.contains(control))) {
+      return;
+    }
+
+    const snapshot = getLink()?.savedTabGroup;
+    const savedItems = [];
+    if (snapshot) {
+      if (!savedTabGroupActions) return;
+
+      const withSavedGroup = action => () => {
+        if (getLink()?.savedTabGroup) action();
+      };
+      if (savedTabGroupActions.canOpen(snapshot)) {
+        savedItems.push({ label: labels.open, action: withSavedGroup(() => savedTabGroupActions.open()) });
+      }
+      const newWindow = { newWindow: true };
+      if (savedTabGroupActions.canOpen(snapshot, newWindow)) {
+        savedItems.push({
+          label: labels.newWindow,
+          action: withSavedGroup(() => savedTabGroupActions.open(newWindow))
+        });
+      }
+      savedItems.push({ label: labels.edit, action: withSavedGroup(edit) });
+    } else if (!getUrl()) {
       return;
     }
 
@@ -123,7 +146,7 @@ export const bindBookmarkContextMenu = (tile, { preview, getLink, opensInNewTab,
       document,
       x: event.clientX,
       y: event.clientY,
-      items: [
+      items: snapshot ? savedItems : [
         {
           label: labels.open,
           action: withCurrentUrl(url => {
