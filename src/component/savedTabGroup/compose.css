@@ -1,3 +1,9 @@
+.compose-tab-rows {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
 .compose-tab-actions {
   display: flex;
   flex-wrap: wrap;
