@@ -4,6 +4,7 @@ import { message } from '../message';
 import { Modal } from '../modal';
 import { canOpenChromeSplit, canOpenChromeTabs } from '../groupArea/chromeGroup.mjs';
 import { composeTabGroup, composeTabGroupPreview, openSavedTabGroup } from './model.mjs';
+import { createTabRowReorder } from './reorder.mjs';
 import './compose.css';
 
 function button(parent, key, func, disabled = false) {
@@ -42,12 +43,25 @@ export function createTabGroupEditor(browser, initial) {
     return field;
   }
 
+  const bindReorder = createTabRowReorder(units, render, index => {
+    rows.children[index].querySelector('.compose-tab-drag-handle').focus();
+  });
+
   function render(focusIndex) {
     rows.replaceChildren();
     units.forEach((unit, index) => {
       const row = document.createElement('fieldset');
       const legend = document.createElement('legend');
-      legend.textContent = String(index + 1);
+      legend.className = 'compose-tab-heading';
+
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'compose-tab-drag-handle';
+      handle.textContent = '⠿';
+      handle.setAttribute('aria-label', `${message.get('composeTabReorder')} ${index + 1}`);
+      bindReorder(row, handle, index);
+
+      legend.append(handle, String(index + 1));
       row.append(legend);
       const fields = unit.map((url, side) => input(row, unit.length === 1 ? 'composeTabUrl'
         : side === 0 ? 'composeTabLeft' : 'composeTabRight', url, value => {
@@ -55,16 +69,8 @@ export function createTabGroupEditor(browser, initial) {
         notifyChange();
       }, 'url'));
 
-      function move(offset) {
-        units.splice(index, 1);
-        units.splice(index + offset, 0, unit);
-        render(index + offset);
-      }
-
       const actions = document.createElement('div');
       actions.className = 'compose-tab-actions';
-      button(actions, 'composeTabUp', () => move(-1), index === 0);
-      button(actions, 'composeTabDown', () => move(1), index === units.length - 1);
       if (unit.length === 2) {
         button(actions, 'composeTabRemoveLeft', () => { unit.shift(); render(index); });
         button(actions, 'composeTabRemoveRight', () => { unit.pop(); render(index); });
