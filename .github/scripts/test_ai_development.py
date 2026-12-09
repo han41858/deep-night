@@ -900,6 +900,13 @@ class PilotTests(unittest.TestCase):
             with self.assertRaises(pilot.Waiting):
                 pilot.completion_approval(90, item)
 
+    def test_change_title_preserves_the_subject_and_removes_issue_links(self):
+        self.assertEqual(pilot.change_title("✨ 탭 그룹: 순서 변경"), "✨ 탭 그룹: 순서 변경")
+        self.assertEqual(
+            pilot.change_title("미리보기  갱신 refs #107 https://github.com/owner/repo/issues/108"),
+            "🔧 변경: 미리보기 갱신 refs ＃107",
+        )
+
     def test_manual_merge_label_preserves_development_and_holds_auto_merge(self):
         item = {"labels": [{"name": pilot.DEVELOP}, {"name": pilot.MANUAL_MERGE}]}
         self.assertEqual(pilot.developer_for(pilot.labels_for(item)), "codex")

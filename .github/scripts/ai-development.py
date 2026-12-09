@@ -1628,6 +1628,17 @@ def publishing_author(account):
     return f"{user_id}+{login}@users.noreply.github.com"
 
 
+def change_title(title):
+    # Keep issue references in the body and prevent closing links in the title.
+    title = re.sub(r"https?://\S+", "", title, flags=re.I)
+    title = " ".join(title.split()).replace("#", "＃")
+    if not title:
+        return "🔧 자동 개발: 승인된 변경 반영"
+    if not re.match(r"^[^\x00-\x7f]+ [^:]+: \S", title):
+        return f"🔧 변경: {title}"
+    return title
+
+
 def published_pr_body(state, head, developer):
     goal = escape(" ".join(state["request"]["title"].split()))
     changes = "\n".join(f"  - `{path}`" for path in state["edits"])
@@ -1654,13 +1665,13 @@ def publish():
     if remote_branch(state["branch"]) or remote_prs(state["branch"]):
         raise PilotError("The Issue branch or PR already exists. Inspect it before continuing.")
     issue = state["issue"]
-    title = f"🔧 AI 개발: 이슈 #{issue} 수정안"
+    title = change_title(state["request"]["title"])[:72].rstrip()
     developer = model_name(state["request"]["developer"])
     address = {"Codex": "noreply@openai.com", "Claude": "noreply@anthropic.com"}[developer]
     author = publishing_author(api("user"))
     run("git", "-c", "user.name=deepNight AI", "-c", f"user.email={author}",
         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
-        "commit", "-m", title, "-m", f"Co-authored-by: {developer} <{address}>", "--", *state["edits"], cwd=WORK)
+        "commit", "-m", title, "-m", f"Refs #{issue}\n\nCo-authored-by: {developer} <{address}>", "--", *state["edits"], cwd=WORK)
     sha = run("git", "rev-parse", "HEAD", cwd=WORK).stdout.strip()
     summary(f"- 게시 예정: Issue #{issue}, 브랜치 `{state['branch']}`, 후보 커밋 `{sha}`")
     push_candidate(state["branch"], cwd=WORK)
@@ -1842,10 +1853,7 @@ def sync_with_base(pr_path, head):
 
 
 def completion_commit_message(issue, title, number, commit, developer):
-    title = " ".join(title.split()).replace("#", "＃")
-    # Issue text must not introduce additional GitHub issue-closing links.
-    if re.search(r"https?://", title, re.I) or not re.match(r"^[^\x00-\x7f]+ [^:]+: \S", title):
-        title = f"🔧 AI 개발: 이슈 {issue} 변경 반영"
+    title = change_title(title)
     files = [file["filename"] for file in commit.get("files", [])
              if re.fullmatch(r"[A-Za-z0-9_./@+-]+", file.get("filename", ""))]
     changes = "\n".join(f"- `{path}`" for path in files[:8])
