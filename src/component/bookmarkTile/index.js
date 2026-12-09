@@ -14,7 +14,7 @@ import { StagedGroup } from '../stagedGroup';
 import { BookmarkForm } from '../bookmarkForm';
 import { createTabGroupEditor } from '../savedTabGroup/compose';
 import { renderFavicons } from './favicon.mjs';
-import { openSavedTabGroup } from '../savedTabGroup/model.mjs';
+import { canOpenSavedTabGroup, openSavedTabGroup } from '../savedTabGroup/model.mjs';
 import { bindBookmarkContextMenu } from '../groupArea/contextMenu.mjs';
 
 import { node } from '../../utility/node';
@@ -65,24 +65,28 @@ const BookmarkTile = function({
 
   if (preview) { this.element.bookmark.classList.add('bookmark-preview'); }
 
+  let opening = false;
+  const openGroup = async options => {
+    if (opening || state.get.current().bookmark.edit) return;
+    opening = true;
+    try {
+      await openSavedTabGroup(globalThis.chrome, bookmarkData.link.savedTabGroup, options);
+    } catch {
+      new Modal({
+        heading: message.get('savedTabGroupOpen'),
+        content: complexNode({ tag: 'p', text: message.get('savedTabGroupOpenError') }),
+        cancelText: false,
+        width: 'small'
+      }).open();
+    } finally {
+      opening = false;
+    }
+  };
+
   if (!preview && bookmarkData.link.savedTabGroup) {
-    let opening = false;
-    this.element.content.link.addEventListener('click', async event => {
+    this.element.content.link.addEventListener('click', event => {
       event.preventDefault();
-      if (opening || state.get.current().bookmark.edit) return;
-      opening = true;
-      try {
-        await openSavedTabGroup(globalThis.chrome, bookmarkData.link.savedTabGroup);
-      } catch {
-        new Modal({
-          heading: message.get('savedTabGroupOpen'),
-          content: complexNode({ tag: 'p', text: message.get('savedTabGroupOpenError') }),
-          cancelText: false,
-          width: 'small'
-        }).open();
-      } finally {
-        opening = false;
-      }
+      openGroup();
     });
   }
 
@@ -614,7 +618,11 @@ const BookmarkTile = function({
       newWindow: message.get('bookmarkContextMenuNewWindow'),
       edit: message.get('bookmarkContextMenuEdit')
     },
-    edit: editBookmark
+    edit: editBookmark,
+    savedTabGroupActions: {
+      canOpen: (snapshot, options) => canOpenSavedTabGroup(globalThis.chrome, snapshot, options),
+      open: openGroup
+    }
   });
 
   this.assemble();
