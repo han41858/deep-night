@@ -631,7 +631,7 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(context["inspection_results"][-1]["matches"], [2])
         self.assertIn("useful anchor", context["inspection_results"][-1]["lines"])
 
-    def test_development_repairs_invalid_json_once_but_does_not_retry_a_refusal(self):
+    def test_development_retries_only_invalid_json_once(self):
         files = {"src/a.js": "anchor"}
         complete = {"status": "completed", "edits": []}
         invalid = pilot.ModelResultError("Invalid JSON.", code="model_invalid_json")
@@ -642,7 +642,8 @@ class PilotTests(unittest.TestCase):
             self.assertIn("short, unique anchors", ask.call_args.args[2])
         for error, calls in (
                 (pilot.ModelResultError("Refused.", code="model_incomplete"), 1),
-                (pilot.ModelResultError("Too long.", code="model_output_limit"), 2)):
+                (pilot.ModelResultError("Too long.", code="model_output_limit"), 1),
+                (invalid, 2)):
             with self.subTest(code=error.code), patch.object(pilot, "ask_model", side_effect=error) as ask:
                 with self.assertRaises(pilot.ModelResultError):
                     pilot.explore("claude", "development", "Rules.", {}, files, 100, Mock())

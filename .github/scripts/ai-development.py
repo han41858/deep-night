@@ -1154,7 +1154,7 @@ def explore(provider, role, instructions, content, files, output_limit, recheck,
         try:
             return ask_model(provider, role, instructions + options, {**content, **context}, output_limit)
         except ModelResultError as error:
-            if not development or repaired_response or error.code not in {"model_output_limit", "model_invalid_json"}:
+            if not development or repaired_response or error.code != "model_invalid_json":
                 raise
             repaired_response = True
             model_diagnostic(f"development: {error.code}, 응답 형식 교정 1회")
@@ -1909,6 +1909,8 @@ if __name__ == "__main__":
             record_agentopia_failure("needs_human")
         stage = sys.argv[1]
         retry = "재실행 가능" if error.retryable else "원인 확인 후 재실행"
+        if stage == "develop" and error.code == "model_output_limit":
+            retry = "독립적으로 검증할 수 있는 하위 이슈로 나눈 뒤 실행"
         detail = f" / {error.detail}" if isinstance(error, ModelAPIError) and error.detail else ""
         if isinstance(error, ReviewError):
             retry = error.next_action()
