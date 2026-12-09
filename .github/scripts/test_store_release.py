@@ -233,3 +233,19 @@ class ReleaseTests(unittest.TestCase):
             release.update_release(sha, version, "123")
             gh.assert_called_once()
             post.assert_not_called()
+
+    def test_newer_github_release_is_published_as_latest(self):
+        repo = "han41858/deep-night"
+        prefix = f"repos/{repo}"
+        sha = "a" * 40
+        version = "20261209_022835"
+        older = {"id": 1, "tag_name": "v20261207_162334", "draft": False, "prerelease": False}
+        latest = {"id": 2, "tag_name": f"v{version}", "draft": False,
+                  "prerelease": False, "html_url": "https://github.com/release"}
+        responses = {f"{prefix}/commits/v{version}": {"sha": sha}, f"{prefix}/releases/latest": latest}
+        with patch.dict(os.environ, GITHUB_REPOSITORY=repo), \
+             patch.object(release, "api", side_effect=responses.__getitem__), \
+             patch.object(release, "gh", return_value=json.dumps(older)), \
+             patch.object(release, "post", return_value=latest) as post, patch.object(release, "summary"):
+            release.update_release(sha, version, "123")
+            self.assertEqual(post.call_args.kwargs["make_latest"], "true")
