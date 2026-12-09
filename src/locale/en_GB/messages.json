@@ -2928,11 +2928,11 @@
   "composeTabRight": {
     "message": "Right tab URL"
   },
-  "composeTabUp": {
-    "message": "Move up"
+  "composeTabReorder": {
+    "message": "Reorder tab row"
   },
-  "composeTabDown": {
-    "message": "Move down"
+  "composeTabReorderInstructions": {
+    "message": "Use the Up and Down arrow keys to move this row."
   },
   "composeTabRemove": {
     "message": "Remove"

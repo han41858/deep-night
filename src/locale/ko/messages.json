@@ -2231,11 +2231,11 @@
   "composeTabRight": {
     "message": "오른쪽 탭 URL"
   },
-  "composeTabUp": {
-    "message": "위로 이동"
+  "composeTabReorder": {
+    "message": "탭 행 순서 변경"
   },
-  "composeTabDown": {
-    "message": "아래로 이동"
+  "composeTabReorderInstructions": {
+    "message": "위쪽 또는 아래쪽 화살표 키로 이 행을 이동합니다."
   },
   "composeTabRemove": {
     "message": "삭제"

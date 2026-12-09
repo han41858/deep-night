@@ -8,3 +8,37 @@
 .button.compose-tab-add {
   margin-block-start: 0.5em;
 }
+
+.compose-tab-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+}
+
+.compose-tab-drag-handle {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.75em;
+  block-size: 1.75em;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25em;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: grab;
+}
+
+.compose-tab-drag-handle:active {
+  cursor: grabbing;
+}
+
+.compose-tab-drag-handle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.compose-tab-drag-handle:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

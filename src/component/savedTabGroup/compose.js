@@ -20,6 +20,7 @@ export function createTabGroupEditor(browser, initial) {
   const splitSupported = Boolean(initial) || canOpenChromeSplit(browser);
   let title = initial?.title ?? '';
   let onChange;
+  let draggedIndex;
 
   function notifyChange() {
     if (onChange) onChange(composeTabGroupPreview(title, units));
@@ -42,12 +43,56 @@ export function createTabGroupEditor(browser, initial) {
     return field;
   }
 
-  function render(focusIndex) {
+  function move(from, to) {
+    if (from === undefined || from === to || to < 0 || to >= units.length) return;
+    const [unit] = units.splice(from, 1);
+    units.splice(to, 0, unit);
+    render(to, true);
+  }
+
+  function render(focusIndex, focusHandle = false) {
     rows.replaceChildren();
     units.forEach((unit, index) => {
       const row = document.createElement('fieldset');
       const legend = document.createElement('legend');
-      legend.textContent = String(index + 1);
+      legend.className = 'compose-tab-heading';
+
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'compose-tab-drag-handle';
+      handle.textContent = '⠿';
+      handle.draggable = units.length > 1;
+      handle.disabled = units.length < 2;
+      handle.setAttribute('aria-label', `${message.get('composeTabReorder')} ${index + 1}`);
+      handle.setAttribute('aria-description', message.get('composeTabReorderInstructions'));
+      handle.addEventListener('keydown', event => {
+        const offset = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+        if (offset !== -1 && offset !== 1) return;
+        event.preventDefault();
+        move(index, index + offset);
+      });
+      handle.addEventListener('dragstart', event => {
+        draggedIndex = index;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('application/x-deepnight-tab-row', String(index));
+      });
+      // The row may be detached after a successful drop, so reset at the source too.
+      handle.addEventListener('dragend', () => { draggedIndex = undefined; });
+
+      row.addEventListener('dragover', event => {
+        if (draggedIndex === undefined) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+      });
+      row.addEventListener('drop', event => {
+        if (draggedIndex === undefined) return;
+        event.preventDefault();
+        const from = draggedIndex;
+        draggedIndex = undefined;
+        move(from, index);
+      });
+
+      legend.append(handle, String(index + 1));
       row.append(legend);
       const fields = unit.map((url, side) => input(row, unit.length === 1 ? 'composeTabUrl'
         : side === 0 ? 'composeTabLeft' : 'composeTabRight', url, value => {
@@ -55,16 +100,8 @@ export function createTabGroupEditor(browser, initial) {
         notifyChange();
       }, 'url'));
 
-      function move(offset) {
-        units.splice(index, 1);
-        units.splice(index + offset, 0, unit);
-        render(index + offset);
-      }
-
       const actions = document.createElement('div');
       actions.className = 'compose-tab-actions';
-      button(actions, 'composeTabUp', () => move(-1), index === 0);
-      button(actions, 'composeTabDown', () => move(1), index === units.length - 1);
       if (unit.length === 2) {
         button(actions, 'composeTabRemoveLeft', () => { unit.shift(); render(index); });
         button(actions, 'composeTabRemoveRight', () => { unit.pop(); render(index); });
@@ -88,7 +125,7 @@ export function createTabGroupEditor(browser, initial) {
       }
       row.append(actions);
       rows.append(row);
-      if (focusIndex === index) fields[0].focus();
+      if (focusIndex === index) (focusHandle ? handle : fields[0]).focus();
     });
     notifyChange();
   }
