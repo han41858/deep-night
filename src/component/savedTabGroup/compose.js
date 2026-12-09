@@ -4,6 +4,7 @@ import { message } from '../message';
 import { Modal } from '../modal';
 import { canOpenChromeSplit, canOpenChromeTabs } from '../groupArea/chromeGroup.mjs';
 import { composeTabGroup, openSavedTabGroup } from './model.mjs';
+import './compose.css';
 
 function button(parent, key, func, disabled = false) {
   const control = new Button({ text: message.get(key), style: ['line'], func }).button;
@@ -51,29 +52,32 @@ export function createTabGroupEditor(browser, initial) {
         render(index + offset);
       }
 
-      button(row, 'composeTabUp', () => move(-1), index === 0);
-      button(row, 'composeTabDown', () => move(1), index === units.length - 1);
+      const actions = document.createElement('div');
+      actions.className = 'compose-tab-actions';
+      button(actions, 'composeTabUp', () => move(-1), index === 0);
+      button(actions, 'composeTabDown', () => move(1), index === units.length - 1);
       if (unit.length === 2) {
-        button(row, 'composeTabRemoveLeft', () => { unit.shift(); render(index); });
-        button(row, 'composeTabRemoveRight', () => { unit.pop(); render(index); });
-        button(row, 'composeTabSwap', () => { unit.reverse(); render(index); });
-        button(row, 'composeTabUnpair', () => {
+        button(actions, 'composeTabRemoveLeft', () => { unit.shift(); render(index); });
+        button(actions, 'composeTabRemoveRight', () => { unit.pop(); render(index); });
+        button(actions, 'composeTabSwap', () => { unit.reverse(); render(index); });
+        button(actions, 'composeTabUnpair', () => {
           units.splice(index, 1, [unit[0]], [unit[1]]);
           render(index);
         });
       } else {
-        button(row, 'composeTabRemove', () => {
+        button(actions, 'composeTabRemove', () => {
           units.splice(index, 1);
           render(Math.min(index, units.length - 1));
         });
         if (splitSupported) {
-          button(row, 'composeTabPair', () => {
+          button(actions, 'composeTabPair', () => {
             const [next] = units.splice(index + 1, 1);
             unit.push(next[0]);
             render(index);
           }, units[index + 1]?.length !== 1);
         }
       }
+      row.append(actions);
       rows.append(row);
       if (focusIndex === index) fields[0].focus();
     });
