@@ -16,6 +16,16 @@ export const BookmarkPreview = function({
 
   this.title = node('div|class:bookmark-preview-title small muted');
 
+  let tabGroupDraft;
+
+  const previewData = () => {
+    if (!tabGroupDraft) return bookmarkData;
+    return {
+      ...bookmarkData,
+      link: { ...bookmarkData.link, savedTabGroup: tabGroupDraft }
+    };
+  };
+
   this.shape = () => {
 
     if (bookmarkData.link.shape.tall) {
@@ -48,7 +58,7 @@ export const BookmarkPreview = function({
   this.update.style = (newBookmarkData) => {
     bookmarkData = newBookmarkData;
 
-    this.bookmarkTile.update();
+    this.bookmarkTile.update(previewData());
 
     this.shape();
   };
@@ -61,13 +71,18 @@ export const BookmarkPreview = function({
     this.grid.removeChild(this.bookmarkTile.tile());
 
     this.bookmarkTile = new BookmarkTile({
-      bookmarkData: bookmarkData,
+      bookmarkData: previewData(),
       preview: true
     });
 
     this.shape();
 
     this.assemble();
+  };
+
+  this.update.tabGroup = draft => {
+    tabGroupDraft = draft;
+    this.update.assemble(bookmarkData);
   };
 
   this.assemble = () => {
