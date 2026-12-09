@@ -206,8 +206,11 @@
 }
 
 .group-sort-placeholder {
-  box-shadow: var(--edge);
+  --group-sort-placeholder-color: var(--theme-primary-text-010);
+  outline: 1px dashed hsl(var(--group-sort-placeholder-color));
+  outline-offset: -1px;
   border-radius: calc(var(--theme-radius) * 0.01em);
+  background-color: hsl(var(--group-sort-placeholder-color), 0.08);
 }
 
 .group-sort-placeholder .group-header,
@@ -216,7 +219,11 @@
 }
 
 .is-theme-background-type-accent .group-sort-placeholder {
-  box-shadow: var(--edge-on-accent);
+  --group-sort-placeholder-color: var(--theme-accent-text);
+}
+
+.is-theme-background-type-color .group-sort-placeholder {
+  --group-sort-placeholder-color: var(--theme-background-color-text);
 }
 
 .is-group-toolbar-opacity-low .group-toolbar-button {
