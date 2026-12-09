@@ -72,8 +72,8 @@
   overflow: auto;
   border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   border-radius: 0.5em;
-  background-color: hsl(var(--theme-primary-020, 0 0% 13%));
-  color: hsl(var(--theme-primary-text-020, 0 0% 96%));
+  background-color: hsl(var(--theme-primary-030, 0 0% 18%));
+  color: hsl(var(--theme-primary-text-030, 0 0% 96%));
   box-shadow: var(--theme-shadow-bottom-medium);
 }
 
