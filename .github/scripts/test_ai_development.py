@@ -6,6 +6,7 @@ from http.client import IncompleteRead
 from io import BytesIO
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -19,6 +20,63 @@ spec.loader.exec_module(pilot)
 
 
 class PilotTests(unittest.TestCase):
+    def test_prepare_reports_missing_publishing_token(self):
+        repo = "han41858/deep-night"
+        env = {"GITHUB_REF": "refs/heads/dev", "GITHUB_ACTOR": "maintainer",
+               "GITHUB_TRIGGERING_ACTOR": "", "AI_PREPARE_PUBLISH_TOKEN": ""}
+        with patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"), \
+             patch.object(pilot, "repository", return_value=repo), \
+             patch.object(pilot, "api", return_value={"permission": "admin"}) as api:
+            with self.assertRaises(pilot.PublishingTokenError) as failure:
+                pilot.prepare()
+            self.assertEqual(failure.exception.code, "ai_github_token_missing")
+            api.assert_called_once_with(f"repos/{repo}/collaborators/maintainer/permission")
+
+    def test_prepare_checks_publishing_access_with_the_dedicated_token(self):
+        repo = "han41858/deep-night"
+        env = {"GITHUB_REF": "refs/heads/dev", "GITHUB_ACTOR": "maintainer",
+               "GITHUB_TRIGGERING_ACTOR": "", "AI_PREPARE_PUBLISH_TOKEN": "publishing-test-token"}
+        with patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"), \
+             patch.object(pilot, "repository", return_value=repo), \
+             patch.object(pilot, "api", side_effect=[
+                 {"permission": "admin"}, pilot.PilotError("GitHub API read failed (HTTP 401)."),
+             ]) as api:
+            with self.assertRaises(pilot.PublishingTokenError) as failure:
+                pilot.prepare()
+            self.assertEqual(failure.exception.code, "ai_github_token_access")
+            self.assertNotIn(env["AI_PREPARE_PUBLISH_TOKEN"], str(failure.exception))
+            api.assert_called_with(f"repos/{repo}", token=env["AI_PREPARE_PUBLISH_TOKEN"])
+
+    def test_publishing_token_without_write_access_is_rejected(self):
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+             patch.object(pilot, "BASE", "dev"), patch.object(pilot, "api", return_value={
+                 "id": pilot.REPOSITORY_ID, "default_branch": "dev", "permissions": {"push": False},
+             }):
+            with self.assertRaises(pilot.PublishingTokenError) as failure:
+                pilot.check_publishing_token("publishing-test-token")
+            self.assertEqual(failure.exception.code, "ai_github_token_write")
+
+    def test_candidate_push_failure_does_not_expose_subprocess_output(self):
+        token = "publishing-test-token"
+        error = subprocess.CalledProcessError(1, ["git", "push"], stderr=token)
+        with patch.object(pilot, "push_candidate", side_effect=error) as push:
+            with self.assertRaises(pilot.PublishingTokenError) as failure:
+                pilot.check_candidate_push("ai/issue-98", token)
+            push.assert_called_once_with("ai/issue-98", dry_run=True, token=token)
+            self.assertEqual(failure.exception.code, "ai_github_token_push")
+            self.assertNotIn(token, str(failure.exception))
+
+    def test_completion_rejects_invalid_publishing_token_before_issue_access(self):
+        env = {"GITHUB_REF": "refs/heads/dev", "GH_TOKEN": "publishing-test-token"}
+        with patch.dict(os.environ, env), patch.object(pilot, "BASE", "dev"), \
+             patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+             patch.object(pilot, "api", side_effect=pilot.PilotError("GitHub API read failed (HTTP 401).")), \
+             patch.object(pilot, "completion_candidate") as candidate:
+            with self.assertRaises(pilot.PublishingTokenError) as failure:
+                pilot.complete_issue()
+            self.assertEqual(failure.exception.code, "ai_github_token_access")
+            candidate.assert_not_called()
+
     def test_result_summary_prioritizes_outcome_and_keeps_previous_details(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "summary.md"
@@ -471,6 +529,71 @@ class PilotTests(unittest.TestCase):
             with self.assertRaisesRegex(pilot.PilotError, "needs validation and independent review"):
                 pilot.publish()
 
+    def test_only_validated_product_blockers_request_one_repair(self):
+        path = "src/a.js"
+        finding = {"path": path, "line": 1, "blocking": True, "category": "requirements",
+                   "code": "requirement-partial", "reason": "private reviewer evidence"}
+        for attempted, category, code, allowed in (
+                (False, "requirements", "requirement-partial", True),
+                (True, "requirements", "requirement-partial", False),
+                (False, "security", "permission-change", False)):
+            with self.subTest(attempted=attempted, category=category), ExitStack() as stack:
+                state = {"candidate_hash": "current", "validated": "current", "edits": [path], "new_paths": [],
+                         "repair_attempted": attempted, "request": {"developer": "codex"}}
+                result = {"decision": "changes_requested", "findings": [{**finding, "category": category, "code": code}]}
+                stack.enter_context(patch.dict(os.environ, AI_ALLOW_REVIEW_REPAIR="true"))
+                for name in ("check_request", "attest", "record_agentopia", "save_state"):
+                    stack.enter_context(patch.object(pilot, name))
+                stack.enter_context(patch.object(pilot, "load_state", return_value=state))
+                stack.enter_context(patch.object(Path, "read_text", return_value="candidate"))
+                stack.enter_context(patch.object(pilot, "explore", return_value=(result, {})))
+                out = stack.enter_context(patch.object(pilot, "outputs"))
+                summary = stack.enter_context(patch.object(pilot, "summary"))
+                if allowed:
+                    pilot.review()
+                    out.assert_called_once_with(repair="true")
+                    self.assertEqual(state["pending_repair"]["hash"], "current")
+                    self.assertNotIn(finding["reason"], str(summary.call_args_list))
+                else:
+                    with self.assertRaisesRegex(pilot.ReviewError, "차단 의견|차단 지적"):
+                        pilot.review()
+                    out.assert_not_called()
+                self.assertNotIn("reviewed", state)
+
+    def test_repair_invalidates_old_proof_and_edits_only_the_candidate(self):
+        with TemporaryDirectory() as folder, ExitStack() as stack:
+            root = Path(folder)
+            work = root / "candidate"
+            work.mkdir()
+            path = "a.js"
+            (root / "AGENTS.md").write_text("policy")
+            (root / path).write_text("base")
+            (work / path).write_text("candidate")
+            state = {"candidate_hash": "old", "validated": "old", "edits": [path], "new_paths": [],
+                     "request": {"developer": "codex"}, "pending_repair": {"hash": "old", "findings": [
+                         {"path": path, "line": 1, "category": "requirements", "code": "requirement-partial",
+                          "reason": "private reviewer evidence"},
+                     ]}}
+            for name in ("check_request", "attest", "record_agentopia", "save_state", "summary"):
+                stack.enter_context(patch.object(pilot, name))
+            stack.enter_context(patch.object(pilot, "load_state", return_value=state))
+            stack.enter_context(patch.object(pilot, "ROOT", root))
+            stack.enter_context(patch.object(pilot, "WORK", work))
+            stack.enter_context(patch.object(pilot, "candidate_hash", return_value="new"))
+            result = {"status": "completed", "edits": [{"path": path, "before": "candidate", "after": "corrected"}]}
+            stack.enter_context(patch.object(pilot, "explore", return_value=(result, {})))
+            pilot.repair_review()
+            self.assertEqual((work / path).read_text(), "corrected")
+            self.assertEqual((root / path).read_text(), "base")
+            self.assertEqual(state["candidate_hash"], "new")
+            self.assertTrue(state["repair_attempted"])
+            self.assertNotIn("validated", state)
+            self.assertNotIn("pending_repair", state)
+            with self.assertRaisesRegex(pilot.PilotError, "independent review"):
+                pilot.publish()
+            with self.assertRaisesRegex(pilot.PilotError, "eligible"):
+                pilot.repair_review()
+
     def test_unreviewed_or_tampered_candidate_stops_publication(self):
         state = {"candidate_hash": "a", "validated": "a", "reviewed": "b", "edits": []}
         with patch.object(pilot, "load_state", return_value=state):
@@ -558,6 +681,48 @@ class PilotTests(unittest.TestCase):
                 self.assertEqual(ask.call_count, calls)
                 if calls == 4:
                     self.assertIn(["needed"], [item["lines"] for item in context["inspection_results"]])
+
+    def test_final_development_search_returns_source_instead_of_only_a_line_number(self):
+        path = "src/example.js"
+        files = {path: "top\nuseful anchor\nend\n"}
+        repeated = {"status": "inspect", "requests": [{"path": path, "op": "read", "start": 1, "end": 1}]}
+        final_search = {"status": "inspect", "requests": [{"path": path, "op": "search", "text": "useful anchor"}]}
+        complete = {"status": "completed", "edits": []}
+        with patch.object(pilot, "ask_model", side_effect=[repeated, repeated, final_search, complete]) as ask:
+            result, context = pilot.explore("claude", "development", "Rules.", {}, files, 100, Mock())
+        self.assertEqual(result, complete)
+        self.assertEqual(ask.call_count, 4)
+        self.assertEqual(len(context["inspection_results"]), 2)
+        self.assertEqual(context["inspection_results"][-1]["matches"], [2])
+        self.assertIn("useful anchor", context["inspection_results"][-1]["lines"])
+
+    def test_development_retries_only_invalid_json_once(self):
+        files = {"src/a.js": "anchor"}
+        complete = {"status": "completed", "edits": []}
+        invalid = pilot.ModelResultError("Invalid JSON.", code="model_invalid_json")
+        with patch.object(pilot, "ask_model", side_effect=[invalid, complete]) as ask:
+            recheck = Mock()
+            self.assertEqual(pilot.explore("claude", "development", "Rules.", {}, files, 100, recheck)[0], complete)
+            self.assertEqual(recheck.call_count, 2)
+            self.assertIn("short, unique anchors", ask.call_args.args[2])
+        for error, calls in (
+                (pilot.ModelResultError("Refused.", code="model_incomplete"), 1),
+                (pilot.ModelResultError("Too long.", code="model_output_limit"), 1),
+                (invalid, 2)):
+            with self.subTest(code=error.code), patch.object(pilot, "ask_model", side_effect=error) as ask:
+                with self.assertRaises(pilot.ModelResultError):
+                    pilot.explore("claude", "development", "Rules.", {}, files, 100, Mock())
+                self.assertEqual(ask.call_count, calls)
+
+    def test_unique_search_context_uses_the_same_byte_budget(self):
+        files = {"src/a.js": "12345\nneedle\nend"}
+        queries = [{"path": "src/a.js", "op": "search", "text": "needle"},
+                   {"path": ".github/workflows/ci.yml", "op": "search", "text": "needle"}]
+        first, protected = pilot.inspect_sources(queries, files, 13, search_context=True)
+        self.assertEqual(first["matches"], [2])
+        self.assertEqual(first["lines"], ["12345", "needle"])
+        self.assertTrue(first["limited"])
+        self.assertIn("error", protected)
 
     def test_isolated_check_exposes_only_fixed_diagnostics(self):
         command = [sys.executable, "-c", "print('private candidate output: ERR_ASSERTION'); raise SystemExit(1)"]
@@ -794,6 +959,7 @@ class PilotTests(unittest.TestCase):
                     "GITHUB_RUN_ATTEMPT": attempt}))
                 stack.enter_context(patch.object(pilot, "BASE", "dev"))
                 stack.enter_context(patch.object(pilot, "repository", return_value="owner/repo"))
+                stack.enter_context(patch.object(pilot, "check_publishing_token"))
                 stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, None)))
                 stack.enter_context(patch.object(pilot, "api", return_value={
                     "number": 91, "state": "open", "draft": False, "merged": False, "base": {"ref": "dev"},
@@ -825,6 +991,7 @@ class PilotTests(unittest.TestCase):
             "GITHUB_REF": "refs/heads/dev", "GITHUB_EVENT_NAME": "workflow_run", "GITHUB_EVENT_PATH": str(path)}))
         stack.enter_context(patch.object(pilot, "BASE", "dev"))
         stack.enter_context(patch.object(pilot, "repository", return_value="owner/repo"))
+        stack.enter_context(patch.object(pilot, "check_publishing_token"))
         stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, pr["head"]["sha"])))
         stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
         stack.enter_context(patch.object(pilot, "completion_approval"))
@@ -938,6 +1105,7 @@ class PilotTests(unittest.TestCase):
                     }))
                     stack.enter_context(patch.object(pilot, "BASE", "dev"))
                     stack.enter_context(patch.object(pilot, "repository", return_value="owner/repo"))
+                    stack.enter_context(patch.object(pilot, "check_publishing_token"))
                     stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, head)))
                     stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
                     stack.enter_context(patch.object(pilot, "completion_approval"))
