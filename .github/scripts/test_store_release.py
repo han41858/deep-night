@@ -201,3 +201,35 @@ class ReleaseTests(unittest.TestCase):
                     release.select_candidate(sha[:7])
                 api.assert_called_once_with(f"repos/{repo}/commits/{sha}/pulls")
                 output.assert_not_called()
+
+    def test_older_github_release_does_not_replace_latest(self):
+        repo = "han41858/deep-night"
+        prefix = f"repos/{repo}"
+        sha = "a" * 40
+        version = "20261207_162334"
+        older = {"id": 1, "tag_name": f"v{version}", "draft": False,
+                 "prerelease": False, "html_url": "https://github.com/release"}
+        latest = {"id": 2, "tag_name": "v20261209_022835", "draft": False, "prerelease": False}
+        with patch.dict(os.environ, GITHUB_REPOSITORY=repo), \
+             patch.object(release, "api", side_effect={f"{prefix}/commits/v{version}": {"sha": sha}}.__getitem__), \
+             patch.object(release, "gh", return_value=json.dumps(latest)), \
+             patch.object(release, "post", return_value=older) as post, patch.object(release, "summary"):
+            release.update_release(sha, version, "123")
+            self.assertEqual(post.call_args.kwargs["make_latest"], "false")
+
+    def test_existing_latest_github_release_is_reused(self):
+        repo = "han41858/deep-night"
+        prefix = f"repos/{repo}"
+        sha = "a" * 40
+        version = "20261209_022835"
+        existing = {"id": 1, "tag_name": f"v{version}", "draft": False,
+                    "prerelease": False, "html_url": "https://github.com/release"}
+        responses = {f"{prefix}/commits/v{version}": {"sha": sha},
+                     f"{prefix}/releases/latest": existing, f"{prefix}/releases/1": existing}
+        with patch.dict(os.environ, GITHUB_REPOSITORY=repo), \
+             patch.object(release, "api", side_effect=responses.__getitem__), \
+             patch.object(release, "gh", return_value=json.dumps(existing)) as gh, \
+             patch.object(release, "post") as post, patch.object(release, "summary"):
+            release.update_release(sha, version, "123")
+            gh.assert_called_once()
+            post.assert_not_called()
