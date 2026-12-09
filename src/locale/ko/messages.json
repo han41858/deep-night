@@ -2234,9 +2234,6 @@
   "composeTabReorder": {
     "message": "탭 행 순서 변경"
   },
-  "composeTabReorderInstructions": {
-    "message": "위쪽 또는 아래쪽 화살표 키로 이 행을 이동합니다."
-  },
   "composeTabRemove": {
     "message": "삭제"
   },

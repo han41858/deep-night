@@ -64,13 +64,6 @@ export function createTabGroupEditor(browser, initial) {
       handle.draggable = units.length > 1;
       handle.disabled = units.length < 2;
       handle.setAttribute('aria-label', `${message.get('composeTabReorder')} ${index + 1}`);
-      handle.setAttribute('aria-description', message.get('composeTabReorderInstructions'));
-      handle.addEventListener('keydown', event => {
-        const offset = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-        if (offset !== -1 && offset !== 1) return;
-        event.preventDefault();
-        move(index, index + offset);
-      });
       handle.addEventListener('dragstart', event => {
         draggedIndex = index;
         event.dataTransfer.effectAllowed = 'move';

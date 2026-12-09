@@ -2931,9 +2931,6 @@
   "composeTabReorder": {
     "message": "Reorder tab row"
   },
-  "composeTabReorderInstructions": {
-    "message": "Use the Up and Down arrow keys to move this row."
-  },
   "composeTabRemove": {
     "message": "Remove"
   },
