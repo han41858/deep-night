@@ -21,6 +21,7 @@ import { applyCSSState } from '../../utility/applyCSSState';
 
 import Sortable from 'sortablejs';
 
+import { canMoveGroupToSlot } from './reorder.mjs';
 import './index.css';
 
 const group = {};
@@ -271,22 +272,31 @@ group.sort = {
     }
 
     const list = bookmark.element.group;
-    let lastMoveY;
+    let slotMidpoints = [];
 
     group.sort.sortable = Sortable.create(list, {
       handle: '.group-control-sort',
       ghostClass: 'group-sort-placeholder',
       animation: 180,
       easing: 'ease-out',
-      onStart: () => {
-        lastMoveY = undefined;
+      onStart: ({ item }) => {
+        const listTop = list.getBoundingClientRect().top;
+        slotMidpoints = Array.from(list.children)
+          .filter(row => row !== item)
+          .map(row => {
+            const { top, height } = row.getBoundingClientRect();
+            return top - listTop + height / 2;
+          });
       },
-      onMove: (_event, pointer) => {
-        // The moving group can change the hit target beneath a stationary pointer.
-        // Measure against the list so scrolling can still open a new drop position.
+      onMove: ({ dragged, related, willInsertAfter }, pointer) => {
+        const groups = Array.from(list.children);
+        const current = groups.indexOf(dragged);
+        const target = groups.indexOf(related);
+        if (target < 0 || target === current) return false;
+
+        const destination = target - Number(current < target) + Number(willInsertAfter);
         const y = pointer.clientY - list.getBoundingClientRect().top;
-        if (lastMoveY !== undefined && Math.abs(y - lastMoveY) < 4) return false;
-        lastMoveY = y;
+        return canMoveGroupToSlot(slotMidpoints, current, destination, y);
       },
       onEnd: (event) => {
 
