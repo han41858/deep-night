@@ -4,6 +4,11 @@
   flex-direction: column;
 }
 
+/* The list stays the drop target while the fieldsets move beneath the pointer. */
+.compose-tab-rows-dragging > fieldset {
+  pointer-events: none;
+}
+
 .compose-tab-actions {
   display: flex;
   flex-wrap: wrap;

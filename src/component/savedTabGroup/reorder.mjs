@@ -24,6 +24,7 @@ export function createTabRowDragPreview(rows) {
 
   return (phase, from, event) => {
     if (phase === 'start') {
+      rows.classList.add('compose-tab-rows-dragging');
       items = Array.from(rows.children);
       // Layout offsets ignore animation transforms. Keep the original slot boundaries
       // for the whole drag, even after the rows visually change places.
@@ -34,6 +35,7 @@ export function createTabRowDragPreview(rows) {
     }
 
     if (phase === 'end') {
+      rows.classList.remove('compose-tab-rows-dragging');
       if (destination !== from) {
         items.forEach(row => {
           stopRowAnimation(row);

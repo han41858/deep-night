@@ -28,9 +28,11 @@ function editorFixture(reducedMotion = false) {
   const updates = [];
   const focused = [];
   const animations = [];
+  const classes = new Set();
   const rows = {
     ...eventTarget(),
     children: [],
+    classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
     ownerDocument: {
       defaultView: { matchMedia: () => ({ matches: reducedMotion }) }
     },
@@ -76,16 +78,17 @@ function editorFixture(reducedMotion = false) {
   }
 
   mount();
-  return { units, rows, updates, focused, animations, visualRows };
+  return { units, rows, updates, focused, animations, visualRows, classes };
 }
 
 const dragging = 'compose-tab-dragging';
 const dropTarget = 'compose-tab-drop-target';
 
 test('live drag opens a slot without changing the draft or repeating the same animation', () => {
-  const { units, rows, updates, focused, animations, visualRows } = editorFixture();
+  const { units, rows, updates, focused, animations, visualRows, classes } = editorFixture();
   const [first, pair, last] = rows.children;
   pair.handle.dispatch('dragstart', { clientY: 155 });
+  assert.ok(classes.has('compose-tab-rows-dragging'));
   last.dispatch('dragover', { clientY: 245 });
 
   assert.deepEqual(visualRows(), [first, last, pair]);
@@ -103,7 +106,8 @@ test('live drag opens a slot without changing the draft or repeating the same an
   assert.deepEqual(updates, []);
   assert.deepEqual(focused, []);
 
-  pair.dispatch('drop', { clientY: 245 });
+  rows.dispatch('drop', { clientY: 245 });
+  assert.equal(classes.size, 0);
   pair.handle.dispatch('dragend');
   assert.deepEqual(units, [['first'], ['last'], ['left', 'right']]);
   assert.strictEqual(units[2], pair.unit);
@@ -115,7 +119,7 @@ test('live drag opens a slot without changing the draft or repeating the same an
 
 for (const cancellation of ['Escape', 'drop outside the list']) {
   test(`${cancellation} restores the visual order without committing`, () => {
-    const { units, rows, updates, focused, visualRows } = editorFixture();
+    const { units, rows, updates, focused, visualRows, classes } = editorFixture();
     const [first, pair, last] = rows.children;
     last.handle.dispatch('dragstart', { clientY: 225 });
     first.dispatch('dragover', { clientY: 105 });
@@ -123,6 +127,7 @@ for (const cancellation of ['Escape', 'drop outside the list']) {
 
     // Both native cancellation paths end the source drag without a list drop.
     last.handle.dispatch('dragend', { dataTransfer: { dropEffect: 'none' } });
+    assert.equal(classes.size, 0);
     assert.deepEqual(visualRows(), [first, pair, last]);
     assert.ok(rows.children.every(row => row.style.order === ''));
     assert.equal(last.classList.contains(dragging), false);
