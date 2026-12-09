@@ -265,7 +265,10 @@ group.sort = {
   sortable: null,
   bind: () => {
 
-    group.sort.sortable = null;
+    if (group.sort.sortable) {
+      group.sort.sortable.option('disabled', false);
+      return;
+    }
 
     group.sort.sortable = Sortable.create(bookmark.element.group, {
       handle: '.group-control-sort',
@@ -274,9 +277,9 @@ group.sort = {
       easing: 'cubic-bezier(0.8, 0.8, 0.4, 1.4)',
       onEnd: (event) => {
 
-        // console.log('============ debug sort ============');
-        // console.log(event);
-        // console.log('item:', 'origin', event.oldIndex, 'destination', event.newIndex);
+        if (event.oldIndex === event.newIndex) {
+          return;
+        }
 
         const newGroupData = new StagedGroup();
 
