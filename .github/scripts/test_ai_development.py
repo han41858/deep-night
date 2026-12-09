@@ -900,6 +900,20 @@ class PilotTests(unittest.TestCase):
             with self.assertRaises(pilot.Waiting):
                 pilot.completion_approval(90, item)
 
+    def test_change_title_preserves_the_subject_and_removes_issue_links(self):
+        self.assertEqual(pilot.change_title("✨ 탭 그룹: 순서 변경"), "✨ 탭 그룹: 순서 변경")
+        self.assertEqual(
+            pilot.change_title("미리보기  갱신 refs #107 https://github.com/owner/repo/issues/108"),
+            "🔧 변경: 미리보기 갱신 refs ＃107",
+        )
+
+    def test_manual_merge_label_preserves_development_and_holds_auto_merge(self):
+        item = {"labels": [{"name": pilot.DEVELOP}, {"name": pilot.MANUAL_MERGE}]}
+        self.assertEqual(pilot.developer_for(pilot.labels_for(item)), "codex")
+        with self.assertRaisesRegex(pilot.Waiting, "수동 머지"):
+            pilot.require_auto_merge(item)
+        pilot.require_auto_merge({"labels": [{"name": pilot.DEVELOP}]})
+
     def test_preview_label_holds_the_merge_until_a_maintainer_removes_it(self):
         added = {"event": "labeled", "label": {"name": pilot.PREVIEW}, "actor": {"login": "maintainer"},
                  "created_at": "2026-12-08T01:00:00Z"}
@@ -965,7 +979,7 @@ class PilotTests(unittest.TestCase):
                     "number": 91, "state": "open", "draft": False, "merged": False, "base": {"ref": "dev"},
                     "created_at": "2026-12-08T01:00:00Z",
                     "head": {"sha": "b" * 40, "ref": "ai/issue-90", "repo": {"id": int(pilot.REPOSITORY_ID)}}}))
-                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open"}))
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open", "labels": []}))
                 stack.enter_context(patch.object(pilot, "completion_approval"))
                 stack.enter_context(patch.object(pilot, "completion_proof", return_value={
                     "head": "b" * 40, "base": "a" * 40, "issueHash": pilot.fingerprint({}), "developer": "codex"}))
@@ -1026,7 +1040,7 @@ class PilotTests(unittest.TestCase):
         )
         for current, responses, error, calls in cases:
             with self.subTest(error=error), ExitStack() as stack:
-                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open"}))
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open", "labels": []}))
                 commands = self.completion_run(stack, pr=opened, proof=proof, request=request,
                                                current=current, synced=dev, api=responses)
                 commands.return_value.returncode = 0
@@ -1051,7 +1065,7 @@ class PilotTests(unittest.TestCase):
         commit = {"parents": [{"sha": base}], "files": []}
         for moved, error in ((True, "반영했습니다"), (False, "거부")):
             with self.subTest(moved=moved), ExitStack() as stack:
-                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open"}))
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open", "labels": []}))
                 commands = self.completion_run(
                     stack, pr=opened, proof=proof, request=request,
                     current=[base, base, newer if moved else base],
@@ -1091,11 +1105,13 @@ class PilotTests(unittest.TestCase):
         ci = {"head_sha": head, "head_branch": "ai/issue-90", "head_repository": {"id": repo_id},
               "event": "pull_request", "created_at": "2026-12-08T02:00:00Z", "status": "completed",
               "conclusion": "success", "pull_requests": [{"number": 91, "base": {"ref": "dev", "sha": base}}]}
-        for already_merged, stale, ci_failed, enforced in (
-            (False, False, False, True), (True, False, False, True), (False, True, False, True),
-            (False, False, True, True), (False, False, False, False), (False, True, False, False)
+        for already_merged, stale, ci_failed, enforced, manual_hold in (
+            (False, False, False, True, None), (True, False, False, True, None), (False, True, False, True, None),
+            (False, False, True, True, None), (False, False, False, False, None), (False, True, False, False, None),
+            (False, False, False, True, 0), (False, False, False, True, 1), (True, False, False, True, 0)
         ):
-            with self.subTest(already_merged=already_merged, stale=stale, ci_failed=ci_failed, enforced=enforced):
+            with self.subTest(already_merged=already_merged, stale=stale, ci_failed=ci_failed, enforced=enforced,
+                              manual_hold=manual_hold):
                 with TemporaryDirectory() as directory, ExitStack() as stack:
                     path = Path(directory) / "event.json"
                     path.write_text("{}", encoding="utf-8")
@@ -1116,9 +1132,11 @@ class PilotTests(unittest.TestCase):
                     stack.enter_context(patch.object(pilot, "current_base", return_value=merged if stale else base))
                     stack.enter_context(patch.object(pilot, "base_enforced", return_value=enforced))
                     stack.enter_context(patch.object(pilot, "result_summary"))
-                    snapshots = [{"state": "open"}, {"state": "open"}, {"state": "closed", "state_reason": "completed"}]
+                    snapshots = [{"state": "open", "labels": []}, {"state": "open", "labels": []}, {"state": "closed", "state_reason": "completed"}]
                     if not already_merged:
-                        snapshots.insert(1, {"state": "open"})
+                        snapshots.insert(1, {"state": "open", "labels": []})
+                    if manual_hold is not None:
+                        snapshots[manual_hold]["labels"].append({"name": pilot.MANUAL_MERGE})
                     stack.enter_context(patch.object(pilot, "issue_metadata", side_effect=snapshots))
                     responses = [closed_pr if already_merged else opened, {
                         "workflow_runs": [dict(ci, conclusion="failure") if ci_failed else ci]
@@ -1132,7 +1150,12 @@ class PilotTests(unittest.TestCase):
                     stack.enter_context(patch.object(pilot, "api", side_effect=responses))
                     commands = stack.enter_context(patch.object(pilot, "run"))
                     commands.return_value.returncode = 0
-                    if stale and enforced:
+                    if manual_hold is not None and not already_merged:
+                        with self.assertRaisesRegex(pilot.Waiting, "수동 머지"):
+                            pilot.complete_issue()
+                        commands.assert_not_called()
+                        self.assertEqual(preview.call_count, manual_hold)
+                    elif stale and enforced:
                         # A newer dev is merged into the work branch; the merge is retried after its CI.
                         with self.assertRaisesRegex(pilot.Waiting, "반영했습니다"):
                             pilot.complete_issue()
