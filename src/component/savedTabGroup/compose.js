@@ -3,7 +3,9 @@ import { Button } from '../button';
 import { message } from '../message';
 import { Modal } from '../modal';
 import { canOpenChromeSplit, canOpenChromeTabs } from '../groupArea/chromeGroup.mjs';
-import { composeTabGroup, openSavedTabGroup } from './model.mjs';
+import { composeTabGroup, composeTabGroupPreview, openSavedTabGroup } from './model.mjs';
+import { createTabRowReorder } from './reorder.mjs';
+import './compose.css';
 
 function button(parent, key, func, disabled = false) {
   const control = new Button({ text: message.get(key), style: ['line'], func }).button;
@@ -17,6 +19,12 @@ export function createTabGroupEditor(browser, initial) {
   const rows = document.createElement('div');
   const units = initial ? initial.units.map(unit => unit.map(tab => tab.url)) : [['']];
   const splitSupported = Boolean(initial) || canOpenChromeSplit(browser);
+  let title = initial?.title ?? '';
+  let onChange;
+
+  function notifyChange() {
+    if (onChange) onChange(composeTabGroupPreview(title, units));
+  }
 
   function input(parent, key, value, update, inputMode = 'text') {
     const label = document.createElement('label');
@@ -35,56 +43,76 @@ export function createTabGroupEditor(browser, initial) {
     return field;
   }
 
+  const bindReorder = createTabRowReorder(units, render, index => {
+    rows.children[index].querySelector('.compose-tab-drag-handle').focus();
+  });
+
   function render(focusIndex) {
     rows.replaceChildren();
     units.forEach((unit, index) => {
       const row = document.createElement('fieldset');
       const legend = document.createElement('legend');
-      legend.textContent = String(index + 1);
+      legend.className = 'compose-tab-heading';
+
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'compose-tab-drag-handle';
+      handle.textContent = '⠿';
+      handle.setAttribute('aria-label', `${message.get('composeTabReorder')} ${index + 1}`);
+      bindReorder(row, handle, index);
+
+      legend.append(handle, String(index + 1));
       row.append(legend);
       const fields = unit.map((url, side) => input(row, unit.length === 1 ? 'composeTabUrl'
-        : side === 0 ? 'composeTabLeft' : 'composeTabRight', url, value => { unit[side] = value; }, 'url'));
+        : side === 0 ? 'composeTabLeft' : 'composeTabRight', url, value => {
+        unit[side] = value;
+        notifyChange();
+      }, 'url'));
 
-      function move(offset) {
-        units.splice(index, 1);
-        units.splice(index + offset, 0, unit);
-        render(index + offset);
-      }
-
-      button(row, 'composeTabUp', () => move(-1), index === 0);
-      button(row, 'composeTabDown', () => move(1), index === units.length - 1);
+      const actions = document.createElement('div');
+      actions.className = 'compose-tab-actions';
       if (unit.length === 2) {
-        button(row, 'composeTabRemoveLeft', () => { unit.shift(); render(index); });
-        button(row, 'composeTabRemoveRight', () => { unit.pop(); render(index); });
-        button(row, 'composeTabSwap', () => { unit.reverse(); render(index); });
-        button(row, 'composeTabUnpair', () => {
+        button(actions, 'composeTabRemoveLeft', () => { unit.shift(); render(index); });
+        button(actions, 'composeTabRemoveRight', () => { unit.pop(); render(index); });
+        button(actions, 'composeTabSwap', () => { unit.reverse(); render(index); });
+        button(actions, 'composeTabUnpair', () => {
           units.splice(index, 1, [unit[0]], [unit[1]]);
           render(index);
         });
       } else {
-        button(row, 'composeTabRemove', () => {
+        button(actions, 'composeTabRemove', () => {
           units.splice(index, 1);
           render(Math.min(index, units.length - 1));
         });
         if (splitSupported) {
-          button(row, 'composeTabPair', () => {
+          button(actions, 'composeTabPair', () => {
             const [next] = units.splice(index + 1, 1);
             unit.push(next[0]);
             render(index);
           }, units[index + 1]?.length !== 1);
         }
       }
+      row.append(actions);
       rows.append(row);
       if (focusIndex === index) fields[0].focus();
     });
+    notifyChange();
   }
 
-  let title = initial?.title ?? '';
   input(content, 'composeTabTitle', title, value => { title = value; });
   content.append(rows);
-  button(content, 'composeTabAdd', () => { units.push(['']); render(units.length - 1); });
+  button(content, 'composeTabAdd', () => {
+    units.push(['']);
+    render(units.length - 1);
+  }).classList.add('compose-tab-add');
   render();
-  return { content, snapshot: () => composeTabGroup(title, units) };
+  return {
+    content,
+    snapshot: () => composeTabGroup(title, units),
+    onChange: listener => {
+      onChange = listener;
+    }
+  };
 }
 
 export function composeSavedTabGroup(browser) {

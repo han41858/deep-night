@@ -68,7 +68,7 @@ jobs:
       group: ai-development-${{ needs.route.outputs.key }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 34
+    timeout-minutes: 52
     environment: ai-development
     permissions:
       actions: read
@@ -86,7 +86,9 @@ jobs:
       - name: Issue 승인 및 게시 자격 확인
         id: prepare
         env:
-          GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
+          # A sequential run also updates its coordinator record during prepare.
+          GH_TOKEN: ${{ needs.route.outputs.parent != '' && secrets.AI_GITHUB_TOKEN || github.token }}
+          AI_PREPARE_PUBLISH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ needs.route.outputs.issue }}
           PARENT_NUMBER: ${{ needs.route.outputs.parent }}
           APPROVED_PATHS: ${{ inputs.paths }}
@@ -125,7 +127,34 @@ jobs:
         if: steps.prepare.outputs.ready == 'true'
         run: python3 .github/scripts/ai-development.py validate
       - name: 별도 모델로 독립 리뷰
+        id: review
         if: steps.prepare.outputs.ready == 'true'
+        timeout-minutes: 8
+        env:
+          AI_ALLOW_REVIEW_REPAIR: "true"
+          GH_TOKEN: ${{ github.token }}
+          AI_STATUS_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ steps.prepare.outputs.developer == 'claude' && secrets.AI_OPENAI_API_KEY || '' }}
+          OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
+          ANTHROPIC_API_KEY: ${{ steps.prepare.outputs.developer == 'codex' && secrets.AI_ANTHROPIC_API_KEY || '' }}
+          ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
+        run: python3 .github/scripts/ai-development.py review
+      - name: 독립 리뷰 지적 한 번 보완
+        if: steps.review.outputs.repair == 'true'
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AI_STATUS_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ steps.prepare.outputs.developer == 'codex' && secrets.AI_OPENAI_API_KEY || '' }}
+          OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
+          ANTHROPIC_API_KEY: ${{ steps.prepare.outputs.developer == 'claude' && secrets.AI_ANTHROPIC_API_KEY || '' }}
+          ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
+        run: python3 .github/scripts/ai-development.py repair-review
+      - name: 보완한 후보 격리 검증
+        if: steps.review.outputs.repair == 'true'
+        run: python3 .github/scripts/ai-development.py validate
+      - name: 보완한 후보 독립 재리뷰
+        if: steps.review.outputs.repair == 'true'
         timeout-minutes: 8
         env:
           GH_TOKEN: ${{ github.token }}

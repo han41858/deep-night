@@ -1517,6 +1517,15 @@
   "menuContentAppLink3": {
     "message": "GNU 일반 공중 사용 허가서 v3.0."
   },
+  "bookmarkContextMenuOpen": {
+    "message": "열기"
+  },
+  "bookmarkContextMenuNewWindow": {
+    "message": "새 창에서 열기"
+  },
+  "bookmarkContextMenuEdit": {
+    "message": "편집"
+  },
   "bookmarkTileControlEdit": {
     "message": "이 바로가기 편집"
   },
@@ -2222,11 +2231,8 @@
   "composeTabRight": {
     "message": "오른쪽 탭 URL"
   },
-  "composeTabUp": {
-    "message": "위로 이동"
-  },
-  "composeTabDown": {
-    "message": "아래로 이동"
+  "composeTabReorder": {
+    "message": "탭 행 순서 변경"
   },
   "composeTabRemove": {
     "message": "삭제"

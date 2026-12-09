@@ -1,5 +1,9 @@
+import { bookmark } from '../bookmark';
 import { cloudSync } from '../cloudSync';
+import { group } from '../group';
+import { header } from '../header';
 import { state } from '../state';
+import { toolbar } from '../toolbar';
 
 import { MenuFrame } from '../menuFrame';
 
@@ -25,6 +29,14 @@ menu.element = {
 };
 
 menu.open = (name, section) => {
+
+  bookmark.edit.close();
+  group.edit.close();
+  header.edit.close();
+
+  if (toolbar.current) {
+    toolbar.current.update.edit();
+  }
 
   const dataNav = menu.navData.find(item => item.name === 'data');
   if (cloudSync && !dataNav.sub.includes('sync')) dataNav.sub.unshift('sync');

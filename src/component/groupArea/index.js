@@ -1,6 +1,7 @@
 import { message } from '../message';
 import { canOpenChromeGroup, canOpenChromeSplit, openChromeGroup, openChromeSplit } from './chromeGroup.mjs';
 import { validSplitPairs } from '../group/splitPairs.mjs';
+import { bindGroupContextMenu } from './contextMenu.mjs';
 
 import { state } from '../state';
 import { data } from '../data';
@@ -42,6 +43,41 @@ export const GroupArea = function({
     body: node('div|class:group-body')
   };
 
+  const editLabel = message.get('groupAreaControlEdit');
+
+  const openGroupEdit = () => {
+
+    const newGroupData = new StagedGroup();
+
+    newGroupData.group = JSON.parse(JSON.stringify(groupData.group));
+
+    newGroupData.position = JSON.parse(JSON.stringify(groupData.position));
+
+    newGroupData.type.existing = true;
+
+    const groupForm = new GroupForm({ groupData: newGroupData });
+
+    const editModal = new Modal({
+      heading: isValidString(newGroupData.group.name.text) ? `${message.get('groupEditHeadingName')} ${newGroupData.group.name.text}` : message.get('groupEditHeadingUnnamed'),
+      content: groupForm.form(),
+      successText: message.get('groupEditSuccessText'),
+      cancelText: message.get('groupEditCancelText'),
+      width: 40,
+      successAction: () => {
+
+        group.item.mod.edit(newGroupData);
+
+        groupAndBookmark.render();
+
+        data.save();
+
+      }
+    });
+
+    editModal.open();
+
+  };
+
   this.control = {};
 
   this.control.button = {
@@ -54,44 +90,13 @@ export const GroupArea = function({
       classList: ['group-control-button', 'group-control-sort'],
     }),
     edit: new Button({
-      text: message.get('groupAreaControlEdit'),
+      text: editLabel,
       srOnly: true,
       iconName: 'edit',
       style: ['line'],
-      title: message.get('groupAreaControlEdit'),
+      title: editLabel,
       classList: ['group-control-button', 'group-control-edit'],
-      func: () => {
-
-        const newGroupData = new StagedGroup();
-
-        newGroupData.group = JSON.parse(JSON.stringify(groupData.group));
-
-        newGroupData.position = JSON.parse(JSON.stringify(groupData.position));
-
-        newGroupData.type.existing = true;
-
-        const groupForm = new GroupForm({ groupData: newGroupData });
-
-        const editModal = new Modal({
-          heading: isValidString(newGroupData.group.name.text) ? `${message.get('groupEditHeadingName')} ${newGroupData.group.name.text}` : message.get('groupEditHeadingUnnamed'),
-          content: groupForm.form(),
-          successText: message.get('groupEditSuccessText'),
-          cancelText: message.get('groupEditCancelText'),
-          width: 40,
-          successAction: () => {
-
-            group.item.mod.edit(newGroupData);
-
-            groupAndBookmark.render();
-
-            data.save();
-
-          }
-        });
-
-        editModal.open();
-
-      }
+      func: openGroupEdit
     }),
     remove: new Button({
       text: message.get('groupAreaControlRemove'),
@@ -420,6 +425,15 @@ export const GroupArea = function({
   this.style();
 
   this.assemble();
+
+  const header = this.element.header;
+
+  bindGroupContextMenu(header, {
+    isVisible: () => header.contains(this.element.name.name) ||
+      header.contains(this.element.toolbar.toolbar) || state.get.current().group.edit,
+    label: editLabel,
+    action: openGroupEdit
+  });
 
   this.update.style();
 

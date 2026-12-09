@@ -78,13 +78,13 @@ export const BookmarkForm = function({
 
       for (var i = 1; i <= count; i++) {
 
-        option.push(ordinalNumber(i));
+        option.push(String(i));
 
       }
 
     } else {
 
-      option.push(ordinalNumber(1));
+      option.push('1');
 
     }
 

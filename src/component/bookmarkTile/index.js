@@ -14,7 +14,8 @@ import { StagedGroup } from '../stagedGroup';
 import { BookmarkForm } from '../bookmarkForm';
 import { createTabGroupEditor } from '../savedTabGroup/compose';
 import { renderFavicons } from './favicon.mjs';
-import { openSavedTabGroup } from '../savedTabGroup/model.mjs';
+import { canOpenSavedTabGroup, openSavedTabGroup } from '../savedTabGroup/model.mjs';
+import { bindBookmarkContextMenu } from '../groupArea/contextMenu.mjs';
 
 import { node } from '../../utility/node';
 import { complexNode } from '../../utility/complexNode';
@@ -64,26 +65,120 @@ const BookmarkTile = function({
 
   if (preview) { this.element.bookmark.classList.add('bookmark-preview'); }
 
+  const savedGroupOpenOptions = options => ({
+    ...options,
+    reuseCurrentTab: !options?.newWindow && !state.get.current().bookmark.newTab
+  });
+
+  let opening = false;
+  const openGroup = async options => {
+    if (opening || state.get.current().bookmark.edit) return;
+    opening = true;
+    try {
+      await openSavedTabGroup(globalThis.chrome, bookmarkData.link.savedTabGroup, savedGroupOpenOptions(options));
+    } catch {
+      new Modal({
+        heading: message.get('savedTabGroupOpen'),
+        content: complexNode({ tag: 'p', text: message.get('savedTabGroupOpenError') }),
+        cancelText: false,
+        width: 'small'
+      }).open();
+    } finally {
+      opening = false;
+    }
+  };
+
   if (!preview && bookmarkData.link.savedTabGroup) {
-    let opening = false;
-    this.element.content.link.addEventListener('click', async event => {
+    this.element.content.link.addEventListener('click', event => {
       event.preventDefault();
-      if (opening || state.get.current().bookmark.edit) return;
-      opening = true;
-      try {
-        await openSavedTabGroup(globalThis.chrome, bookmarkData.link.savedTabGroup);
-      } catch {
-        new Modal({
-          heading: message.get('savedTabGroupOpen'),
-          content: complexNode({ tag: 'p', text: message.get('savedTabGroupOpenError') }),
-          cancelText: false,
-          width: 'small'
-        }).open();
-      } finally {
-        opening = false;
-      }
+      openGroup();
     });
   }
+
+  const editBookmark = () => {
+
+    const newBookmarkData = new StagedBookmark();
+
+    newBookmarkData.link = JSON.parse(JSON.stringify(bookmarkData.link));
+
+    newBookmarkData.position = JSON.parse(JSON.stringify(bookmarkData.position));
+
+    newBookmarkData.type.existing = true;
+
+    const originalGroup = newBookmarkData.link.savedTabGroup;
+    const editor = originalGroup ? createTabGroupEditor(globalThis.chrome, originalGroup) : null;
+    const bookmarkForm = new BookmarkForm({ bookmarkData: newBookmarkData, tabGroupEditor: editor?.content });
+    editor?.onChange(draft => bookmarkForm.preview.update.tabGroup(draft));
+    const status = node('p|role:status');
+    status.hidden = true;
+
+    const editModal = new Modal({
+      heading: isValidString(newBookmarkData.link.display.name.text) ? `${message.get('bookmarkEditHeadingName')} ${newBookmarkData.link.display.name.text}` : message.get('bookmarkEditHeadingUnnamed'),
+      content: bookmarkForm.form(),
+      successText: message.get('bookmarkEditSuccessText'),
+      cancelText: message.get('bookmarkEditCancelText'),
+      width: (state.get.current().bookmark.style === 'block') ? 60 : 70,
+      maxHeight: true,
+      openAction: () => {
+        if (editor) editModal.element.control.prepend(status);
+      },
+      successAction: () => {
+        if (editor) {
+          const snapshot = editor.snapshot();
+          const { group: groupIndex, item } = newBookmarkData.position.origin;
+          if (!snapshot || bookmark.all[groupIndex]?.items[item] !== bookmarkData.link) {
+            status.textContent = message.get(snapshot ? 'composeTabEditConflict' : 'composeTabInvalid');
+            status.hidden = false;
+            return false;
+          }
+          const link = newBookmarkData.link;
+          const name = link.display.name;
+          const letter = link.display.visual.letter;
+          const oldNames = originalGroup.title
+            ? [originalGroup.title]
+            : ['en_GB', 'ko'].map(language => message.get('savedTabGroupUntitled', language));
+          if (oldNames.includes(name.text)) {
+            const initial = value => Array.from(value).slice(0, 2).join('');
+            const nextName = snapshot.title || message.get('savedTabGroupUntitled');
+            if (letter.text === initial(name.text)) letter.text = initial(nextName);
+            name.text = nextName;
+          }
+          link.savedTabGroup = snapshot;
+          link.url = snapshot.units[0][0].url;
+        }
+
+        switch (newBookmarkData.group.destination) {
+          case 'new': {
+            newBookmarkData.position.destination.group = bookmark.all.length;
+
+            const newGroupData = new StagedGroup();
+
+            newGroupData.newGroup({
+              name: newBookmarkData.group.name
+            });
+
+            group.item.mod.add(newGroupData);
+
+            break;
+          }
+        }
+
+        bookmark.item.mod.edit(newBookmarkData);
+
+        bookmark.item.mod.propagate(newBookmarkData);
+
+        groupAndBookmark.render();
+
+        data.save();
+
+      }
+    });
+
+    editModal.open();
+
+    bookmarkForm.tab.update();
+
+  };
 
   this.control = {};
 
@@ -95,89 +190,7 @@ const BookmarkTile = function({
       style: ['link'],
       title: message.get('bookmarkTileControlEdit'),
       classList: ['bookmark-control-button', 'bookmark-control-edit'],
-      func: () => {
-
-        const newBookmarkData = new StagedBookmark();
-
-        newBookmarkData.link = JSON.parse(JSON.stringify(bookmarkData.link));
-
-        newBookmarkData.position = JSON.parse(JSON.stringify(bookmarkData.position));
-
-        newBookmarkData.type.existing = true;
-
-        const originalGroup = newBookmarkData.link.savedTabGroup;
-        const editor = originalGroup ? createTabGroupEditor(globalThis.chrome, originalGroup) : null;
-        const bookmarkForm = new BookmarkForm({ bookmarkData: newBookmarkData, tabGroupEditor: editor?.content });
-        const status = node('p|role:status');
-        status.hidden = true;
-
-        const editModal = new Modal({
-          heading: isValidString(newBookmarkData.link.display.name.text) ? `${message.get('bookmarkEditHeadingName')} ${newBookmarkData.link.display.name.text}` : message.get('bookmarkEditHeadingUnnamed'),
-          content: bookmarkForm.form(),
-          successText: message.get('bookmarkEditSuccessText'),
-          cancelText: message.get('bookmarkEditCancelText'),
-          width: (state.get.current().bookmark.style === 'block') ? 60 : 70,
-          maxHeight: true,
-          openAction: () => {
-            if (editor) editModal.element.control.prepend(status);
-          },
-          successAction: () => {
-            if (editor) {
-              const snapshot = editor.snapshot();
-              const { group: groupIndex, item } = newBookmarkData.position.origin;
-              if (!snapshot || bookmark.all[groupIndex]?.items[item] !== bookmarkData.link) {
-                status.textContent = message.get(snapshot ? 'composeTabEditConflict' : 'composeTabInvalid');
-                status.hidden = false;
-                return false;
-              }
-              const link = newBookmarkData.link;
-              const name = link.display.name;
-              const letter = link.display.visual.letter;
-              const oldNames = originalGroup.title
-                ? [originalGroup.title]
-                : ['en_GB', 'ko'].map(language => message.get('savedTabGroupUntitled', language));
-              if (oldNames.includes(name.text)) {
-                const initial = value => Array.from(value).slice(0, 2).join('');
-                const nextName = snapshot.title || message.get('savedTabGroupUntitled');
-                if (letter.text === initial(name.text)) letter.text = initial(nextName);
-                name.text = nextName;
-              }
-              link.savedTabGroup = snapshot;
-              link.url = snapshot.units[0][0].url;
-            }
-
-            switch (newBookmarkData.group.destination) {
-              case 'new': {
-                newBookmarkData.position.destination.group = bookmark.all.length;
-
-                const newGroupData = new StagedGroup();
-
-                newGroupData.newGroup({
-                  name: newBookmarkData.group.name
-                });
-
-                group.item.mod.add(newGroupData);
-
-                break;
-              }
-            }
-
-            bookmark.item.mod.edit(newBookmarkData);
-
-            bookmark.item.mod.propagate(newBookmarkData);
-
-            groupAndBookmark.render();
-
-            data.save();
-
-          }
-        });
-
-        editModal.open();
-
-        bookmarkForm.tab.update();
-
-      }
+      func: editBookmark
     }),
     remove: new Button({
       text: message.get('bookmarkTileControlRemove'),
@@ -601,6 +614,22 @@ const BookmarkTile = function({
   };
 
   this.video = false;
+
+  bindBookmarkContextMenu(this.element.bookmark, {
+    preview,
+    getLink: () => bookmarkData.link,
+    opensInNewTab: () => state.get.current().bookmark.newTab,
+    labels: {
+      open: message.get('bookmarkContextMenuOpen'),
+      newWindow: message.get('bookmarkContextMenuNewWindow'),
+      edit: message.get('bookmarkContextMenuEdit')
+    },
+    edit: editBookmark,
+    savedTabGroupActions: {
+      canOpen: (snapshot, options) => canOpenSavedTabGroup(globalThis.chrome, snapshot, savedGroupOpenOptions(options)),
+      open: openGroup
+    }
+  });
 
   this.assemble();
 

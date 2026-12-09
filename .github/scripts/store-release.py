@@ -91,15 +91,23 @@ def artifact_pin(body):
     return matches[0]
 
 
-def select_candidate():
+def select_candidate(revision=None):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-    target = os.environ["CHECKED_SHA"]
-    if os.environ.get("GITHUB_EVENT_NAME") == "push":
-        check(event["ref"] == "refs/heads/main" and event["after"] == target, "main의 푸시 커밋이 필요합니다")
+    if revision is None:
+        target = os.environ["CHECKED_SHA"]
+    else:
+        check(re.fullmatch(r"[0-9a-fA-F]{7,40}", revision), "커밋 SHA를 지정하세요")
+        target = git("rev-parse", "--verify", f"{revision}^{{commit}}")
+        check(subprocess.run(["git", "merge-base", "--is-ancestor", target, "origin/main"]).returncode == 0,
+              "main 브랜치 이력의 커밋을 지정하세요")
+    if revision is not None or os.environ.get("GITHUB_EVENT_NAME") == "push":
+        if revision is None:
+            check(event["ref"] == "refs/heads/main" and event["after"] == target, "main의 푸시 커밋이 필요합니다")
         pulls = api(f"repos/{repo()}/commits/{target}/pulls")
         matches = [pr for pr in pulls if pr["merge_commit_sha"] == target and pr["head"]["ref"] == "dev"
                    and pr["base"]["ref"] == "main" and (pr["head"].get("repo") or {}).get("full_name") == repo()]
         if not matches:
+            check(revision is None, "dev → main 릴리스 PR 머지 커밋이 필요합니다")
             summary("이 푸시는 dev → main 릴리스 PR 머지에서 발생하지 않았습니다.")
             output("eligible", "false")
             return
@@ -136,6 +144,8 @@ def select_candidate():
           "현재 dev 커밋에서 성공한 개발 빌드만 사용할 수 있습니다")
     tree = api(f"repos/{repo()}/git/commits/{head}")["tree"]["sha"]
     check(tree == git("rev-parse", f"{target}^{{tree}}"), "머지 결과와 검증한 dev 소스 트리가 다릅니다")
+    if revision is not None:
+        output("published-sha", target)
     output("eligible", "true")
     output("run-id", run_id)
     output("artifact-id", artifact_id)
@@ -156,11 +166,86 @@ def read_bundle(version, head, tree):
     return path, record
 
 
+def post(path, **fields):
+    return json.loads(subprocess.check_output(
+        ["gh", "api", "--method", "POST", path, "--input", "-"],
+        input=json.dumps(fields), text=True,
+    ))
+
+
+def record_publication(sha, version):
+    check(re.fullmatch(r"[0-9a-f]{40}", sha) and VERSION.fullmatch(version), "잘못된 게시 기록 입력")
+    prefix = f"repos/{repo()}"
+    tag = f"v{version}"
+    ref = f"refs/tags/{tag}"
+    tags = api(f"{prefix}/git/matching-refs/tags/{tag}")
+    if any(item["ref"] == ref for item in tags):
+        check(api(f"{prefix}/commits/{tag}")["sha"] == sha, f"{tag} 태그가 다른 커밋을 가리킵니다")
+    else:
+        post(f"{prefix}/git/refs", ref=ref, sha=sha)
+
+    deployments = api(f"{prefix}/deployments?sha={sha}&environment=production")
+    description = f"deepNight {version} published to the Chrome Web Store"
+    deployment = deployments[0] if deployments else post(
+        f"{prefix}/deployments", ref=sha, environment="production",
+        production_environment=True, auto_merge=False, required_contexts=[], description=description,
+    )
+    check(deployment["sha"] == sha and deployment["environment"] == "production",
+          "배포 기록이 요청한 커밋 또는 환경과 일치하지 않습니다")
+    status_path = f"{prefix}/deployments/{deployment['id']}/statuses"
+    statuses = api(status_path)
+    if not statuses or statuses[0]["state"] != "success":
+        post(status_path, state="success", environment="production", auto_inactive=False,
+             description=description)
+    check(api(status_path)[0]["state"] == "success", "배포 성공 상태를 확인하지 못했습니다")
+    summary(f"Chrome 웹스토어 게시 기록 · `{sha}` · `{tag}` · Deployment `{deployment['id']}` · `production / success`")
+
+
+def update_release(sha, version, run_id):
+    check(re.fullmatch(r"[0-9a-f]{40}", sha) and VERSION.fullmatch(version)
+          and re.fullmatch(r"[0-9]+", run_id), "잘못된 GitHub Release 입력")
+    prefix = f"repos/{repo()}"
+    tag = f"v{version}"
+    check(api(f"{prefix}/commits/{tag}")["sha"] == sha, f"{tag} 태그가 다른 커밋을 가리킵니다")
+    rows = gh("api", "--paginate", f"{prefix}/releases?per_page=100",
+              "--jq", ".[] | {id, tag_name, draft, prerelease}")
+    releases = [json.loads(row) for row in rows.splitlines()]
+    published = [release for release in releases if not release["draft"] and not release["prerelease"]]
+    latest = not any(
+        re.fullmatch(r"v[0-9]{8}_[0-9]{6}", release["tag_name"]) and release["tag_name"] > tag
+        for release in published
+    )
+    existing = next((release for release in releases if release["tag_name"] == tag), None)
+    if existing is None:
+        release = post(
+            f"{prefix}/releases", tag_name=tag, name=f"🚀 deepNight {version}",
+            body=(f"Chrome 웹스토어에 게시된 deepNight {version}입니다.\n\n"
+                  f"[검증된 설치 ZIP 빌드](https://github.com/{repo()}/actions/runs/{run_id})"),
+            make_latest="true" if latest else "false",
+        )
+    else:
+        if existing["draft"] or existing["prerelease"] or (
+            latest and api(f"{prefix}/releases/latest")["id"] != existing["id"]
+        ):
+            gh("api", "--method", "PATCH", f"{prefix}/releases/{existing['id']}",
+               "-F", "draft=false", "-F", "prerelease=false",
+               "-f", f"make_latest={'true' if latest else 'false'}")
+        release = api(f"{prefix}/releases/{existing['id']}")
+    check(release["tag_name"] == tag and not release["draft"] and not release["prerelease"],
+          "GitHub Release 게시 상태를 확인하지 못했습니다")
+    if latest:
+        check(api(f"{prefix}/releases/latest")["id"] == release["id"],
+              "GitHub Latest Release를 확인하지 못했습니다")
+    summary(f"GitHub Release · [{tag}]({release['html_url']})"
+            + (" · Latest" if latest else ""))
+
+
 if __name__ == "__main__":
     try:
         command, *args = sys.argv[1:]
         commands = {"version": build_version, "bundle": build_bundle, "select": select_candidate,
-                    "verify": read_bundle}
+                    "verify": read_bundle, "record-publication": record_publication,
+                    "update-release": update_release}
         commands[command](*args)
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:
         if type(error) is ValueError:

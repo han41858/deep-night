@@ -1991,6 +1991,18 @@
     "message": "GNU General Public Licence v3.0.",
     "description": "Link to project project licence."
   },
+  "bookmarkContextMenuOpen": {
+    "message": "Open",
+    "description": "Bookmark context menu item that follows the current tab preference."
+  },
+  "bookmarkContextMenuNewWindow": {
+    "message": "Open in new window",
+    "description": "Bookmark context menu item that opens a separate browser window."
+  },
+  "bookmarkContextMenuEdit": {
+    "message": "Edit",
+    "description": "Bookmark context menu item that opens the bookmark editor."
+  },
   "bookmarkTileControlEdit": {
     "message": "Edit this bookmark",
     "description": "Button for bookmark tile edit control."
@@ -2916,11 +2928,8 @@
   "composeTabRight": {
     "message": "Right tab URL"
   },
-  "composeTabUp": {
-    "message": "Move up"
-  },
-  "composeTabDown": {
-    "message": "Move down"
+  "composeTabReorder": {
+    "message": "Reorder tab row"
   },
   "composeTabRemove": {
     "message": "Remove"

@@ -1,4 +1,10 @@
-import { canOpenChromeGroup, canOpenChromeSplit, canOpenChromeTabs, openChromeTabs } from '../groupArea/chromeGroup.mjs';
+import {
+  canOpenChromeGroup,
+  canOpenChromeSplit,
+  canOpenChromeTabs,
+  canOpenChromeTabsInNewWindow,
+  openChromeTabs
+} from '../groupArea/chromeGroup.mjs';
 
 const isWebUrl = value => {
   if (typeof value !== 'string') return false;
@@ -15,6 +21,15 @@ export function composeTabGroup(title, units) {
     return null;
   }
   return { title: title.trim(), units: urls.map(unit => unit.map(url => ({ url }))) };
+}
+
+export function composeTabGroupPreview(title, units) {
+  const previewUnits = units.map(unit => unit
+    .map(url => url.trim())
+    .filter(isWebUrl)
+    .map(url => ({ url })))
+    .filter(unit => unit.length > 0);
+  return { title: title.trim(), units: previewUnits };
 }
 
 export function canSaveTabGroup(browser) {
@@ -73,17 +88,37 @@ export async function captureTabGroup(browser, group) {
   }
 }
 
-export async function openSavedTabGroup(browser, snapshot) {
-  const { title, units } = snapshot;
-  if (typeof title !== 'string' || !Array.isArray(units) || !units.length
-    || units.some(unit => !Array.isArray(unit) || ![1, 2].includes(unit.length)
-      || unit.some(tab => !isWebUrl(tab?.url)))) {
+function isValidSnapshot(snapshot) {
+  const units = snapshot?.units;
+  return typeof snapshot?.title === 'string' && Array.isArray(units) && units.length > 0
+    && units.every(unit => Array.isArray(unit) && [1, 2].includes(unit.length)
+      && unit.every(tab => isWebUrl(tab?.url)));
+}
+
+function supportsRestore(browser, units, { newWindow, reuseCurrentTab }) {
+  const split = units.some(unit => unit.length === 2);
+  if (newWindow) return canOpenChromeTabsInNewWindow(browser, { split });
+  if (reuseCurrentTab && typeof browser?.tabs?.update !== 'function') return false;
+  return split ? canOpenChromeSplit(browser) : canOpenChromeTabs(browser);
+}
+
+export function canOpenSavedTabGroup(browser, snapshot, options = {}) {
+  return isValidSnapshot(snapshot) && supportsRestore(browser, snapshot.units, options);
+}
+
+export async function openSavedTabGroup(browser, snapshot, { newWindow = false, reuseCurrentTab = false } = {}) {
+  if (!isValidSnapshot(snapshot)) {
     throw new Error('Saved group is invalid.');
   }
-  if (!canOpenChromeTabs(browser) || (units.some(unit => unit.length === 2) && !canOpenChromeSplit(browser))) {
+  const { units } = snapshot;
+  if (!supportsRestore(browser, units, { newWindow, reuseCurrentTab })) {
     throw new Error('Cannot restore saved group in this browser.');
   }
 
   // Chrome keeps every tab group it has seen, so reopening as a group would pile up saved copies.
-  await openChromeTabs(browser, units.map(unit => unit.map(tab => tab.url)), { grouped: false });
+  await openChromeTabs(browser, units.map(unit => unit.map(tab => tab.url)), {
+    grouped: false,
+    newWindow,
+    reuseCurrentTab
+  });
 }
