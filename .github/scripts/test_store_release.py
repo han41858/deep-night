@@ -150,3 +150,54 @@ class ReleaseTests(unittest.TestCase):
                         release.select_candidate()
                         output.assert_any_call("eligible", "true")
                         output.assert_any_call("artifact-id", "10")
+
+    def test_publication_rejects_tag_bound_to_another_commit(self):
+        repo = "han41858/deep-night"
+        version = "20261207_092005"
+        tag = f"v{version}"
+        responses = {
+            f"repos/{repo}/git/matching-refs/tags/{tag}": [{"ref": f"refs/tags/{tag}"}],
+            f"repos/{repo}/commits/{tag}": {"sha": "b" * 40},
+        }
+        with patch.dict(os.environ, GITHUB_REPOSITORY=repo), \
+             patch.object(release, "api", side_effect=responses.__getitem__), \
+             patch.object(release, "post") as post:
+            with self.assertRaisesRegex(ValueError, "태그가 다른 커밋"):
+                release.record_publication("a" * 40, version)
+            post.assert_not_called()
+
+    def test_publication_reuses_existing_success_without_writes(self):
+        repo = "han41858/deep-night"
+        sha = "a" * 40
+        version = "20261207_092005"
+        tag = f"v{version}"
+        prefix = f"repos/{repo}"
+        responses = {
+            f"{prefix}/git/matching-refs/tags/{tag}": [{"ref": f"refs/tags/{tag}"}],
+            f"{prefix}/commits/{tag}": {"sha": sha},
+            f"{prefix}/deployments?sha={sha}&environment=production": [
+                {"id": 123, "sha": sha, "environment": "production"},
+            ],
+            f"{prefix}/deployments/123/statuses": [{"state": "success"}],
+        }
+        with patch.dict(os.environ, GITHUB_REPOSITORY=repo), \
+             patch.object(release, "api", side_effect=responses.__getitem__), \
+             patch.object(release, "summary"), patch.object(release, "post") as post:
+            release.record_publication(sha, version)
+            post.assert_not_called()
+
+    def test_manual_selection_rejects_non_release_commit_on_main(self):
+        repo = "han41858/deep-night"
+        sha = "a" * 40
+        with TemporaryDirectory() as temp:
+            event = Path(temp) / "event.json"
+            event.write_text("{}")
+            env = {"GITHUB_REPOSITORY": repo, "GITHUB_EVENT_PATH": str(event),
+                   "GITHUB_EVENT_NAME": "workflow_dispatch"}
+            with patch.dict(os.environ, env), patch.object(release, "git", return_value=sha), \
+                 patch.object(release.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)), \
+                 patch.object(release, "api", return_value=[]) as api, patch.object(release, "output") as output:
+                with self.assertRaisesRegex(ValueError, "릴리스 PR 머지 커밋"):
+                    release.select_candidate(sha[:7])
+                api.assert_called_once_with(f"repos/{repo}/commits/{sha}/pulls")
+                output.assert_not_called()
