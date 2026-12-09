@@ -83,6 +83,75 @@ export const openContextMenu = ({ document, x, y, items }) => {
   buttons[0].focus({ preventScroll: true });
 };
 
+const bookmarkControl = 'button, [role="button"], [draggable="true"], .bookmark-drag-handle';
+
+export const bindBookmarkContextMenu = (tile, { preview, getLink, opensInNewTab, labels, edit }) => {
+  const getUrl = () => {
+    const link = getLink();
+    if (preview || link?.savedTabGroup || typeof link?.url !== 'string') {
+      return null;
+    }
+
+    const url = link.url.trim();
+    try {
+      return new URL(url).protocol === 'javascript:' ? null : url;
+    } catch {
+      return null;
+    }
+  };
+
+  const withCurrentUrl = action => () => {
+    const url = getUrl();
+    if (url) {
+      action(url);
+    }
+  };
+
+  tile.addEventListener('contextmenu', event => {
+    if (event.defaultPrevented) {
+      return;
+    }
+
+    const control = event.target.closest?.(bookmarkControl);
+    if ((control && tile.contains(control)) || !getUrl()) {
+      return;
+    }
+
+    const document = tile.ownerDocument;
+    const view = document.defaultView;
+    openContextMenu({
+      document,
+      x: event.clientX,
+      y: event.clientY,
+      items: [
+        {
+          label: labels.open,
+          action: withCurrentUrl(url => {
+            if (opensInNewTab()) {
+              view.open(url, '_blank', 'noopener');
+            } else {
+              view.location.assign(url);
+            }
+          })
+        },
+        {
+          label: labels.newWindow,
+          action: withCurrentUrl(url => {
+            if (typeof view.chrome?.windows?.create === 'function') {
+              view.chrome.windows.create({ url });
+            } else {
+              view.open(url, '_blank', 'popup,noopener');
+            }
+          })
+        },
+        { label: labels.edit, action: withCurrentUrl(() => edit()) }
+      ]
+    });
+    event.preventDefault();
+    event.stopPropagation();
+  });
+};
+
 export const bindGroupContextMenu = (header, { isVisible, label, action }) => {
   header.addEventListener('contextmenu', event => {
     if (event.defaultPrevented || !isVisible()) {
