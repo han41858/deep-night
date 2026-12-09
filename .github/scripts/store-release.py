@@ -201,11 +201,51 @@ def record_publication(sha, version):
     summary(f"Chrome 웹스토어 게시 기록 · `{sha}` · `{tag}` · Deployment `{deployment['id']}` · `production / success`")
 
 
+def update_release(sha, version, run_id):
+    check(re.fullmatch(r"[0-9a-f]{40}", sha) and VERSION.fullmatch(version)
+          and re.fullmatch(r"[0-9]+", run_id), "잘못된 GitHub Release 입력")
+    prefix = f"repos/{repo()}"
+    tag = f"v{version}"
+    check(api(f"{prefix}/commits/{tag}")["sha"] == sha, f"{tag} 태그가 다른 커밋을 가리킵니다")
+    rows = gh("api", "--paginate", f"{prefix}/releases?per_page=100",
+              "--jq", ".[] | {id, tag_name, draft, prerelease}")
+    releases = [json.loads(row) for row in rows.splitlines()]
+    published = [release for release in releases if not release["draft"] and not release["prerelease"]]
+    latest = not any(
+        re.fullmatch(r"v[0-9]{8}_[0-9]{6}", release["tag_name"]) and release["tag_name"] > tag
+        for release in published
+    )
+    existing = next((release for release in releases if release["tag_name"] == tag), None)
+    if existing is None:
+        release = post(
+            f"{prefix}/releases", tag_name=tag, name=f"🚀 deepNight {version}",
+            body=(f"Chrome 웹스토어에 게시된 deepNight {version}입니다.\n\n"
+                  f"[검증된 설치 ZIP 빌드](https://github.com/{repo()}/actions/runs/{run_id})"),
+            make_latest="true" if latest else "false",
+        )
+    else:
+        if existing["draft"] or existing["prerelease"] or (
+            latest and api(f"{prefix}/releases/latest")["id"] != existing["id"]
+        ):
+            gh("api", "--method", "PATCH", f"{prefix}/releases/{existing['id']}",
+               "-F", "draft=false", "-F", "prerelease=false",
+               "-f", f"make_latest={'true' if latest else 'false'}")
+        release = api(f"{prefix}/releases/{existing['id']}")
+    check(release["tag_name"] == tag and not release["draft"] and not release["prerelease"],
+          "GitHub Release 게시 상태를 확인하지 못했습니다")
+    if latest:
+        check(api(f"{prefix}/releases/latest")["id"] == release["id"],
+              "GitHub Latest Release를 확인하지 못했습니다")
+    summary(f"GitHub Release · [{tag}]({release['html_url']})"
+            + (" · Latest" if latest else ""))
+
+
 if __name__ == "__main__":
     try:
         command, *args = sys.argv[1:]
         commands = {"version": build_version, "bundle": build_bundle, "select": select_candidate,
-                    "verify": read_bundle, "record-publication": record_publication}
+                    "verify": read_bundle, "record-publication": record_publication,
+                    "update-release": update_release}
         commands[command](*args)
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:
         if type(error) is ValueError:

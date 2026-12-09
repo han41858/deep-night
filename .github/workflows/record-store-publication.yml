@@ -42,3 +42,10 @@ jobs:
           PUBLISHED_SHA: ${{ steps.candidate.outputs.published-sha }}
           VERSION: ${{ steps.candidate.outputs.version }}
         run: python3 .github/scripts/store-release.py record-publication "$PUBLISHED_SHA" "$VERSION"
+      - name: GitHub Release 게시 및 Latest 갱신
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_SHA: ${{ steps.candidate.outputs.published-sha }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+          BUILD_RUN_ID: ${{ steps.candidate.outputs.run-id }}
+        run: python3 .github/scripts/store-release.py update-release "$PUBLISHED_SHA" "$VERSION" "$BUILD_RUN_ID"
