@@ -67,33 +67,43 @@
   position: fixed;
   z-index: var(--z-index-dropdown);
   box-sizing: border-box;
+  min-width: min(9em, 100vw);
+  padding: 0.25em;
   overflow: auto;
-  border-radius: calc(var(--theme-radius) * 0.01em);
-  background: hsl(var(--theme-primary-010));
-  color: hsl(var(--theme-primary-text-010));
-  box-shadow: var(--edge);
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 0.5em;
+  background-color: hsl(var(--theme-primary-020, 0 0% 13%));
+  color: hsl(var(--theme-primary-text-020, 0 0% 96%));
+  box-shadow: var(--theme-shadow-bottom-medium);
 }
 
-.context-menu-popup-item {
+.context-menu-popup .context-menu-popup-item {
+  appearance: none;
   display: block;
   box-sizing: border-box;
   width: 100%;
-  margin: 0;
-  padding: 0.5em 0.75em;
+  min-height: 0;
+  padding: 0.4em 0.625em;
   border: 0;
+  border-radius: 0.25em;
   background: transparent;
   color: inherit;
   font: inherit;
+  line-height: 1.4;
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.context-menu-popup-item:hover,
-.context-menu-popup-item:focus {
+.context-menu-popup .context-menu-popup-item:hover,
+.context-menu-popup .context-menu-popup-item:focus-visible {
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.context-menu-popup .context-menu-popup-item:focus-visible {
   outline: 1px solid currentColor;
-  outline-offset: -2px;
+  outline-offset: -1px;
 }
 
 .group-name {
