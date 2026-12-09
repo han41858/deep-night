@@ -1,0 +1,44 @@
+name: Chrome 웹스토어 게시 완료 기록
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Chrome 웹스토어에 게시한 ZIP에 대응하는 main 머지 커밋 SHA
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: chrome-store-production-record
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: 릴리스 태그와 배포 성공 기록
+    if: github.repository_id == '1483678334' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      deployments: write
+      pull-requests: read
+    steps:
+      - name: 기본 브랜치와 커밋 이력 체크아웃
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 릴리스 PR의 게시 ZIP 버전 확인
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_COMMIT: ${{ inputs.commit }}
+        run: python3 .github/scripts/store-release.py select "$PUBLISHED_COMMIT"
+      - name: 웹스토어 게시 기록 저장
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_SHA: ${{ steps.candidate.outputs.published-sha }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+        run: python3 .github/scripts/store-release.py record-publication "$PUBLISHED_SHA" "$VERSION"

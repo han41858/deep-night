@@ -26,7 +26,8 @@ gh api --method PUT repos/han41858/deep-night/rulesets/28919192 \
 - **개발 설치 ZIP** 실행의 요약에서 설치용 ZIP을 받아 설치를 확인합니다. 요약에 표시된 `Build artifact: <ID>` 한 줄을 `dev` → `main` PR 본문에 붙입니다.
 - 릴리스 PR은 아티팩트 출처, 성공한 `dev` 실행, 커밋과 소스 트리를 확인하고, 후보 ZIP 구조와 SHA-256을 검증합니다. `main` 머지 후에는 릴리스 후보 출처와 소스 트리를 다시 확인합니다.
 - 머지 후 PR에 연결한 **개발 설치 ZIP** 실행에서 검증한 ZIP을 내려받습니다. 업로드 전에 내려받은 ZIP의 SHA-256을 실행 요약에 표시된 값과 대조합니다. [Chrome 웹스토어 개발자 대시보드](https://chrome.google.com/webstore/devconsole)의 deepNight 항목에 업로드하고 심사에 제출합니다.
-- GitHub에 설치 ZIP을 공개할 때는 웹스토어 게시 확인 후 `v<버전>` 태그와 `🚀 deepNight <버전>` 릴리스를 직접 만들고 같은 ZIP을 첨부합니다.
+- 웹스토어 게시가 완료되면 GitHub **Actions → Chrome 웹스토어 게시 완료 기록 → Run workflow**에서 기본 브랜치를 선택하고, 해당 릴리스 PR의 `main` 머지 커밋 SHA를 입력합니다. 워크플로는 PR에 연결한 ZIP의 버전으로 `v<버전>` 태그와 `production` 배포 성공을 기록합니다. 다시 실행하면 같은 태그와 배포 기록을 재사용합니다. 실행 요약에서 태그와 Deployment ID를 확인할 수 있습니다.
+- GitHub에도 설치 ZIP을 공개하려면 생성된 태그에서 `🚀 deepNight <버전>` 릴리스를 만들고 같은 ZIP을 첨부합니다.
 
 ## 검증 실패 시
 
