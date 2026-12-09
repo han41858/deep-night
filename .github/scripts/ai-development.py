@@ -69,7 +69,7 @@ class ModelAPIError(PilotError):
         self.detail = detail
 
 
-class PreparePublishingError(PilotError):
+class PublishingTokenError(PilotError):
     def __init__(self, code, message):
         super().__init__(message)
         self.code = code
@@ -679,6 +679,29 @@ def check_sequence(state):
     return plan
 
 
+def check_publishing_token(publishing_token):
+    repo = repository()
+    if not publishing_token:
+        raise PublishingTokenError("ai_github_token_missing", "환경의 AI_GITHUB_TOKEN을 설정하세요.")
+    try:
+        metadata = api(f"repos/{repo}", token=publishing_token)
+    except PilotError as error:
+        raise PublishingTokenError("ai_github_token_access", str(error)) from error
+    if str(metadata.get("id")) != REPOSITORY_ID or metadata.get("default_branch") != BASE:
+        raise PilotError("The publishing repository or default branch does not match the workflow.")
+    if not metadata.get("permissions", {}).get("push"):
+        raise PublishingTokenError("ai_github_token_write", "AI_GITHUB_TOKEN의 저장소 쓰기 권한을 확인하세요.")
+
+
+def check_candidate_push(branch, publishing_token):
+    try:
+        push_candidate(branch, dry_run=True, token=publishing_token)
+    except subprocess.CalledProcessError as error:
+        raise PublishingTokenError(
+            "ai_github_token_push", "후보 브랜치 푸시 사전 검사에 실패했습니다. 게시 토큰과 브랜치 규칙을 확인하세요."
+        ) from error
+
+
 def prepare():
     repo = repository()
     if BASE not in {"main", "dev"} or os.environ.get("GITHUB_REF") != f"refs/heads/{BASE}":
@@ -690,16 +713,7 @@ def prepare():
     if role not in {"admin", "maintain"}:
         raise PilotError("Only a repository administrator or maintainer may start a run.")
     publishing_token = os.environ.get("AI_PREPARE_PUBLISH_TOKEN", "").strip()
-    if not publishing_token:
-        raise PreparePublishingError("ai_github_token_missing", "환경의 AI_GITHUB_TOKEN을 설정하세요.")
-    try:
-        metadata = api(f"repos/{repo}", token=publishing_token)
-    except PilotError as error:
-        raise PreparePublishingError("ai_github_token_access", str(error)) from error
-    if str(metadata.get("id")) != REPOSITORY_ID or metadata.get("default_branch") != BASE:
-        raise PilotError("The publishing repository or default branch does not match the workflow.")
-    if not metadata.get("permissions", {}).get("push"):
-        raise PreparePublishingError("ai_github_token_write", "AI_GITHUB_TOKEN의 저장소 쓰기 권한을 확인하세요.")
+    check_publishing_token(publishing_token)
     issue = os.environ.get("ISSUE_NUMBER", "")
     parent = os.environ.get("PARENT_NUMBER", "")
     sequence = None
@@ -729,12 +743,7 @@ def prepare():
     sha = run("git", "rev-parse", "HEAD").stdout.strip()
     if sha != current_base() or remote_branch(branch) or remote_prs(branch):
         raise PilotError("The base advanced or this Issue already has a branch or PR. Continue after human review.")
-    try:
-        push_candidate(branch, dry_run=True, token=publishing_token)
-    except subprocess.CalledProcessError as error:
-        raise PreparePublishingError(
-            "ai_github_token_push", "후보 브랜치 푸시 사전 검사에 실패했습니다. 게시 토큰과 브랜치 규칙을 확인하세요."
-        ) from error
+    check_candidate_push(branch, publishing_token)
     if sequence:
         comment_id, plan = read_plan(sequence["parent"], sequence["bot"])
         if (comment_id != sequence["comment"] or not plan or plan["order"] != sequence["order"]
@@ -1728,6 +1737,7 @@ def complete_issue():
     repo = repository()
     if BASE != "dev" or os.environ.get("GITHUB_REF") != "refs/heads/dev":
         raise Waiting("자동 머지는 기본 브랜치 dev에서만 실행합니다.")
+    check_publishing_token(os.environ.get("GH_TOKEN", "").strip())
     event = os.environ["GITHUB_EVENT_NAME"]
     payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     candidate = completion_candidate(event, payload)
@@ -1871,9 +1881,9 @@ if __name__ == "__main__":
         result = "유지보수자 확인 필요" if (error.code in NEEDS_HUMAN_REASONS
                                                or isinstance(error, ReviewError) and error.terminal == "needs_human") else "실패"
         result_summary(result, stage, reason=f"{error.code} · {error}", action=retry)
-        if stage == "prepare":
-            # PilotError messages in prepare are authored by this script. Never
-            # attach raw command output, request headers, or token values.
+        if stage == "prepare" or isinstance(error, PublishingTokenError):
+            # Escape annotation syntax. Messages may reference approved Issue paths;
+            # raw command output and credentials are never included here.
             message = str(error).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
             detail = f" / {message}"
         print(f"::error title=AI 개발 중단::{stage} / {error.code}{detail} / {retry}", flush=True)
