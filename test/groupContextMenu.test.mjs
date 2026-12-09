@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { bindGroupContextMenu } from '../src/component/groupArea/contextMenu.mjs';
@@ -101,6 +102,18 @@ const dispatch = (owner, type, target, properties = {}) => {
 
 const rightClick = (owner, target, clientX = 30, clientY = 20) =>
   dispatch(owner, 'contextmenu', target, { clientX, clientY });
+
+test('the shared context menu stacks above the layout and below modals', () => {
+  const menuStyles = readFileSync(new URL('../src/component/group/index.css', import.meta.url), 'utf8');
+  const layers = readFileSync(new URL('../src/style/zindex/index.css', import.meta.url), 'utf8');
+  const menuLayer = menuStyles.match(/\.context-menu-popup\s*\{[^}]*\bz-index:\s*var\((--z-index-[\w-]+)\);/)?.[1];
+
+  assert.ok(menuLayer, 'the context menu uses a shared stacking layer');
+
+  const layer = name => Number(layers.match(new RegExp(`${name}:\\s*(\\d+);`))?.[1]);
+  assert.ok(layer(menuLayer) > layer('--z-index-layout'));
+  assert.ok(layer(menuLayer) < layer('--z-index-modal'));
+});
 
 test('visible title and header space open one focused edit item without running its action', () => {
   const { document, header, title, menu, calls } = fixture();
