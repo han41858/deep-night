@@ -6,8 +6,17 @@ import { canOpenChromeSplit, canOpenChromeTabs } from '../groupArea/chromeGroup.
 import { composeTabGroup, openSavedTabGroup } from './model.mjs';
 import './compose.css';
 
-function button(parent, key, func, disabled = false) {
-  const control = new Button({ text: message.get(key), style: ['line'], func }).button;
+function button(parent, key, func, { disabled = false, iconName = false } = {}) {
+  const text = message.get(key);
+  const control = new Button({
+    text,
+    srOnly: Boolean(iconName),
+    title: iconName ? text : false,
+    iconName,
+    style: ['line'],
+    classList: iconName ? ['compose-tab-move'] : [],
+    func
+  }).button;
   control.disabled = disabled;
   parent.append(control);
   return control;
@@ -54,8 +63,8 @@ export function createTabGroupEditor(browser, initial) {
 
       const actions = document.createElement('div');
       actions.className = 'compose-tab-actions';
-      button(actions, 'composeTabUp', () => move(-1), index === 0);
-      button(actions, 'composeTabDown', () => move(1), index === units.length - 1);
+      button(actions, 'composeTabUp', () => move(-1), { iconName: 'arrowUpward', disabled: index === 0 });
+      button(actions, 'composeTabDown', () => move(1), { iconName: 'arrowDownward', disabled: index === units.length - 1 });
       if (unit.length === 2) {
         button(actions, 'composeTabRemoveLeft', () => { unit.shift(); render(index); });
         button(actions, 'composeTabRemoveRight', () => { unit.pop(); render(index); });
@@ -74,7 +83,7 @@ export function createTabGroupEditor(browser, initial) {
             const [next] = units.splice(index + 1, 1);
             unit.push(next[0]);
             render(index);
-          }, units[index + 1]?.length !== 1);
+          }, { disabled: units[index + 1]?.length !== 1 });
         }
       }
       row.append(actions);
@@ -83,10 +92,17 @@ export function createTabGroupEditor(browser, initial) {
     });
   }
 
+  function addTab(index) {
+    units.splice(index, 0, ['']);
+    render(index);
+  }
+
   let title = initial?.title ?? '';
   input(content, 'composeTabTitle', title, value => { title = value; });
-  content.append(rows);
-  button(content, 'composeTabAdd', () => { units.push(['']); render(units.length - 1); });
+  const topActions = document.createElement('div');
+  button(topActions, 'composeTabAddTop', () => addTab(0));
+  content.append(topActions, rows);
+  button(content, 'composeTabAdd', () => addTab(units.length));
   render();
   return { content, snapshot: () => composeTabGroup(title, units) };
 }
