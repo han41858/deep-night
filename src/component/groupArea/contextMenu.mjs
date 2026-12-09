@@ -1,0 +1,105 @@
+const activeMenus = new WeakMap();
+const headerControl = 'button, a, [role="button"], [role="link"], [draggable="true"], .group-control-sort';
+
+export const openContextMenu = ({ document, x, y, items }) => {
+  activeMenus.get(document)?.();
+
+  const previousFocus = document.activeElement;
+  const menu = document.createElement('div');
+  menu.className = 'context-menu-popup';
+  menu.setAttribute('role', 'menu');
+
+  const positionMenu = () => {
+    const { clientWidth, clientHeight } = document.documentElement;
+    menu.style.maxWidth = `${clientWidth}px`;
+    menu.style.maxHeight = `${clientHeight}px`;
+    menu.style.left = `${Math.max(0, Math.min(x, clientWidth - menu.offsetWidth))}px`;
+    menu.style.top = `${Math.max(0, Math.min(y, clientHeight - menu.offsetHeight))}px`;
+  };
+
+  const close = (restoreFocus = false) => {
+    if (activeMenus.get(document) !== close) {
+      return false;
+    }
+
+    activeMenus.delete(document);
+    document.removeEventListener('click', dismissOutside, true);
+    document.removeEventListener('contextmenu', dismissOutside, true);
+    document.removeEventListener('keydown', handleKey, true);
+    document.defaultView.removeEventListener('resize', positionMenu);
+    menu.remove();
+
+    if (restoreFocus && previousFocus?.isConnected) {
+      previousFocus.focus({ preventScroll: true });
+    }
+
+    return true;
+  };
+
+  const dismissOutside = event => {
+    if (!menu.contains(event.target)) {
+      close();
+    }
+  };
+
+  const handleKey = event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    } else if (event.key === 'Tab') {
+      close(true);
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const index = buttons.indexOf(document.activeElement);
+      const next = event.key === 'ArrowDown' ? index + 1 : index - 1;
+      event.preventDefault();
+      buttons[(next + buttons.length) % buttons.length].focus({ preventScroll: true });
+    }
+  };
+
+  const buttons = items.map(({ label, action }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.tabIndex = -1;
+    button.className = 'context-menu-popup-item';
+    button.setAttribute('role', 'menuitem');
+    button.textContent = label;
+    button.addEventListener('click', () => {
+      if (close(true)) {
+        action();
+      }
+    });
+    menu.appendChild(button);
+    return button;
+  });
+
+  document.body.appendChild(menu);
+  positionMenu();
+  activeMenus.set(document, close);
+  document.addEventListener('click', dismissOutside, true);
+  document.addEventListener('contextmenu', dismissOutside, true);
+  document.addEventListener('keydown', handleKey, true);
+  document.defaultView.addEventListener('resize', positionMenu);
+  buttons[0].focus({ preventScroll: true });
+};
+
+export const bindGroupContextMenu = (header, { isVisible, label, action }) => {
+  header.addEventListener('contextmenu', event => {
+    if (event.defaultPrevented || !isVisible()) {
+      return;
+    }
+
+    const control = event.target.closest?.(headerControl);
+    if (control && header.contains(control)) {
+      return;
+    }
+
+    openContextMenu({
+      document: header.ownerDocument,
+      x: event.clientX,
+      y: event.clientY,
+      items: [{ label, action }]
+    });
+    event.preventDefault();
+  });
+};
