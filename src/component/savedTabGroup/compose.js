@@ -43,7 +43,7 @@ export function createTabGroupEditor(browser, initial) {
     return field;
   }
 
-  const bindReorder = createTabRowReorder(units, render, index => {
+  const bindReorder = createTabRowReorder(units, rows, render, index => {
     rows.children[index].querySelector('.compose-tab-drag-handle').focus();
   });
 
