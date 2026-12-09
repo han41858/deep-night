@@ -61,9 +61,10 @@ export async function openChromeSplit(browser, group, { grouped = false } = {}) 
   return openChromeTabs(browser, units, { grouped, title: group.name.text });
 }
 
-export async function openChromeTabs(browser, units, { grouped, title, newWindow = false }) {
+export async function openChromeTabs(browser, units, { grouped, title, newWindow = false, reuseCurrentTab = false }) {
   const { tabs, tabGroups, windows } = browser;
   let windowId;
+  let reusedTabId;
   const tabIds = [];
   const splits = [];
   try {
@@ -85,6 +86,13 @@ export async function openChromeTabs(browser, units, { grouped, title, newWindow
         throw new Error('Cannot identify the current Chrome window.');
       }
       windowId = source.windowId;
+      if (reuseCurrentTab) {
+        if (!Number.isInteger(source.id) || source.id < 0 || !Number.isInteger(source.index) || source.index < 0) {
+          throw new Error('Cannot identify the current Chrome tab.');
+        }
+        firstTab = source;
+        reusedTabId = source.id;
+      }
     }
 
     let previous;
@@ -106,6 +114,8 @@ export async function openChromeTabs(browser, units, { grouped, title, newWindow
     }
     // Chrome requires adjacent tabs with matching group membership when splitting.
     for (const pairIds of splits) await tabs.createSplit(pairIds);
+    // Keep the current page intact until the rest of the layout is ready.
+    if (reusedTabId !== undefined) await tabs.update(reusedTabId, { url: units[0][0] });
   } catch (error) {
     if (newWindow) {
       if (Number.isInteger(windowId) && windowId >= 0) {
@@ -116,7 +126,8 @@ export async function openChromeTabs(browser, units, { grouped, title, newWindow
         }
       }
     } else {
-      await Promise.allSettled(tabIds.map(async id => tabs.remove(id)));
+      const createdTabIds = tabIds.filter(id => id !== reusedTabId);
+      await Promise.allSettled(createdTabIds.map(async id => tabs.remove(id)));
     }
     throw error;
   }
