@@ -417,6 +417,12 @@ data.init = () => {
   const stored = data.load();
   const autoEnable = !stored && window.localStorage.getItem(APP_NAME) === null;
   data.restore(stored);
+
+  const current = state.get.current();
+  current.bookmark.edit = false;
+  current.group.edit = false;
+  current.header.edit = false;
+
   initCloudSync({
     autoEnable,
     defaults: defaultSnapshot(),
