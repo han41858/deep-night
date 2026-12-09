@@ -900,6 +900,13 @@ class PilotTests(unittest.TestCase):
             with self.assertRaises(pilot.Waiting):
                 pilot.completion_approval(90, item)
 
+    def test_manual_merge_label_preserves_development_and_holds_auto_merge(self):
+        item = {"labels": [{"name": pilot.DEVELOP}, {"name": pilot.MANUAL_MERGE}]}
+        self.assertEqual(pilot.developer_for(pilot.labels_for(item)), "codex")
+        with self.assertRaisesRegex(pilot.Waiting, "수동 머지"):
+            pilot.require_auto_merge(item)
+        pilot.require_auto_merge({"labels": [{"name": pilot.DEVELOP}]})
+
     def test_preview_label_holds_the_merge_until_a_maintainer_removes_it(self):
         added = {"event": "labeled", "label": {"name": pilot.PREVIEW}, "actor": {"login": "maintainer"},
                  "created_at": "2026-12-08T01:00:00Z"}
@@ -965,7 +972,7 @@ class PilotTests(unittest.TestCase):
                     "number": 91, "state": "open", "draft": False, "merged": False, "base": {"ref": "dev"},
                     "created_at": "2026-12-08T01:00:00Z",
                     "head": {"sha": "b" * 40, "ref": "ai/issue-90", "repo": {"id": int(pilot.REPOSITORY_ID)}}}))
-                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open"}))
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open", "labels": []}))
                 stack.enter_context(patch.object(pilot, "completion_approval"))
                 stack.enter_context(patch.object(pilot, "completion_proof", return_value={
                     "head": "b" * 40, "base": "a" * 40, "issueHash": pilot.fingerprint({}), "developer": "codex"}))
@@ -1026,7 +1033,7 @@ class PilotTests(unittest.TestCase):
         )
         for current, responses, error, calls in cases:
             with self.subTest(error=error), ExitStack() as stack:
-                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open"}))
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open", "labels": []}))
                 commands = self.completion_run(stack, pr=opened, proof=proof, request=request,
                                                current=current, synced=dev, api=responses)
                 commands.return_value.returncode = 0
@@ -1051,7 +1058,7 @@ class PilotTests(unittest.TestCase):
         commit = {"parents": [{"sha": base}], "files": []}
         for moved, error in ((True, "반영했습니다"), (False, "거부")):
             with self.subTest(moved=moved), ExitStack() as stack:
-                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open"}))
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open", "labels": []}))
                 commands = self.completion_run(
                     stack, pr=opened, proof=proof, request=request,
                     current=[base, base, newer if moved else base],
@@ -1116,9 +1123,9 @@ class PilotTests(unittest.TestCase):
                     stack.enter_context(patch.object(pilot, "current_base", return_value=merged if stale else base))
                     stack.enter_context(patch.object(pilot, "base_enforced", return_value=enforced))
                     stack.enter_context(patch.object(pilot, "result_summary"))
-                    snapshots = [{"state": "open"}, {"state": "open"}, {"state": "closed", "state_reason": "completed"}]
+                    snapshots = [{"state": "open", "labels": []}, {"state": "open", "labels": []}, {"state": "closed", "state_reason": "completed"}]
                     if not already_merged:
-                        snapshots.insert(1, {"state": "open"})
+                        snapshots.insert(1, {"state": "open", "labels": []})
                     stack.enter_context(patch.object(pilot, "issue_metadata", side_effect=snapshots))
                     responses = [closed_pr if already_merged else opened, {
                         "workflow_runs": [dict(ci, conclusion="failure") if ci_failed else ci]

@@ -23,6 +23,7 @@ CLAUDE_DEVELOP = "ai:develop:claude"
 SEQUENTIAL = "ai:sequential"
 STOP = "ai:stop"
 PREVIEW = "preview"
+MANUAL_MERGE = "ai:manual-merge"
 SYNC_LIMIT = 2
 CI_WORKFLOW_ID = 441101019
 ACTIONS_BOT_ID = 41898282
@@ -1729,6 +1730,11 @@ def completion_approval(issue, item):
     raise Waiting("관리자 또는 유지보수자의 개발 승인을 확인할 수 없습니다.")
 
 
+def require_auto_merge(item):
+    if MANUAL_MERGE in labels_for(item):
+        raise Waiting(f"`{MANUAL_MERGE}` 라벨이 있어 수동 머지를 기다립니다.")
+
+
 def completion_preview(issue, item, confirmed=False, opened=""):
     """Hold the merge while a maintainer still has to look at the published change."""
     if confirmed:
@@ -1877,6 +1883,8 @@ def complete_issue():
     item = issue_metadata(issue)
     if item["state"] == "closed" and item.get("state_reason") == "completed" and pr["merged"]:
         return
+    if not pr["merged"]:
+        require_auto_merge(item)
     completion_approval(issue, item)
     proof = completion_proof(issue, pr, True)
     head, base = pr["head"]["sha"], proof["base"]
@@ -1916,6 +1924,7 @@ def complete_issue():
         if "CHANGES_REQUESTED" in decisions.values():
             raise Waiting("현재 PR에 변경 요청 리뷰가 남아 있습니다.")
         latest = issue_metadata(issue)
+        require_auto_merge(latest)
         completion_approval(issue, latest)
         completion_preview(issue, latest, previewed, pr["created_at"])
         if fingerprint(issue_body(issue)) != proof["issueHash"]:
