@@ -65,12 +65,17 @@ const BookmarkTile = function({
 
   if (preview) { this.element.bookmark.classList.add('bookmark-preview'); }
 
+  const savedGroupOpenOptions = options => ({
+    ...options,
+    reuseCurrentTab: !options?.newWindow && !state.get.current().bookmark.newTab
+  });
+
   let opening = false;
   const openGroup = async options => {
     if (opening || state.get.current().bookmark.edit) return;
     opening = true;
     try {
-      await openSavedTabGroup(globalThis.chrome, bookmarkData.link.savedTabGroup, options);
+      await openSavedTabGroup(globalThis.chrome, bookmarkData.link.savedTabGroup, savedGroupOpenOptions(options));
     } catch {
       new Modal({
         heading: message.get('savedTabGroupOpen'),
@@ -103,6 +108,7 @@ const BookmarkTile = function({
     const originalGroup = newBookmarkData.link.savedTabGroup;
     const editor = originalGroup ? createTabGroupEditor(globalThis.chrome, originalGroup) : null;
     const bookmarkForm = new BookmarkForm({ bookmarkData: newBookmarkData, tabGroupEditor: editor?.content });
+    editor?.onChange(draft => bookmarkForm.preview.update.tabGroup(draft));
     const status = node('p|role:status');
     status.hidden = true;
 
@@ -620,7 +626,7 @@ const BookmarkTile = function({
     },
     edit: editBookmark,
     savedTabGroupActions: {
-      canOpen: (snapshot, options) => canOpenSavedTabGroup(globalThis.chrome, snapshot, options),
+      canOpen: (snapshot, options) => canOpenSavedTabGroup(globalThis.chrome, snapshot, savedGroupOpenOptions(options)),
       open: openGroup
     }
   });

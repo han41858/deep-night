@@ -3,7 +3,7 @@ import { Button } from '../button';
 import { message } from '../message';
 import { Modal } from '../modal';
 import { canOpenChromeSplit, canOpenChromeTabs } from '../groupArea/chromeGroup.mjs';
-import { composeTabGroup, openSavedTabGroup } from './model.mjs';
+import { composeTabGroup, composeTabGroupPreview, openSavedTabGroup } from './model.mjs';
 import './compose.css';
 
 function button(parent, key, func, disabled = false) {
@@ -18,6 +18,12 @@ export function createTabGroupEditor(browser, initial) {
   const rows = document.createElement('div');
   const units = initial ? initial.units.map(unit => unit.map(tab => tab.url)) : [['']];
   const splitSupported = Boolean(initial) || canOpenChromeSplit(browser);
+  let title = initial?.title ?? '';
+  let onChange;
+
+  function notifyChange() {
+    if (onChange) onChange(composeTabGroupPreview(title, units));
+  }
 
   function input(parent, key, value, update, inputMode = 'text') {
     const label = document.createElement('label');
@@ -44,7 +50,10 @@ export function createTabGroupEditor(browser, initial) {
       legend.textContent = String(index + 1);
       row.append(legend);
       const fields = unit.map((url, side) => input(row, unit.length === 1 ? 'composeTabUrl'
-        : side === 0 ? 'composeTabLeft' : 'composeTabRight', url, value => { unit[side] = value; }, 'url'));
+        : side === 0 ? 'composeTabLeft' : 'composeTabRight', url, value => {
+        unit[side] = value;
+        notifyChange();
+      }, 'url'));
 
       function move(offset) {
         units.splice(index, 1);
@@ -81,9 +90,9 @@ export function createTabGroupEditor(browser, initial) {
       rows.append(row);
       if (focusIndex === index) fields[0].focus();
     });
+    notifyChange();
   }
 
-  let title = initial?.title ?? '';
   input(content, 'composeTabTitle', title, value => { title = value; });
   content.append(rows);
   button(content, 'composeTabAdd', () => {
@@ -91,7 +100,13 @@ export function createTabGroupEditor(browser, initial) {
     render(units.length - 1);
   }).classList.add('compose-tab-add');
   render();
-  return { content, snapshot: () => composeTabGroup(title, units) };
+  return {
+    content,
+    snapshot: () => composeTabGroup(title, units),
+    onChange: listener => {
+      onChange = listener;
+    }
+  };
 }
 
 export function composeSavedTabGroup(browser) {

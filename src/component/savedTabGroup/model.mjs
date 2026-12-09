@@ -23,6 +23,15 @@ export function composeTabGroup(title, units) {
   return { title: title.trim(), units: urls.map(unit => unit.map(url => ({ url }))) };
 }
 
+export function composeTabGroupPreview(title, units) {
+  const previewUnits = units.map(unit => unit
+    .map(url => url.trim())
+    .filter(isWebUrl)
+    .map(url => ({ url })))
+    .filter(unit => unit.length > 0);
+  return { title: title.trim(), units: previewUnits };
+}
+
 export function canSaveTabGroup(browser) {
   return canOpenChromeGroup(browser)
     && canOpenChromeSplit(browser)
@@ -86,25 +95,30 @@ function isValidSnapshot(snapshot) {
       && unit.every(tab => isWebUrl(tab?.url)));
 }
 
-function supportsRestore(browser, units, newWindow) {
+function supportsRestore(browser, units, { newWindow, reuseCurrentTab }) {
   const split = units.some(unit => unit.length === 2);
   if (newWindow) return canOpenChromeTabsInNewWindow(browser, { split });
+  if (reuseCurrentTab && typeof browser?.tabs?.update !== 'function') return false;
   return split ? canOpenChromeSplit(browser) : canOpenChromeTabs(browser);
 }
 
-export function canOpenSavedTabGroup(browser, snapshot, { newWindow = false } = {}) {
-  return isValidSnapshot(snapshot) && supportsRestore(browser, snapshot.units, newWindow);
+export function canOpenSavedTabGroup(browser, snapshot, options = {}) {
+  return isValidSnapshot(snapshot) && supportsRestore(browser, snapshot.units, options);
 }
 
-export async function openSavedTabGroup(browser, snapshot, { newWindow = false } = {}) {
+export async function openSavedTabGroup(browser, snapshot, { newWindow = false, reuseCurrentTab = false } = {}) {
   if (!isValidSnapshot(snapshot)) {
     throw new Error('Saved group is invalid.');
   }
   const { units } = snapshot;
-  if (!supportsRestore(browser, units, newWindow)) {
+  if (!supportsRestore(browser, units, { newWindow, reuseCurrentTab })) {
     throw new Error('Cannot restore saved group in this browser.');
   }
 
   // Chrome keeps every tab group it has seen, so reopening as a group would pile up saved copies.
-  await openChromeTabs(browser, units.map(unit => unit.map(tab => tab.url)), { grouped: false, newWindow });
+  await openChromeTabs(browser, units.map(unit => unit.map(tab => tab.url)), {
+    grouped: false,
+    newWindow,
+    reuseCurrentTab
+  });
 }
