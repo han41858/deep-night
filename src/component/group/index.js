@@ -270,11 +270,24 @@ group.sort = {
       return;
     }
 
-    group.sort.sortable = Sortable.create(bookmark.element.group, {
+    const list = bookmark.element.group;
+    let lastMoveY;
+
+    group.sort.sortable = Sortable.create(list, {
       handle: '.group-control-sort',
       ghostClass: 'group-sort-placeholder',
-      animation: 500,
-      easing: 'cubic-bezier(0.8, 0.8, 0.4, 1.4)',
+      animation: 180,
+      easing: 'ease-out',
+      onStart: () => {
+        lastMoveY = undefined;
+      },
+      onMove: (_event, pointer) => {
+        // The moving group can change the hit target beneath a stationary pointer.
+        // Measure against the list so scrolling can still open a new drop position.
+        const y = pointer.clientY - list.getBoundingClientRect().top;
+        if (lastMoveY !== undefined && Math.abs(y - lastMoveY) < 4) return false;
+        lastMoveY = y;
+      },
       onEnd: (event) => {
 
         if (event.oldIndex === event.newIndex) {
