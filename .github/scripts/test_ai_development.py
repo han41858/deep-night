@@ -529,6 +529,71 @@ class PilotTests(unittest.TestCase):
             with self.assertRaisesRegex(pilot.PilotError, "needs validation and independent review"):
                 pilot.publish()
 
+    def test_only_validated_product_blockers_request_one_repair(self):
+        path = "src/a.js"
+        finding = {"path": path, "line": 1, "blocking": True, "category": "requirements",
+                   "code": "requirement-partial", "reason": "private reviewer evidence"}
+        for attempted, category, code, allowed in (
+                (False, "requirements", "requirement-partial", True),
+                (True, "requirements", "requirement-partial", False),
+                (False, "security", "permission-change", False)):
+            with self.subTest(attempted=attempted, category=category), ExitStack() as stack:
+                state = {"candidate_hash": "current", "validated": "current", "edits": [path], "new_paths": [],
+                         "repair_attempted": attempted, "request": {"developer": "codex"}}
+                result = {"decision": "changes_requested", "findings": [{**finding, "category": category, "code": code}]}
+                stack.enter_context(patch.dict(os.environ, AI_ALLOW_REVIEW_REPAIR="true"))
+                for name in ("check_request", "attest", "record_agentopia", "save_state"):
+                    stack.enter_context(patch.object(pilot, name))
+                stack.enter_context(patch.object(pilot, "load_state", return_value=state))
+                stack.enter_context(patch.object(Path, "read_text", return_value="candidate"))
+                stack.enter_context(patch.object(pilot, "explore", return_value=(result, {})))
+                out = stack.enter_context(patch.object(pilot, "outputs"))
+                summary = stack.enter_context(patch.object(pilot, "summary"))
+                if allowed:
+                    pilot.review()
+                    out.assert_called_once_with(repair="true")
+                    self.assertEqual(state["pending_repair"]["hash"], "current")
+                    self.assertNotIn(finding["reason"], str(summary.call_args_list))
+                else:
+                    with self.assertRaisesRegex(pilot.ReviewError, "차단 의견|차단 지적"):
+                        pilot.review()
+                    out.assert_not_called()
+                self.assertNotIn("reviewed", state)
+
+    def test_repair_invalidates_old_proof_and_edits_only_the_candidate(self):
+        with TemporaryDirectory() as folder, ExitStack() as stack:
+            root = Path(folder)
+            work = root / "candidate"
+            work.mkdir()
+            path = "a.js"
+            (root / "AGENTS.md").write_text("policy")
+            (root / path).write_text("base")
+            (work / path).write_text("candidate")
+            state = {"candidate_hash": "old", "validated": "old", "edits": [path], "new_paths": [],
+                     "request": {"developer": "codex"}, "pending_repair": {"hash": "old", "findings": [
+                         {"path": path, "line": 1, "category": "requirements", "code": "requirement-partial",
+                          "reason": "private reviewer evidence"},
+                     ]}}
+            for name in ("check_request", "attest", "record_agentopia", "save_state", "summary"):
+                stack.enter_context(patch.object(pilot, name))
+            stack.enter_context(patch.object(pilot, "load_state", return_value=state))
+            stack.enter_context(patch.object(pilot, "ROOT", root))
+            stack.enter_context(patch.object(pilot, "WORK", work))
+            stack.enter_context(patch.object(pilot, "candidate_hash", return_value="new"))
+            result = {"status": "completed", "edits": [{"path": path, "before": "candidate", "after": "corrected"}]}
+            stack.enter_context(patch.object(pilot, "explore", return_value=(result, {})))
+            pilot.repair_review()
+            self.assertEqual((work / path).read_text(), "corrected")
+            self.assertEqual((root / path).read_text(), "base")
+            self.assertEqual(state["candidate_hash"], "new")
+            self.assertTrue(state["repair_attempted"])
+            self.assertNotIn("validated", state)
+            self.assertNotIn("pending_repair", state)
+            with self.assertRaisesRegex(pilot.PilotError, "independent review"):
+                pilot.publish()
+            with self.assertRaisesRegex(pilot.PilotError, "eligible"):
+                pilot.repair_review()
+
     def test_unreviewed_or_tampered_candidate_stops_publication(self):
         state = {"candidate_hash": "a", "validated": "a", "reviewed": "b", "edits": []}
         with patch.object(pilot, "load_state", return_value=state):
