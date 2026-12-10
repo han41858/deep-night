@@ -77,6 +77,40 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 
 작업 상태는 `GITHUB_TOKEN`으로 해당 이슈에 실행 시도별 봇 댓글을 작성해 기록합니다. 댓글 끝의 Agentopia 마커에는 실행 ID, 시도 번호, 실제 개발·리뷰 모델과 현재 단계를 넣습니다. 같은 시도에서는 한 댓글을 갱신하고 재실행하면 새 댓글을 남깁니다. 현재 상태는 Actions 실행 ID와 시도 번호에 맞는 댓글에서 확인합니다. 승인·경로 검증에서 멈추면 Actions에서 결과를 확인합니다. 댓글 쓰기에는 작업의 `issues: write` 권한이 필요하며, 나머지 모델 단계의 GitHub API 조회는 읽기 작업입니다. 댓글 기록에 실패하면 로그와 Actions 요약에 진단을 남기고 개발은 계속합니다. 독립 리뷰는 PR 게시 전에 실행되므로 이때 PR 번호나 PR HEAD 값을 기록하지 않습니다. 이 단계의 리뷰 모델 이름은 댓글에 표시되지만 Agentopia의 PR HEAD 기반 활성 표시 대상은 아닙니다. 게시한 PR을 확인한 뒤에는 실제 PR 번호와 게시한 HEAD를 함께 기록합니다.
 
+### 상태 기록 공통 필드
+
+마커의 기존 최상위 필드는 그대로 두고, [상태 기록 공통 필드](https://github.com/han41858/ai-native/blob/63a5a06d42b09bc5eecb6714b5a52820983c2ecf/docs/ai-automation-state.md) 규격의 `common` 객체를 함께 기록합니다. `common`에는 `version`(현재 `1`), `issue`, `status`, `runId`, `attempt`, `updatedAt`(UTC, `YYYY-MM-DDTHH:MM:SSZ`)을 항상 넣습니다. 머지 완료 단계는 기존 최상위 필드로 게시 기록을 확인하므로 `common`이 없는 이전 마커와 새 마커를 모두 읽습니다.
+
+프로젝트 상태(최상위 `status`)는 다음과 같이 권장 상태(`common.status`)와 단계(`common.phase`)에 대응합니다.
+
+| 프로젝트 상태 | 기록 시점 | `common.status` | `common.phase` |
+| --- | --- | --- | --- |
+| `developing` | 수정안 생성 중 | `developing` | `development` |
+| `revising` | 원문 교체 검증 실패 후 수정안 교정 중 | `developing` | `development` |
+| `revising` | 독립 리뷰 지적 보완 중 | `developing` | `revision` |
+| `queued` | 수정안 생성 또는 리뷰 보완 후 격리 검증 대기 | `developing` | `validation` |
+| `queued` | 독립 리뷰 통과 후 PR 게시 대기 | `developing` | `publication` |
+| `reviewing` | 게시 전 독립 리뷰 중 | `reviewing` | `review` |
+| `waiting_ci` | PR 게시 후 필수 CI 대기 | `waiting_ci` | `ci` |
+| `needs_human` | 유지보수자 확인 필요 | `needs_human` | 중단된 단계 |
+| `failed` | 실행 실패 | `failed` | 확인된 경우 중단된 단계 |
+| `failed` | 실행 취소 | `stopped` | 생략 |
+
+프로젝트의 `queued`는 실행 중인 작업의 단계 사이 대기이므로 권장 상태 `queued`(실행 대기)가 아닌 `developing`(개발 및 검증 중)에 대응합니다. `needs_human`과 `failed`의 단계는 중단된 실행 단계에 따라 `development`(develop), `validation`(validate), `review`(review), `revision`(repair-review), `publication`(publish) 중 하나를 기록합니다. 준비 단계(prepare)의 중단은 상태 댓글을 만들기 전이므로 기록하지 않습니다. 실행이 취소되면 프로젝트 상태는 `failed`로 두고 공통 상태만 `stopped`로 기록합니다. 취소되었거나 단계가 사유를 남기지 못하고 끝난 실행은 별도 기록 단계에서 기록하며, 중단된 단계를 알 수 없으므로 `phase`를 생략합니다.
+
+조건부 필드는 값이 확인된 시점부터 기록하며, 그 전에는 생략합니다.
+
+| 필드 | 기록 시점 |
+| --- | --- |
+| `developer`, `reviewer` | 모든 기록. 개발 라벨로 정한 개발자와 교차 리뷰어 |
+| `base` | 모든 기록. 준비 단계에서 확정한 기준 커밋 |
+| `pullNumber`, `head` | 게시한 PR을 확인한 뒤(`waiting_ci`) |
+| `phase` | 위 표에 대응하는 단계가 있을 때 |
+| `reasonCode` | `needs_human`, `failed`, `stopped` |
+| `reason` | 사유 코드에 고정 설명이 있을 때 |
+
+`reasonCode`는 개발 모델의 사람 확인 사유 코드(`outside_approved_paths`, `protected_change`, `conflicting_requirements`, `insufficient_context`, `unsafe_change`)와 독립 리뷰 중단 코드(`review_blocked`, `review_needs_human`, `review_invalid_result`, `review_input_limit`)를 그대로 사용합니다. 그 밖에 단계가 사유 코드와 함께 중단한 실패는 실행 요약에 표시되는 중단 사유 코드(예: `isolated_validation`, `model_api`, `model_output_limit`)를 그대로 기록합니다. 취소된 실행은 `run_cancelled`, 사유 코드 없이 끝난 실행은 `run_failed_or_cancelled`로 기록하며, 세부 사유는 Actions 실행에서 확인합니다. `reason`에는 미리 정해 둔 설명 문장만 넣고 모델이 작성한 문장은 넣지 않습니다. 독립 리뷰 결과 형식 오류는 고정 문장에 지적 번호가 붙을 수 있습니다. `model`은 실제 호출에 사용된 모델 이름을 마커에 전달하지 않으므로 기록하지 않고, `resumable`도 재개 가능 여부를 판정하지 않으므로 기록하지 않습니다.
+
 ## 승인된 PR 머지 및 Issue 완료
 
 - 자동 완료는 이 저장소의 기본 브랜치가 `dev`일 때만 실행합니다. 관리자 또는 유지보수자가 부여한 `ai:develop` 또는 `ai:develop:claude`를 개발, `dev` 머지와 Issue 완료에 공통으로 적용합니다. 개발 라벨은 이슈 범위의 승인입니다. 현재 PR HEAD의 격리 검증·독립 리뷰·필수 CI 증빙을 따로 확인하며, 검증 실패, 승인 철회, 중단 라벨이 있으면 머지하지 않습니다.
