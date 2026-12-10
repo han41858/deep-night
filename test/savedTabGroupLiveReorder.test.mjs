@@ -122,7 +122,7 @@ for (const cancellation of ['Escape', 'drop outside the list']) {
     const { units, rows, updates, focused, visualRows, classes } = editorFixture();
     const [first, pair, last] = rows.children;
     last.handle.dispatch('dragstart', { clientY: 225 });
-    first.dispatch('dragover', { clientY: 105 });
+    first.dispatch('dragover', { clientY: 95 });
     assert.deepEqual(visualRows(), [last, first, pair]);
 
     // Both native cancellation paths end the source drag without a list drop.
@@ -158,19 +158,52 @@ test('the drop slot stays put when the pointer jitters around the original midpo
   const [first, pair, last] = rows.children;
   first.handle.dispatch('dragstart', { clientY: 115 });
 
-  rows.dispatch('dragover', { clientY: 183 });
+  rows.dispatch('dragover', { clientY: 178 });
   assert.deepEqual(visualRows(), [first, pair, last]);
   assert.equal(animations.length, 0);
 
-  rows.dispatch('dragover', { clientY: 185 });
+  rows.dispatch('dragover', { clientY: 180 });
   assert.deepEqual(visualRows(), [pair, first, last]);
   const animated = animations.length;
-  rows.dispatch('dragover', { clientY: 178 });
-  rows.dispatch('dragover', { clientY: 182 });
+  rows.dispatch('dragover', { clientY: 173 });
+  rows.dispatch('dragover', { clientY: 177 });
   assert.deepEqual(visualRows(), [pair, first, last]);
   assert.equal(animations.length, animated);
   assert.deepEqual(updates, []);
 
-  rows.dispatch('drop', { clientY: 178 });
+  rows.dispatch('drop', { clientY: 173 });
   assert.deepEqual(updates, [[['left', 'right'], ['first'], ['last']]]);
+});
+
+test('grab height does not change how far a tab row must travel to swap', () => {
+  for (const grabY of [153, 195]) {
+    const { rows, updates, visualRows } = editorFixture();
+    const [first, pair, last] = rows.children;
+    pair.handle.dispatch('dragstart', { clientY: grabY });
+
+    // The pair starts centered at 180, the last row at 240.
+    rows.dispatch('dragover', { clientY: grabY + 62 });
+    assert.deepEqual(visualRows(), [first, pair, last]);
+    rows.dispatch('dragover', { clientY: grabY + 65 });
+    assert.deepEqual(visualRows(), [first, last, pair]);
+    rows.dispatch('drop', { clientY: grabY + 65 });
+    assert.deepEqual(updates, [[['first'], ['last'], ['left', 'right']]]);
+  }
+});
+
+test('reversing mid-animation continues from the current visual positions', () => {
+  const { rows, animations, visualRows } = editorFixture();
+  const [first, pair, last] = rows.children;
+  first.handle.dispatch('dragstart', { clientY: 120 });
+  rows.dispatch('dragover', { clientY: 185 });
+  assert.deepEqual(visualRows(), [pair, first, last]);
+
+  first.translation = -20;
+  pair.translation = 15;
+  const before = [first, pair].map(row => row.getBoundingClientRect().top);
+  const previousCount = animations.length;
+  rows.dispatch('dragover', { clientY: 175 });
+  assert.deepEqual(visualRows(), [first, pair, last]);
+  assert.ok(animations.length > previousCount);
+  assert.deepEqual([first, pair].map(row => row.getBoundingClientRect().top), before);
 });

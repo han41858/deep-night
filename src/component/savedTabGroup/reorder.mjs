@@ -8,7 +8,7 @@ function stopRowAnimation(row) {
 }
 
 function animateRow(row, offset) {
-  if (!offset) return;
+  if (Math.abs(offset) < 1) return;
   rowAnimations.set(row, row.animate([
     { transform: `translateY(${offset}px)` },
     { transform: 'none' }
@@ -23,6 +23,7 @@ export function createTabRowDragPreview(rows) {
   let items;
   let midpoints;
   let destination;
+  let centerOffset;
 
   return (phase, from, event) => {
     if (phase === 'start') {
@@ -32,6 +33,8 @@ export function createTabRowDragPreview(rows) {
       // for the whole drag, even after the rows visually change places.
       midpoints = items.filter((_, index) => index !== from)
         .map(row => row.offsetTop + row.offsetHeight / 2);
+      const source = items[from];
+      centerOffset = source.getBoundingClientRect().top + source.offsetHeight / 2 - event.clientY;
       destination = from;
       return;
     }
@@ -50,9 +53,9 @@ export function createTabRowDragPreview(rows) {
       return;
     }
 
-    const pointerY = event.clientY - rows.getBoundingClientRect().top;
-    const candidate = midpoints.filter(midpoint => pointerY >= midpoint).length;
-    const to = canMoveToReorderSlot(midpoints, destination, candidate, pointerY)
+    const centerY = event.clientY + centerOffset - rows.getBoundingClientRect().top;
+    const candidate = midpoints.filter(midpoint => centerY >= midpoint).length;
+    const to = canMoveToReorderSlot(midpoints, destination, candidate, centerY)
       ? candidate : destination;
     if (phase === 'drop' || to === destination) return to;
 
@@ -151,7 +154,7 @@ export function createTabRowReorder(units, rows, render, focusHandle, previewDra
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('application/x-deepnight-tab-row', String(index));
       event.dataTransfer.setDragImage(row, event.clientX - left, event.clientY - top);
-      previewDrag?.('start', index);
+      previewDrag?.('start', index, event);
     });
     handle.addEventListener('dragend', finishDrag);
 
