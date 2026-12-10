@@ -38,6 +38,7 @@ AI context: `src/component/data/index.js:75-105`
 
 | 코드 | 점검 항목 |
 | --- | --- |
+| `ai_base_branch_missing` | 워크플로가 엔진에 전달하는 `AI_BASE_BRANCH` 값. 값이 없으면 다른 브랜치로 대체하지 않고 모든 단계가 시작 전에 중단합니다. |
 | `ai_github_token_missing` | `ai-development` 환경의 게시 시크릿 연결 |
 | `ai_github_token_access` | 게시 토큰의 유효성 및 저장소 접근 |
 | `ai_github_token_write` | 게시 토큰의 저장소 쓰기 권한 |
