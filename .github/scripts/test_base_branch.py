@@ -41,7 +41,9 @@ class BaseBranchTests(unittest.TestCase):
     def test_every_stage_stops_before_running_without_the_setting(self):
         environment = {key: value for key, value in os.environ.items()
                        if key not in {"AI_BASE_BRANCH", "GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT"}}
-        for stage, value in (("route", None), ("complete", ""), ("record-failure", None)):
+        stages = ("route", "prepare", "check-model-settings", "develop", "validate", "review",
+                  "repair-review", "publish", "record-failure", "complete")
+        for stage, value in [(stage, None) for stage in stages] + [("complete", ""), ("route", "  ")]:
             with self.subTest(stage=stage, value=value):
                 env = dict(environment)
                 if value is not None:
@@ -53,11 +55,13 @@ class BaseBranchTests(unittest.TestCase):
                 self.assertIn("AI_BASE_BRANCH", result.stderr)
 
     def test_workflows_pass_the_setting_to_every_engine_step(self):
-        callers = 0
+        files = 0
         for workflow in sorted(WORKFLOWS.glob("*.yml")):
             text = workflow.read_text(encoding="utf-8")
             if "ai-development.py" not in text:
                 continue
+            files += 1
+            callers = 0
             # A workflow-level env block applies to every step of the file.
             shared = re.search(r"^env:\n(?:  .*\n)*?  AI_BASE_BRANCH: \S", text, re.M)
             for step in re.split(r"^      - ", text, flags=re.M)[1:]:
@@ -66,7 +70,9 @@ class BaseBranchTests(unittest.TestCase):
                 callers += 1
                 passed = shared or re.search(r"^          AI_BASE_BRANCH: \S", step, re.M)
                 self.assertTrue(passed, f"{workflow.name}: {step.splitlines()[0]}")
-        self.assertGreater(callers, 0)
+            # A file that mentions the engine but yields no step means the layout assumption broke.
+            self.assertGreater(callers, 0, workflow.name)
+        self.assertGreater(files, 0)
 
 
 if __name__ == "__main__":
