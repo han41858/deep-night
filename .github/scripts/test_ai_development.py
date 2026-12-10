@@ -73,7 +73,7 @@ class PilotTests(unittest.TestCase):
              patch.object(pilot, "api", side_effect=pilot.PilotError("GitHub API read failed (HTTP 401).")), \
              patch.object(pilot, "completion_candidate") as candidate:
             with self.assertRaises(pilot.PublishingTokenError) as failure:
-                pilot.complete_issue()
+                pilot.complete_issues()
             self.assertEqual(failure.exception.code, "ai_github_token_access")
             candidate.assert_not_called()
 
@@ -991,12 +991,115 @@ class PilotTests(unittest.TestCase):
                 stack.enter_context(patch.object(pilot, "run"))
                 pilot.api.return_value = dict(pilot.api.return_value, workflow_runs=[{
                     "status": "completed", "conclusion": "success",
-                    "pull_requests": [{"number": 91, "base": {"sha": "a" * 40}}]}])
-                with self.assertRaises(pilot.Waiting):
-                    pilot.complete_issue()
-                preview.assert_called_once()
-                self.assertIs(preview.call_args.args[2], expected)
-                self.assertEqual(preview.call_args.args[3], "2026-12-08T01:00:00Z")
+                    "pull_requests": [{"number": number, "base": {"sha": "a" * 40}} for number in (91, 92)]}])
+                # Another open pilot PR is checked in the same run and must never inherit the confirmation.
+                stack.enter_context(patch.object(pilot, "completion_targets", return_value=[92]))
+                notice = stack.enter_context(patch.object(pilot, "completion_notice"))
+                pilot.complete_issues()
+                self.assertEqual([call.args[0] for call in notice.call_args_list], ["notice", "notice"])
+                self.assertEqual([call.args[2] for call in preview.call_args_list], [expected, False])
+                self.assertEqual(preview.call_args_list[0].args[3], "2026-12-08T01:00:00Z")
+
+    def completion_sweep(self, stack, *, event="workflow_run", candidate=(91, "b" * 40), targets=(), env=None):
+        path = Path(stack.enter_context(TemporaryDirectory())) / "event.json"
+        path.write_text("{}", encoding="utf-8")
+        stack.enter_context(patch.dict(os.environ, {
+            "GITHUB_REF": "refs/heads/dev", "GITHUB_EVENT_NAME": event, "GITHUB_EVENT_PATH": str(path),
+            "PREVIEW_CONFIRMED": "", "GITHUB_RUN_ATTEMPT": "1", **(env or {})}))
+        stack.enter_context(patch.object(pilot, "BASE", "dev"))
+        stack.enter_context(patch.object(pilot, "repository", return_value="owner/repo"))
+        stack.enter_context(patch.object(pilot, "check_publishing_token"))
+        stack.enter_context(patch.object(pilot, "completion_candidate", return_value=candidate))
+        listing = stack.enter_context(patch.object(pilot, "completion_targets", return_value=list(targets)))
+        summary = stack.enter_context(patch.object(pilot, "result_summary"))
+        notice = stack.enter_context(patch.object(pilot, "completion_notice"))
+        return listing, summary, notice
+
+    def test_completion_lists_only_open_same_repository_pilot_prs_on_the_base(self):
+        def pull(number, ref, *, base="dev", repo=int(pilot.REPOSITORY_ID), draft=False):
+            return {"number": number, "draft": draft, "base": {"ref": base},
+                    "head": {"ref": ref, "repo": {"id": repo} if repo else None}}
+        pulls = [pull(95, "ai/issue-94"), pull(91, "ai/issue-90"), pull(93, "ai/issue-92"),
+                 pull(96, "feature/issue-1"), pull(97, "ai/issue-96x"), pull(98, "ai/issue-97", base="main"),
+                 pull(99, "ai/issue-98", repo=1), pull(100, "ai/issue-99", repo=None),
+                 pull(101, "ai/issue-100", draft=True)]
+        with patch.object(pilot, "repository", return_value="owner/repo"), patch.object(pilot, "BASE", "dev"), \
+                patch.object(pilot, "paginated", return_value=pulls) as listed:
+            self.assertEqual(pilot.completion_targets(), [91, 93, 95])
+            self.assertEqual(pilot.completion_targets(93), [91, 95])
+            listed.assert_called_with("repos/owner/repo/pulls?state=open&base=dev&per_page=100")
+
+    def test_one_run_completes_every_pilot_pr_whose_ci_finished_back_to_back(self):
+        head = "b" * 40
+        # The run for PR 93 was replaced in the pending slot, so only the event of PR 91 arrives.
+        with ExitStack() as stack:
+            listing, _, notice = self.completion_sweep(stack, candidate=(91, head), targets=[93, 95])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue"))
+            pilot.complete_issues()
+            # The event's PR goes first with its head; the rest follow one at a time from the repository state.
+            self.assertEqual([call.args for call in complete.call_args_list], [(91, head, False), (93,), (95,)])
+            listing.assert_called_once_with(91)
+            notice.assert_not_called()
+        # An event that names no PR still checks every open pilot PR.
+        with ExitStack() as stack:
+            listing, _, _ = self.completion_sweep(stack, event="issues", candidate=None, targets=[91, 93])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue"))
+            pilot.complete_issues()
+            self.assertEqual([call.args for call in complete.call_args_list], [(91,), (93,)])
+            listing.assert_called_once_with(None)
+
+    def test_a_held_or_failed_pr_does_not_block_the_others_and_failures_still_fail_the_run(self):
+        outcomes = {91: pilot.Waiting("프리뷰 확인을 기다립니다."), 93: pilot.PilotError("GitHub가 머지 요청을 거부했습니다."),
+                    95: subprocess.CalledProcessError(1, ["gh", "api"], stderr="secret-output")}
+
+        def process(number, *_):
+            if number in outcomes:
+                raise outcomes[number]
+
+        with ExitStack() as stack:
+            _, summary, notice = self.completion_sweep(stack, candidate=(91, "b" * 40), targets=[93, 95, 97])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue", side_effect=process))
+            with self.assertRaisesRegex(pilot.PilotError, "완료 처리 실패: PR #93, PR #95") as failure:
+                pilot.complete_issues()
+            self.assertNotIsInstance(failure.exception, pilot.Waiting)
+            self.assertEqual([call.args[0] for call in complete.call_args_list], [91, 93, 95, 97])
+            self.assertEqual([call.args for call in notice.call_args_list], [
+                ("notice", "자동 완료 대기", "PR #91: 프리뷰 확인을 기다립니다."),
+                ("error", "자동 완료 실패", "PR #93: GitHub가 머지 요청을 거부했습니다."),
+                ("error", "자동 완료 실패", "PR #95: command_or_config")])
+            self.assertEqual([(call.args[0], call.kwargs["pull_number"]) for call in summary.call_args_list],
+                             [("대기", 91), ("실패", 93), ("실패", 95)])
+        # Holds alone leave the run green, as before.
+        with ExitStack() as stack:
+            self.completion_sweep(stack, candidate=(91, "b" * 40), targets=[93])
+            stack.enter_context(patch.object(pilot, "complete_issue", side_effect=pilot.Waiting("대기")))
+            pilot.complete_issues()
+
+    def test_event_confirmation_and_head_apply_only_to_the_pr_the_event_names(self):
+        env = {"PREVIEW_CONFIRMED": "true"}
+        with ExitStack() as stack:
+            self.completion_sweep(stack, event="workflow_dispatch", candidate=(91, None), targets=[93, 95], env=env)
+            complete = stack.enter_context(patch.object(pilot, "complete_issue"))
+            pilot.complete_issues()
+            self.assertEqual([call.args for call in complete.call_args_list], [(91, None, True), (93,), (95,)])
+        # A rejected manual run touches no PR at all.
+        with ExitStack() as stack:
+            listing, _, _ = self.completion_sweep(stack, event="workflow_dispatch", env=env)
+            pilot.completion_candidate.side_effect = pilot.PilotError("관리자 또는 유지보수자가 실행해야 합니다.")
+            complete = stack.enter_context(patch.object(pilot, "complete_issue"))
+            with self.assertRaises(pilot.PilotError):
+                pilot.complete_issues()
+            complete.assert_not_called()
+            listing.assert_not_called()
+
+    def test_completion_stops_starting_prs_at_the_time_budget_and_reports_the_rest(self):
+        with ExitStack() as stack:
+            self.completion_sweep(stack, candidate=None, targets=[91, 93, 95])
+            stack.enter_context(patch.object(pilot.time, "monotonic", side_effect=[0, 1, pilot.COMPLETION_BUDGET]))
+            complete = stack.enter_context(patch.object(pilot, "complete_issue"))
+            with self.assertRaisesRegex(pilot.PilotError, "확인하지 못함: PR #93, PR #95"):
+                pilot.complete_issues()
+            complete.assert_called_once_with(91)
 
     def completion_run(self, stack, *, pr, proof, request, api, current, synced=None):
         path = Path(stack.enter_context(TemporaryDirectory())) / "event.json"
@@ -1045,7 +1148,7 @@ class PilotTests(unittest.TestCase):
                                                current=current, synced=dev, api=responses)
                 commands.return_value.returncode = 0
                 with self.assertRaisesRegex(pilot.Waiting, error):
-                    pilot.complete_issue()
+                    pilot.complete_issue(91, head)
                 pilot.synced_base.assert_called_once_with(reviewed, head)
                 self.assertEqual(commands.call_count, calls)
                 self.assertFalse(any("merge" in str(call.args) and "/merge" in call.args[4]
@@ -1073,7 +1176,7 @@ class PilotTests(unittest.TestCase):
                 refused, synced = MagicMock(returncode=1), MagicMock(returncode=0)
                 commands.side_effect = [refused, synced]
                 with self.assertRaisesRegex(pilot.PilotError, error):
-                    pilot.complete_issue()
+                    pilot.complete_issue(91, head)
                 paths = [call.args[4] for call in commands.call_args_list]
                 self.assertEqual(paths, ["repos/owner/repo/pulls/91/merge"] + (
                     ["repos/owner/repo/pulls/91/update-branch"] if moved else []))
@@ -1152,22 +1255,22 @@ class PilotTests(unittest.TestCase):
                     commands.return_value.returncode = 0
                     if manual_hold is not None and not already_merged:
                         with self.assertRaisesRegex(pilot.Waiting, "수동 머지"):
-                            pilot.complete_issue()
+                            pilot.complete_issue(91, head)
                         commands.assert_not_called()
                         self.assertEqual(preview.call_count, manual_hold)
                     elif stale and enforced:
                         # A newer dev is merged into the work branch; the merge is retried after its CI.
                         with self.assertRaisesRegex(pilot.Waiting, "반영했습니다"):
-                            pilot.complete_issue()
+                            pilot.complete_issue(91, head)
                         commands.assert_called_once()
                         self.assertIn("repos/owner/repo/pulls/91/update-branch", commands.call_args.args)
                         self.assertIn(f"expected_head_sha={head}", commands.call_args.args)
                     elif ci_failed or not enforced:
                         with self.assertRaises(pilot.Waiting):
-                            pilot.complete_issue()
+                            pilot.complete_issue(91, head)
                         commands.assert_not_called()
                     else:
-                        pilot.complete_issue()
+                        pilot.complete_issue(91, head)
                         methods = [call.args[3] for call in commands.call_args_list]
                         self.assertEqual(methods, ["PATCH"] if already_merged else ["PUT", "PATCH"])
                         # The hold is checked on entry and again right before the merge request.
