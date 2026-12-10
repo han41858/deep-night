@@ -8,3 +8,12 @@ export function canMoveToReorderSlot(midpoints, current, destination, pointerY) 
   if (destination > current) return pointerY >= midpoints[destination - 1] + midpointMargin;
   return pointerY <= midpoints[destination] - midpointMargin;
 }
+
+export function getReorderSlot(midpoints, current, centerY) {
+  let candidate = current;
+  while (canMoveToReorderSlot(midpoints, current, candidate + 1, centerY)) candidate++;
+  if (candidate === current) {
+    while (canMoveToReorderSlot(midpoints, current, candidate - 1, centerY)) candidate--;
+  }
+  return candidate;
+}
