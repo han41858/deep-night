@@ -121,6 +121,10 @@ for (const cancellation of ['Escape', 'drop outside the list']) {
   test(`${cancellation} restores the visual order without committing`, () => {
     const { units, rows, updates, focused, visualRows, classes } = editorFixture();
     const [first, pair, last] = rows.children;
+    const focusCalls = [];
+    last.handle.ownerDocument = { activeElement: last.handle };
+    last.handle.isConnected = true;
+    last.handle.focus = options => focusCalls.push(options);
     last.handle.dispatch('dragstart', { clientY: 225 });
     first.dispatch('dragover', { clientY: 95 });
     assert.deepEqual(visualRows(), [last, first, pair]);
@@ -128,6 +132,7 @@ for (const cancellation of ['Escape', 'drop outside the list']) {
     // Both native cancellation paths end the source drag without a list drop.
     last.handle.dispatch('dragend', { dataTransfer: { dropEffect: 'none' } });
     assert.equal(classes.size, 0);
+    assert.deepEqual(focusCalls, [{ preventScroll: true }]);
     assert.deepEqual(visualRows(), [first, pair, last]);
     assert.ok(rows.children.every(row => row.style.order === ''));
     assert.equal(last.classList.contains(dragging), false);

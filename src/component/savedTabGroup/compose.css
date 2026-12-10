@@ -63,9 +63,19 @@
 }
 
 .compose-tab-drop-target {
+  position: relative;
   outline: 1px dashed hsl(var(--theme-primary-text-020));
   outline-offset: -1px;
+}
+
+/* A fieldset's own background starts halfway down its legend. */
+.compose-tab-drop-target::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background-color: hsl(var(--theme-primary-text-020), 0.08);
+  pointer-events: none;
 }
 
 .compose-tab-drop-target > * {

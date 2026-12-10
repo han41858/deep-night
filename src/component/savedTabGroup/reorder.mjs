@@ -88,13 +88,15 @@ export function createTabRowReorder(units, rows, render, focusHandle, previewDra
     target?.classList.add('compose-tab-drop-target');
   }
 
-  function finishDrag() {
+  function finishDrag(restoreFocus = false) {
+    const focusedHandle = source?.focusedHandle;
     if (source) {
       previewDrag?.('end', source.index);
       source.row.classList.remove('compose-tab-dragging');
     }
     source = undefined;
     setTarget();
+    if (restoreFocus && focusedHandle?.isConnected) focusedHandle.focus({ preventScroll: true });
   }
 
   function dragOver(event, row, index) {
@@ -112,7 +114,7 @@ export function createTabRowReorder(units, rows, render, focusHandle, previewDra
     const from = source.index;
     const to = previewDrag ? previewDrag('drop', from, event) : index;
     if (from === to || from < 0 || from >= units.length || to < 0 || to >= units.length) {
-      finishDrag();
+      finishDrag(true);
       return;
     }
 
@@ -148,7 +150,11 @@ export function createTabRowReorder(units, rows, render, focusHandle, previewDra
     handle.addEventListener('dragstart', event => {
       if (handle.disabled) return;
       finishDrag();
-      source = { row, index };
+      source = {
+        row,
+        index,
+        focusedHandle: handle.ownerDocument?.activeElement === handle ? handle : undefined
+      };
       row.classList.add('compose-tab-dragging');
       const { left, top } = row.getBoundingClientRect();
       event.dataTransfer.effectAllowed = 'move';
@@ -156,7 +162,7 @@ export function createTabRowReorder(units, rows, render, focusHandle, previewDra
       event.dataTransfer.setDragImage(row, event.clientX - left, event.clientY - top);
       previewDrag?.('start', index, event);
     });
-    handle.addEventListener('dragend', finishDrag);
+    handle.addEventListener('dragend', () => finishDrag(true));
 
     row.addEventListener('dragover', event => dragOver(event, row, index));
     row.addEventListener('dragleave', event => {
