@@ -152,3 +152,25 @@ test('reduced motion keeps the live slot and commits a drop in a row gap without
   assert.deepEqual(focused, [1]);
   assert.deepEqual(animations, []);
 });
+
+test('the drop slot stays put when the pointer jitters around the original midpoint', () => {
+  const { rows, updates, animations, visualRows } = editorFixture();
+  const [first, pair, last] = rows.children;
+  first.handle.dispatch('dragstart', { clientY: 115 });
+
+  rows.dispatch('dragover', { clientY: 183 });
+  assert.deepEqual(visualRows(), [first, pair, last]);
+  assert.equal(animations.length, 0);
+
+  rows.dispatch('dragover', { clientY: 185 });
+  assert.deepEqual(visualRows(), [pair, first, last]);
+  const animated = animations.length;
+  rows.dispatch('dragover', { clientY: 178 });
+  rows.dispatch('dragover', { clientY: 182 });
+  assert.deepEqual(visualRows(), [pair, first, last]);
+  assert.equal(animations.length, animated);
+  assert.deepEqual(updates, []);
+
+  rows.dispatch('drop', { clientY: 178 });
+  assert.deepEqual(updates, [[['left', 'right'], ['first'], ['last']]]);
+});

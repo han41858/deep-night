@@ -1,3 +1,5 @@
+import { canMoveToReorderSlot } from '../../utility/reorderSlot.mjs';
+
 const rowAnimations = new WeakMap();
 
 function stopRowAnimation(row) {
@@ -49,7 +51,9 @@ export function createTabRowDragPreview(rows) {
     }
 
     const pointerY = event.clientY - rows.getBoundingClientRect().top;
-    const to = midpoints.filter(midpoint => pointerY >= midpoint).length;
+    const candidate = midpoints.filter(midpoint => pointerY >= midpoint).length;
+    const to = canMoveToReorderSlot(midpoints, destination, candidate, pointerY)
+      ? candidate : destination;
     if (phase === 'drop' || to === destination) return to;
 
     const oldTops = prefersReducedMotion(rows) ? null
@@ -96,7 +100,7 @@ export function createTabRowReorder(units, rows, render, focusHandle, previewDra
     const to = previewDrag ? previewDrag('over', source.index, event) : index;
     const canMove = source.index !== to;
     event.dataTransfer.dropEffect = canMove ? 'move' : 'none';
-    setTarget(canMove ? (previewDrag ? source.row : row) : undefined);
+    setTarget(previewDrag ? source.row : (canMove ? row : undefined));
   }
 
   function drop(event, index) {
