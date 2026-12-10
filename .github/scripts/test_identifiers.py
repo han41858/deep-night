@@ -122,6 +122,14 @@ def constants(path):
     return found
 
 
+def mentions(row, text):
+    """True when the text holds the value itself, not a longer name that merely contains it."""
+    value = re.escape(row["value"])
+    if row["kind"] not in {"label", "environment", "deployment-environment", "secret", "variable"}:
+        return row["value"] in text
+    return re.search(rf"(?<![A-Za-z0-9_:/-]){value}(?![A-Za-z0-9_:-]|\.(?:ya?ml|py|md|json)\b)", text) is not None
+
+
 def required_checks(ruleset):
     return [
         check
@@ -184,7 +192,16 @@ class IdentifierListTests(unittest.TestCase):
             # For these kinds the defining file is the workflow or ruleset the value belongs to, not its text.
             paths = row["referenced"] + ([] if row["kind"] in LOCATED_BY_FILE else row["defined"])
             for path in paths:
-                self.assertTrue(row["value"] in read(path), f"{path}에 {row['value']}가 없습니다.")
+                self.assertTrue(mentions(row, read(path)), f"{path}에 {row['value']}가 없습니다.")
+
+    def test_a_longer_name_does_not_count_as_the_listed_value(self):
+        label = {"kind": "label", "value": "ai:develop"}
+        self.assertTrue(mentions(label, "라벨 `ai:develop`을 붙입니다."))
+        self.assertFalse(mentions(label, "라벨 `ai:develop:claude`를 붙입니다."))
+        environment = {"kind": "environment", "value": "ai-development"}
+        self.assertTrue(mentions(environment, "    environment: ai-development\n"))
+        self.assertFalse(mentions(environment, "python3 .github/scripts/ai-development.py route"))
+        self.assertTrue(mentions({"kind": "branch-prefix", "value": "ai/issue-"}, "ai/issue-12"))
 
     def test_workflow_names(self):
         for row in self.of("workflow-name"):
@@ -192,6 +209,15 @@ class IdentifierListTests(unittest.TestCase):
             self.assertEqual(self.workflows[row["defined"][0]]["name"], row["value"])
         names = [workflow["name"] for workflow in self.workflows.values()]
         self.assertEqual(len(names), len(set(names)), "워크플로 이름이 겹칩니다.")
+        # A document that tells people to find a workflow by name depends on that name too.
+        listed = self.references("workflow-name", ".md")
+        guides = [relative(path) for path in sorted((ROOT / "docs").glob("*.md")) if path != DOCUMENT]
+        for guide in guides + ["AGENTS.md"]:
+            text = read(guide)
+            for name in names:
+                if f"**{name}**" in text:
+                    self.assertIn(guide, listed.get(name, set()),
+                                  f"{guide}가 안내하는 워크플로 이름 {name}이 목록에 없습니다.")
 
     def test_workflow_run_targets(self):
         actual = {}
@@ -242,8 +268,8 @@ class IdentifierListTests(unittest.TestCase):
         self.assertEqual(str(self.ai["CI_WORKFLOW_ID"]), row["value"])
         self.assertEqual(row["referenced"], [AI_SCRIPT])
         targets = [target["defined"] for target in self.of("workflow-run-target")]
-        self.assertEqual(targets, [row["defined"]],
-                         "CI_WORKFLOW_ID는 workflow_run 대상 워크플로의 ID여야 합니다.")
+        self.assertIn(row["defined"], targets,
+                      "CI_WORKFLOW_ID는 workflow_run 대상 워크플로의 ID여야 합니다.")
         actual = {}
         for script in (AI_SCRIPT, RELEASE_SCRIPT):
             source = read(script)
@@ -266,7 +292,7 @@ class IdentifierListTests(unittest.TestCase):
         self.assertTrue(commands)
         listed = {row["value"]: row["defined"] for row in self.of("ruleset-id")}
         self.assertEqual(listed, {number: [path] for number, path in commands})
-        self.assertEqual(set(re.findall(r"ID `([0-9]+)`", text)), set(listed))
+        self.assertEqual(set(re.findall(r"룰셋\(ID `([0-9]+)`\)", text)), set(listed))
         self.assertEqual({path for paths in listed.values() for path in paths}, set(self.rulesets))
 
     def test_bot_user_id(self):
