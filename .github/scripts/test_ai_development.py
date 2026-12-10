@@ -1154,6 +1154,59 @@ class PilotTests(unittest.TestCase):
                 self.assertFalse(any("merge" in str(call.args) and "/merge" in call.args[4]
                                      for call in commands.call_args_list))
 
+    def test_held_pr_is_not_synced_with_dev(self):
+        base, reviewed, dev, head, newer = "a" * 40, "b" * 40, "d" * 40, "e" * 40, "f" * 40
+        repo_id = int(pilot.REPOSITORY_ID)
+
+        def opened(sha):
+            return {"number": 91, "state": "open", "draft": False, "merged": False, "mergeable_state": "clean",
+                    "created_at": "2026-12-08T01:00:00Z", "base": {"ref": "dev"},
+                    "head": {"sha": sha, "ref": "ai/issue-90", "repo": {"id": repo_id}}}
+
+        request = {"title": "🎨 북마크: 아이콘 정렬 개선", "body": "", "developer": "codex"}
+        changes = [{"user": {"id": 1}, "state": "CHANGES_REQUESTED"}]
+        ci = {"head_sha": reviewed, "head_branch": "ai/issue-90", "head_repository": {"id": repo_id},
+              "event": "pull_request", "created_at": "2026-12-08T02:00:00Z", "status": "completed",
+              "conclusion": "success", "pull_requests": [{"number": 91, "base": {"ref": "dev", "sha": base}}]}
+        single = {"parents": [{"sha": base}], "files": []}
+        cases = (
+            # Reviewed head, dev moved by another PR: a change request keeps the branch untouched.
+            ("변경 요청", reviewed, reviewed, [opened(reviewed), {"workflow_runs": [ci]}, single], changes, None),
+            # Head that already merged dev once, dev moved again: both holds are checked before the second sync.
+            ("변경 요청", head, reviewed, [opened(head)], changes, None),
+            ("프리뷰", head, reviewed, [opened(head)], [], pilot.Waiting("프리뷰 확인을 기다립니다.")),
+        )
+        for error, current_head, proof_head, responses, reviews, preview in cases:
+            with self.subTest(error=error, head=current_head), ExitStack() as stack:
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open", "labels": []}))
+                proof = {"head": proof_head, "base": base, "issueHash": pilot.fingerprint(request), "developer": "codex"}
+                commands = self.completion_run(stack, pr=opened(current_head), proof=proof, request=request,
+                                               current=[newer], synced=dev, api=responses)
+                stack.enter_context(patch.object(pilot, "paginated", return_value=reviews))
+                if preview and current_head == head:
+                    pilot.completion_preview.side_effect = preview
+                with self.assertRaisesRegex(pilot.Waiting, error):
+                    pilot.complete_issue(91)
+                commands.assert_not_called()
+
+    def test_open_pr_of_a_closed_issue_waits_instead_of_failing(self):
+        pr = {"number": 91, "state": "open", "draft": False, "merged": False, "base": {"ref": "dev"},
+              "head": {"sha": "a" * 40, "ref": "ai/issue-90", "repo": {"id": int(pilot.REPOSITORY_ID)}}}
+        with patch.object(pilot, "repository", return_value="owner/repo"), patch.object(pilot, "BASE", "dev"), \
+                patch.object(pilot, "api", return_value=pr), patch.object(pilot, "run") as commands, \
+                patch.object(pilot, "issue_metadata", return_value={"state": "closed", "state_reason": "not_planned"}):
+            with self.assertRaisesRegex(pilot.Waiting, "이슈가 닫혀"):
+                pilot.complete_issue(91)
+            commands.assert_not_called()
+
+    def test_sweep_reports_an_unexpected_response_shape_and_continues(self):
+        with ExitStack() as stack:
+            self.completion_sweep(stack, candidate=(91, "b" * 40), targets=[93])
+            stack.enter_context(patch.object(pilot, "complete_issue", side_effect=[IndexError("parents"), None]))
+            with self.assertRaisesRegex(pilot.PilotError, "PR #91"):
+                pilot.complete_issues()
+            self.assertEqual(pilot.complete_issue.call_count, 2)
+
     def test_refused_merge_syncs_the_branch_when_dev_moved_during_the_request(self):
         base, head, newer = "a" * 40, "b" * 40, "c" * 40
         repo_id = int(pilot.REPOSITORY_ID)

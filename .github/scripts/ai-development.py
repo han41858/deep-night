@@ -1866,6 +1866,14 @@ def completion_commit_message(issue, title, number, commit, developer):
     return title[:72 - len(suffix)].rstrip() + suffix, body
 
 
+def require_no_change_request(pr_path):
+    reviews = paginated(f"{pr_path}/reviews?per_page=100")
+    decisions = {review["user"]["id"]: review["state"] for review in reviews
+                 if review.get("user") and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}}
+    if "CHANGES_REQUESTED" in decisions.values():
+        raise Waiting("현재 PR에 변경 요청 리뷰가 남아 있습니다.")
+
+
 def complete_issue(number, event_head=None, previewed=False):
     repo = repository()
     pr_path = f"repos/{repo}/pulls/{number}"
@@ -1880,6 +1888,9 @@ def complete_issue(number, event_head=None, previewed=False):
     item = issue_metadata(issue)
     if item["state"] == "closed" and item.get("state_reason") == "completed" and pr["merged"]:
         return
+    if item["state"] != "open" and not pr["merged"]:
+        # Retrying cannot change this, so it must not fail every later run that sweeps the open PR.
+        raise Waiting("이슈가 닫혀 있어 자동 완료하지 않습니다. 이슈를 다시 열거나 PR을 닫아 주세요.")
     if not pr["merged"]:
         require_auto_merge(item)
     completion_approval(issue, item)
@@ -1889,6 +1900,9 @@ def complete_issue(number, event_head=None, previewed=False):
         # The review covered the candidate on its original base; the head that merged dev needs its own record.
         synced = synced_base(proof["head"], head)
         if not pr["merged"] and base_enforced() and current_base() != synced:
+            # A held PR must not receive another dev merge just because an unrelated PR moved dev.
+            completion_preview(issue, item, previewed, pr["created_at"])
+            require_no_change_request(pr_path)
             sync_with_base(pr_path, head)
         raise Waiting("dev를 반영한 새 HEAD의 독립 리뷰 기록을 기다립니다.")
     request = issue_body(issue)
@@ -1912,14 +1926,11 @@ def complete_issue(number, event_head=None, previewed=False):
             raise Waiting("게시 기록과 후보 커밋의 기준이 일치하지 않습니다.")
         if not base_enforced():
             raise Waiting("dev 룰셋의 필수 검사에 최신 기준 요구가 꺼져 있습니다. 설정을 켠 뒤 다시 실행해 주세요.")
+        # Checked before any dev merge is pushed to the branch, so a blocked PR keeps its reviewed head.
+        require_no_change_request(pr_path)
         if current_base() != base:
             sync_with_base(pr_path, head)
         wait_for_mergeability(pr_path, pr, head)
-        reviews = paginated(f"{pr_path}/reviews?per_page=100")
-        decisions = {review["user"]["id"]: review["state"] for review in reviews
-                     if review.get("user") and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}}
-        if "CHANGES_REQUESTED" in decisions.values():
-            raise Waiting("현재 PR에 변경 요청 리뷰가 남아 있습니다.")
         latest = issue_metadata(issue)
         require_auto_merge(latest)
         completion_approval(issue, latest)
@@ -2000,7 +2011,8 @@ def complete_issues():
             result_summary("실패", "complete", reason=f"{error.code} · {error}", action="원인 확인 후 재실행",
                            state={}, pull_number=number)
             completion_notice("error", "자동 완료 실패", f"PR #{number}: {error}")
-        except (KeyError, OSError, ValueError, subprocess.CalledProcessError):
+        except (KeyError, IndexError, TypeError, AttributeError, OSError, ValueError,
+                subprocess.CalledProcessError):
             failed.append(number)
             result_summary("실패", "complete", reason="설정 또는 명령 실행 실패", action="실행 로그에서 실패 단계 확인",
                            state={}, pull_number=number)
