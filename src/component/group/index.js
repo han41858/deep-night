@@ -21,6 +21,7 @@ import { applyCSSState } from '../../utility/applyCSSState';
 
 import Sortable from 'sortablejs';
 
+import { getReorderSlot } from '../../utility/reorderSlot.mjs';
 import './index.css';
 
 const group = {};
@@ -265,18 +266,73 @@ group.sort = {
   sortable: null,
   bind: () => {
 
-    group.sort.sortable = null;
+    if (group.sort.sortable) {
+      group.sort.sortable.option('disabled', false);
+      return;
+    }
 
-    group.sort.sortable = Sortable.create(bookmark.element.group, {
+    const list = bookmark.element.group;
+    let slotMidpoints = [];
+    let centerOffset = 0;
+    let draggedGroup;
+    const dragDocument = list.ownerDocument;
+    const dragEvents = ['dragover', 'pointermove', 'touchmove', 'mousemove'];
+    const groupsInList = () => Array.from(list.children).filter(row => row !== Sortable.ghost);
+
+    const moveGroup = event => {
+      if (draggedGroup?.parentElement !== list) return;
+
+      const groups = groupsInList();
+      const current = groups.indexOf(draggedGroup);
+      const pointer = event.touches?.[0] ?? event;
+      const centerY = pointer.clientY + centerOffset - list.getBoundingClientRect().top;
+      const destination = getReorderSlot(slotMidpoints, current, centerY);
+      if (destination === current) return;
+
+      const target = groups[destination];
+      const sortable = group.sort.sortable;
+      sortable.captureAnimationState();
+      list.insertBefore(draggedGroup, destination > current ? target.nextSibling : target);
+      sortable.animateAll();
+    };
+
+    group.sort.sortable = Sortable.create(list, {
       handle: '.group-control-sort',
       ghostClass: 'group-sort-placeholder',
-      animation: 500,
-      easing: 'cubic-bezier(0.8, 0.8, 0.4, 1.4)',
+      dragClass: 'group-sort-dragging',
+      animation: 180,
+      easing: 'ease-out',
+      onChoose: ({ item, originalEvent }) => {
+        const pointer = originalEvent.touches?.[0] ?? originalEvent;
+        const { top, height } = item.getBoundingClientRect();
+        centerOffset = top + height / 2 - pointer.clientY;
+      },
+      onStart: ({ item }) => {
+        const listTop = list.getBoundingClientRect().top;
+        slotMidpoints = groupsInList()
+          .filter(row => row !== item)
+          .map(row => {
+            const { top, height } = row.getBoundingClientRect();
+            return top - listTop + height / 2;
+          });
+        draggedGroup = item;
+        dragEvents.forEach(type => dragDocument.addEventListener(type, moveGroup, {
+          capture: true,
+          passive: true
+        }));
+      },
+      // Sortable still owns the drag lifecycle. Slot selection runs at the
+      // document level so it can continue beyond the list's horizontal bounds.
+      onMove: () => false,
+      onUnchoose: () => {
+        dragEvents.forEach(type => dragDocument.removeEventListener(type, moveGroup, true));
+        draggedGroup = undefined;
+      },
       onEnd: (event) => {
 
-        // console.log('============ debug sort ============');
-        // console.log(event);
-        // console.log('item:', 'origin', event.oldIndex, 'destination', event.newIndex);
+        if (event.oldIndex === event.newIndex) {
+          return;
+        }
 
         const newGroupData = new StagedGroup();
 

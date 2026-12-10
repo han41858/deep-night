@@ -1,12 +1,23 @@
+.compose-tab-rows {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The list stays the drop target while the fieldsets move beneath the pointer. */
+.compose-tab-rows-dragging > fieldset {
+  pointer-events: none;
+}
+
 .compose-tab-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5em;
-  padding: 0.375em 0.5em;
+  padding-block: 0.375em;
 }
 
 .button.compose-tab-add {
-  margin-block-start: 0.5em;
+  margin-block-start: 1em;
 }
 
 .compose-tab-heading {
@@ -41,4 +52,28 @@
 .compose-tab-drag-handle:disabled {
   cursor: default;
   opacity: 0.5;
+}
+
+:is(.compose-tab-dragging, .compose-tab-drop-target) {
+  position: relative;
+  border-radius: calc(var(--theme-radius) * 0.01em);
+}
+
+.compose-tab-drop-target {
+  outline: 1px dashed hsl(var(--theme-primary-text-020));
+  outline-offset: -1px;
+}
+
+/* A fieldset's own background starts halfway down its legend. */
+:is(.compose-tab-dragging, .compose-tab-drop-target)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: hsl(var(--theme-primary-text-020), 0.08);
+  pointer-events: none;
+}
+
+.compose-tab-drop-target > * {
+  visibility: hidden;
 }

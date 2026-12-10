@@ -4,7 +4,7 @@ import { message } from '../message';
 import { Modal } from '../modal';
 import { canOpenChromeSplit, canOpenChromeTabs } from '../groupArea/chromeGroup.mjs';
 import { composeTabGroup, composeTabGroupPreview, openSavedTabGroup } from './model.mjs';
-import { createTabRowReorder } from './reorder.mjs';
+import { createTabRowDragPreview, createTabRowReorder } from './reorder.mjs';
 import './compose.css';
 
 function button(parent, key, func, disabled = false) {
@@ -17,6 +17,7 @@ function button(parent, key, func, disabled = false) {
 export function createTabGroupEditor(browser, initial) {
   const content = document.createElement('div');
   const rows = document.createElement('div');
+  rows.className = 'compose-tab-rows';
   const units = initial ? initial.units.map(unit => unit.map(tab => tab.url)) : [['']];
   const splitSupported = Boolean(initial) || canOpenChromeSplit(browser);
   let title = initial?.title ?? '';
@@ -43,9 +44,9 @@ export function createTabGroupEditor(browser, initial) {
     return field;
   }
 
-  const bindReorder = createTabRowReorder(units, render, index => {
+  const bindReorder = createTabRowReorder(units, rows, render, index => {
     rows.children[index].querySelector('.compose-tab-drag-handle').focus();
-  });
+  }, createTabRowDragPreview(rows));
 
   function render(focusIndex) {
     rows.replaceChildren();
