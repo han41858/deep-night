@@ -21,7 +21,7 @@ import { applyCSSState } from '../../utility/applyCSSState';
 
 import Sortable from 'sortablejs';
 
-import { canMoveGroupToSlot } from './reorder.mjs';
+import { canMoveToReorderSlot } from '../../utility/reorderSlot.mjs';
 import './index.css';
 
 const group = {};
@@ -297,7 +297,7 @@ group.sort = {
 
         const destination = target - Number(current < target) + Number(willInsertAfter);
         const y = pointer.clientY - list.getBoundingClientRect().top;
-        return canMoveGroupToSlot(slotMidpoints, current, destination, y);
+        return canMoveToReorderSlot(slotMidpoints, current, destination, y);
       },
       onEnd: (event) => {
 

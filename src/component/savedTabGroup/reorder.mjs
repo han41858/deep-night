@@ -1,3 +1,5 @@
+import { canMoveToReorderSlot } from '../../utility/reorderSlot.mjs';
+
 const rowAnimations = new WeakMap();
 
 function stopRowAnimation(row) {
@@ -6,7 +8,7 @@ function stopRowAnimation(row) {
 }
 
 function animateRow(row, offset) {
-  if (!offset) return;
+  if (Math.abs(offset) < 1) return;
   rowAnimations.set(row, row.animate([
     { transform: `translateY(${offset}px)` },
     { transform: 'none' }
@@ -21,6 +23,7 @@ export function createTabRowDragPreview(rows) {
   let items;
   let midpoints;
   let destination;
+  let centerOffset;
 
   return (phase, from, event) => {
     if (phase === 'start') {
@@ -30,6 +33,8 @@ export function createTabRowDragPreview(rows) {
       // for the whole drag, even after the rows visually change places.
       midpoints = items.filter((_, index) => index !== from)
         .map(row => row.offsetTop + row.offsetHeight / 2);
+      const source = items[from];
+      centerOffset = source.getBoundingClientRect().top + source.offsetHeight / 2 - event.clientY;
       destination = from;
       return;
     }
@@ -48,8 +53,10 @@ export function createTabRowDragPreview(rows) {
       return;
     }
 
-    const pointerY = event.clientY - rows.getBoundingClientRect().top;
-    const to = midpoints.filter(midpoint => pointerY >= midpoint).length;
+    const centerY = event.clientY + centerOffset - rows.getBoundingClientRect().top;
+    const candidate = midpoints.filter(midpoint => centerY >= midpoint).length;
+    const to = canMoveToReorderSlot(midpoints, destination, candidate, centerY)
+      ? candidate : destination;
     if (phase === 'drop' || to === destination) return to;
 
     const oldTops = prefersReducedMotion(rows) ? null
@@ -81,13 +88,15 @@ export function createTabRowReorder(units, rows, render, focusHandle, previewDra
     target?.classList.add('compose-tab-drop-target');
   }
 
-  function finishDrag() {
+  function finishDrag(restoreFocus = false) {
+    const focusedHandle = source?.focusedHandle;
     if (source) {
       previewDrag?.('end', source.index);
       source.row.classList.remove('compose-tab-dragging');
     }
     source = undefined;
     setTarget();
+    if (restoreFocus && focusedHandle?.isConnected) focusedHandle.focus({ preventScroll: true });
   }
 
   function dragOver(event, row, index) {
@@ -96,7 +105,7 @@ export function createTabRowReorder(units, rows, render, focusHandle, previewDra
     const to = previewDrag ? previewDrag('over', source.index, event) : index;
     const canMove = source.index !== to;
     event.dataTransfer.dropEffect = canMove ? 'move' : 'none';
-    setTarget(canMove ? (previewDrag ? source.row : row) : undefined);
+    setTarget(previewDrag ? source.row : (canMove ? row : undefined));
   }
 
   function drop(event, index) {
@@ -105,7 +114,7 @@ export function createTabRowReorder(units, rows, render, focusHandle, previewDra
     const from = source.index;
     const to = previewDrag ? previewDrag('drop', from, event) : index;
     if (from === to || from < 0 || from >= units.length || to < 0 || to >= units.length) {
-      finishDrag();
+      finishDrag(true);
       return;
     }
 
@@ -141,15 +150,19 @@ export function createTabRowReorder(units, rows, render, focusHandle, previewDra
     handle.addEventListener('dragstart', event => {
       if (handle.disabled) return;
       finishDrag();
-      source = { row, index };
+      source = {
+        row,
+        index,
+        focusedHandle: handle.ownerDocument?.activeElement === handle ? handle : undefined
+      };
       row.classList.add('compose-tab-dragging');
       const { left, top } = row.getBoundingClientRect();
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('application/x-deepnight-tab-row', String(index));
       event.dataTransfer.setDragImage(row, event.clientX - left, event.clientY - top);
-      previewDrag?.('start', index);
+      previewDrag?.('start', index, event);
     });
-    handle.addEventListener('dragend', finishDrag);
+    handle.addEventListener('dragend', () => finishDrag(true));
 
     row.addEventListener('dragover', event => dragOver(event, row, index));
     row.addEventListener('dragleave', event => {
