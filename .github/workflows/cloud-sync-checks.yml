@@ -9,10 +9,17 @@ on:
 permissions:
   contents: read
 
+# A newer request for the same PR replaces the earlier run. Its result would
+# describe a commit that is no longer the one being merged.
+concurrency:
+  group: cloud-sync-checks-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   cloud-sync:
     name: 동기화 테스트 및 빌드
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: 체크아웃
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
