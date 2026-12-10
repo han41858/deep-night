@@ -158,25 +158,25 @@ test('reduced motion keeps the live slot and commits a drop in a row gap without
   assert.deepEqual(animations, []);
 });
 
-test('the drop slot stays put when the pointer jitters around the original midpoint', () => {
+test('the drop slot stays put when the pointer jitters around the original slot boundary', () => {
   const { rows, updates, animations, visualRows } = editorFixture();
   const [first, pair, last] = rows.children;
   first.handle.dispatch('dragstart', { clientY: 115 });
 
-  rows.dispatch('dragover', { clientY: 178 });
+  rows.dispatch('dragover', { clientY: 168 });
   assert.deepEqual(visualRows(), [first, pair, last]);
   assert.equal(animations.length, 0);
 
-  rows.dispatch('dragover', { clientY: 180 });
+  rows.dispatch('dragover', { clientY: 170 });
   assert.deepEqual(visualRows(), [pair, first, last]);
   const animated = animations.length;
-  rows.dispatch('dragover', { clientY: 173 });
-  rows.dispatch('dragover', { clientY: 177 });
+  rows.dispatch('dragover', { clientY: 163 });
+  rows.dispatch('dragover', { clientY: 167 });
   assert.deepEqual(visualRows(), [pair, first, last]);
   assert.equal(animations.length, animated);
   assert.deepEqual(updates, []);
 
-  rows.dispatch('drop', { clientY: 173 });
+  rows.dispatch('drop', { clientY: 163 });
   assert.deepEqual(updates, [[['left', 'right'], ['first'], ['last']]]);
 });
 
@@ -186,12 +186,12 @@ test('grab height does not change how far a tab row must travel to swap', () => 
     const [first, pair, last] = rows.children;
     pair.handle.dispatch('dragstart', { clientY: grabY });
 
-    // The pair starts centered at 180, the last row at 240.
-    rows.dispatch('dragover', { clientY: grabY + 62 });
+    // The pair starts at 150, the last row at 220.
+    rows.dispatch('dragover', { clientY: grabY + 72 });
     assert.deepEqual(visualRows(), [first, pair, last]);
-    rows.dispatch('dragover', { clientY: grabY + 65 });
+    rows.dispatch('dragover', { clientY: grabY + 75 });
     assert.deepEqual(visualRows(), [first, last, pair]);
-    rows.dispatch('drop', { clientY: grabY + 65 });
+    rows.dispatch('drop', { clientY: grabY + 75 });
     assert.deepEqual(updates, [[['first'], ['last'], ['left', 'right']]]);
   }
 });
@@ -207,8 +207,19 @@ test('reversing mid-animation continues from the current visual positions', () =
   pair.translation = 15;
   const before = [first, pair].map(row => row.getBoundingClientRect().top);
   const previousCount = animations.length;
-  rows.dispatch('dragover', { clientY: 175 });
+  rows.dispatch('dragover', { clientY: 165 });
   assert.deepEqual(visualRows(), [first, pair, last]);
   assert.ok(animations.length > previousCount);
   assert.deepEqual([first, pair].map(row => row.getBoundingClientRect().top), before);
+});
+
+test('a tall split pair can move above a short first row without leaving the list', () => {
+  const { rows, updates, visualRows } = editorFixture();
+  const [first, pair, last] = rows.children;
+
+  pair.handle.dispatch('dragstart', { clientY: 160 });
+  rows.dispatch('dragover', { clientY: 105 });
+  assert.deepEqual(visualRows(), [pair, first, last]);
+  rows.dispatch('drop', { clientY: 105 });
+  assert.deepEqual(updates, [[['left', 'right'], ['first'], ['last']]]);
 });
