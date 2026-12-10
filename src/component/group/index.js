@@ -273,6 +273,8 @@ group.sort = {
 
     const list = bookmark.element.group;
     let slotMidpoints = [];
+    let centerOffset = 0;
+    const groupsInList = () => Array.from(list.children).filter(row => row !== Sortable.ghost);
 
     group.sort.sortable = Sortable.create(list, {
       handle: '.group-control-sort',
@@ -280,9 +282,14 @@ group.sort = {
       dragClass: 'group-sort-dragging',
       animation: 180,
       easing: 'ease-out',
+      onChoose: ({ item, originalEvent }) => {
+        const pointer = originalEvent.touches?.[0] ?? originalEvent;
+        const { top, height } = item.getBoundingClientRect();
+        centerOffset = top + height / 2 - pointer.clientY;
+      },
       onStart: ({ item }) => {
         const listTop = list.getBoundingClientRect().top;
-        slotMidpoints = Array.from(list.children)
+        slotMidpoints = groupsInList()
           .filter(row => row !== item)
           .map(row => {
             const { top, height } = row.getBoundingClientRect();
@@ -290,14 +297,14 @@ group.sort = {
           });
       },
       onMove: ({ dragged, related, willInsertAfter }, pointer) => {
-        const groups = Array.from(list.children);
+        const groups = groupsInList();
         const current = groups.indexOf(dragged);
         const target = groups.indexOf(related);
         if (target < 0 || target === current) return false;
 
         const destination = target - Number(current < target) + Number(willInsertAfter);
-        const y = pointer.clientY - list.getBoundingClientRect().top;
-        return canMoveToReorderSlot(slotMidpoints, current, destination, y);
+        const centerY = pointer.clientY + centerOffset - list.getBoundingClientRect().top;
+        return canMoveToReorderSlot(slotMidpoints, current, destination, centerY);
       },
       onEnd: (event) => {
 
