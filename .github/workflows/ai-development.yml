@@ -175,4 +175,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
           AI_STATUS_TOKEN: ${{ github.token }}
+          AI_JOB_STATUS: ${{ job.status }}
         run: python3 .github/scripts/ai-development.py record-failure

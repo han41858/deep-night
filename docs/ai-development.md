@@ -92,9 +92,10 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 | `reviewing` | 게시 전 독립 리뷰 중 | `reviewing` | `review` |
 | `waiting_ci` | PR 게시 후 필수 CI 대기 | `waiting_ci` | `ci` |
 | `needs_human` | 유지보수자 확인 필요 | `needs_human` | 중단된 단계 |
-| `failed` | 실행 실패 또는 취소 | `failed` | 확인된 경우 중단된 단계 |
+| `failed` | 실행 실패 | `failed` | 확인된 경우 중단된 단계 |
+| `failed` | 실행 취소 | `stopped` | 생략 |
 
-프로젝트의 `queued`는 실행 중인 작업의 단계 사이 대기이므로 권장 상태 `queued`(실행 대기)가 아닌 `developing`(개발 및 검증 중)에 대응합니다. `needs_human`과 `failed`의 단계는 중단된 실행 단계에 따라 `preflight`(prepare), `development`(develop), `validation`(validate), `review`(review), `revision`(repair-review), `publication`(publish) 중 하나를 기록합니다. 실패·취소 후 별도 기록 단계에서 남기는 `failed`는 중단된 단계를 알 수 없으므로 `phase`를 생략합니다.
+프로젝트의 `queued`는 실행 중인 작업의 단계 사이 대기이므로 권장 상태 `queued`(실행 대기)가 아닌 `developing`(개발 및 검증 중)에 대응합니다. `needs_human`과 `failed`의 단계는 중단된 실행 단계에 따라 `development`(develop), `validation`(validate), `review`(review), `revision`(repair-review), `publication`(publish) 중 하나를 기록합니다. 준비 단계(prepare)의 중단은 상태 댓글을 만들기 전이므로 기록하지 않습니다. 실행이 취소되면 프로젝트 상태는 `failed`로 두고 공통 상태만 `stopped`로 기록합니다. 취소되었거나 단계가 사유를 남기지 못하고 끝난 실행은 별도 기록 단계에서 기록하며, 중단된 단계를 알 수 없으므로 `phase`를 생략합니다.
 
 조건부 필드는 값이 확인된 시점부터 기록하며, 그 전에는 생략합니다.
 
@@ -104,10 +105,10 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 | `base` | 모든 기록. 준비 단계에서 확정한 기준 커밋 |
 | `pullNumber`, `head` | 게시한 PR을 확인한 뒤(`waiting_ci`) |
 | `phase` | 위 표에 대응하는 단계가 있을 때 |
-| `reasonCode` | `needs_human`, `failed` |
+| `reasonCode` | `needs_human`, `failed`, `stopped` |
 | `reason` | 사유 코드에 고정 설명이 있을 때 |
 
-`reasonCode`는 개발 모델의 사람 확인 사유 코드(`outside_approved_paths`, `protected_change`, `conflicting_requirements`, `insufficient_context`, `unsafe_change`)와 독립 리뷰 중단 코드(`review_blocked`, `review_needs_human`, `review_invalid_result`, `review_input_limit`)를 그대로 사용합니다. 그 밖의 실패나 취소는 별도 기록 단계에서 사유 코드를 전달받지 못하므로 `run_failed_or_cancelled`로 기록하며, 세부 사유는 Actions 실행에서 확인합니다. `reason`에는 코드별 고정 설명만 넣고 모델이 작성한 문장은 넣지 않습니다. `model`은 실제 호출에 사용된 모델 이름을 마커에 전달하지 않으므로 기록하지 않고, `resumable`도 재개 가능 여부를 판정하지 않으므로 기록하지 않습니다.
+`reasonCode`는 개발 모델의 사람 확인 사유 코드(`outside_approved_paths`, `protected_change`, `conflicting_requirements`, `insufficient_context`, `unsafe_change`)와 독립 리뷰 중단 코드(`review_blocked`, `review_needs_human`, `review_invalid_result`, `review_input_limit`)를 그대로 사용합니다. 그 밖에 단계가 사유 코드와 함께 중단한 실패는 실행 요약에 표시되는 중단 사유 코드(예: `isolated_validation`, `model_api`, `model_output_limit`)를 그대로 기록합니다. 취소된 실행은 `run_cancelled`, 사유 코드 없이 끝난 실행은 `run_failed_or_cancelled`로 기록하며, 세부 사유는 Actions 실행에서 확인합니다. `reason`에는 미리 정해 둔 설명 문장만 넣고 모델이 작성한 문장은 넣지 않습니다. 독립 리뷰 결과 형식 오류는 고정 문장에 지적 번호가 붙을 수 있습니다. `model`은 실제 호출에 사용된 모델 이름을 마커에 전달하지 않으므로 기록하지 않고, `resumable`도 재개 가능 여부를 판정하지 않으므로 기록하지 않습니다.
 
 ## 승인된 PR 머지 및 Issue 완료
 

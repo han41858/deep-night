@@ -236,6 +236,68 @@ class PilotTests(unittest.TestCase):
             record.assert_called_once_with(state, "needs_human", diagnostics=(), phase="review",
                                            reason_code="review_blocked", reason="사유")
 
+    def test_agentopia_record_posts_phase_and_reason_in_utc(self):
+        state = {"issue": "43", "sha": "b" * 40, "request": {"developer": "codex"}}
+        posted = []
+
+        def run(command, **_options):
+            posted.append(command)
+            return Mock(stdout='{"id": 7}')
+
+        with TemporaryDirectory() as folder, patch.object(pilot, "STATE_FILE", Path(folder) / "state.json"), \
+                patch.dict(os.environ, {"AI_STATUS_TOKEN": "actions-test-token", "GITHUB_RUN_ID": "1234",
+                                        "GITHUB_RUN_ATTEMPT": "2", "GITHUB_REPOSITORY": "han41858/deep-night"}), \
+                patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+                patch.object(pilot.subprocess, "run", side_effect=run), \
+                patch.object(pilot, "datetime", wraps=datetime) as clock:
+            pilot.record_agentopia(state, "needs_human", phase="revision", reason_code="review_blocked",
+                                   reason="사유")
+            clock.now.assert_any_call(timezone.utc)
+        body = posted[0][-1]
+        marker = pilot.re.search(r"<!-- deep-night-ai-state:([A-Za-z0-9+/=]+) -->", body)[1]
+        common = json.loads(b64decode(marker))["common"]
+        self.assertEqual((common["status"], common["phase"], common["reasonCode"], common["reason"]),
+                         ("needs_human", "revision", "review_blocked", "사유"))
+        self.assertRegex(common["updatedAt"], r"Z$")
+
+    def test_stage_failure_records_phase_and_reason_code(self):
+        cases = [
+            ("validate", pilot.PilotError("검증 실패"), ("failed",),
+             {"phase": "validation", "reason_code": pilot.PilotError.code}),
+            ("develop", self.needs_human_error(), ("needs_human",),
+             {"phase": "development", "reason_code": "unsafe_change",
+              "reason": pilot.NEEDS_HUMAN_REASONS["unsafe_change"]}),
+        ]
+        for stage, error, arguments, options in cases:
+            with self.subTest(stage=stage), patch.object(pilot, "record_agentopia_failure") as record:
+                self.assertEqual(pilot.record_stage_failure(stage, error), ())
+                record.assert_called_once_with(*arguments, **options)
+        # Stages without a state record, such as route and complete, write nothing.
+        with patch.object(pilot, "record_agentopia_failure") as record:
+            pilot.record_stage_failure("complete", pilot.PilotError("중단"))
+            record.assert_not_called()
+
+    def needs_human_error(self):
+        error = pilot.PilotError("사람 확인 필요")
+        error.code = "unsafe_change"
+        return error
+
+    def test_cancelled_run_is_recorded_as_stopped(self):
+        state = {"issue": "43", "request": {"developer": "codex"}}
+        cancelled = self.agentopia_record(state, "failed", reason_code=pilot.RUN_CANCELLED)
+        self.assertEqual(cancelled["status"], "failed")
+        self.assertEqual((cancelled["common"]["status"], cancelled["common"]["reasonCode"]),
+                         ("stopped", "run_cancelled"))
+        for job_status, reason_code in (("cancelled", pilot.RUN_CANCELLED), ("failure", None)):
+            with self.subTest(job_status=job_status), TemporaryDirectory() as folder, \
+                    patch.object(pilot, "STATE_FILE", Path(folder) / "state.json"), \
+                    patch.dict(os.environ, {"AI_JOB_STATUS": job_status}), \
+                    patch.object(pilot, "record_agentopia_failure") as record:
+                pilot.record_failure()
+                record.assert_called_once_with(reason_code=reason_code)
+        workflow = (Path(pilot.__file__).parents[1] / "workflows" / "ai-development.yml").read_text(encoding="utf-8")
+        self.assertIn("AI_JOB_STATUS: ${{ job.status }}", workflow)
+
     def test_agentopia_updates_one_comment_per_attempt_using_actions_token(self):
         state = {"issue": "43", "request": {"developer": "claude"}}
         env = {"AI_STATUS_TOKEN": "actions-test-token", "GH_TOKEN": "publisher-test-token", "GITHUB_RUN_ID": "1234"}
