@@ -10,6 +10,8 @@ import sys
 from zipfile import ZipFile
 
 VERSION = re.compile(r"[0-9]{8}_[0-9]{6}")
+RELEASE_TAG = re.compile(r"v[0-9]{8}_[0-9]{6}")
+RELEASE_AUTHOR = "github-actions[bot]"
 BUNDLE = Path("release-bundle")
 
 
@@ -201,24 +203,46 @@ def record_publication(sha, version):
     summary(f"Chrome 웹스토어 게시 기록 · `{sha}` · `{tag}` · Deployment `{deployment['id']}` · `production / success`")
 
 
+def release_name(version):
+    return f"🚀 deepNight {version}"
+
+
+def list_releases():
+    rows = gh("api", "--paginate", f"repos/{repo()}/releases?per_page=100",
+              "--jq", ".[] | {id, tag_name, name, draft, prerelease, author: .author.login}")
+    return [json.loads(row) for row in rows.splitlines()]
+
+
+def published(release):
+    return not release["draft"] and not release["prerelease"]
+
+
+def automation_release(release):
+    # Only a published Release that this workflow created itself may be cleaned up.
+    tag = release["tag_name"]
+    return bool(
+        RELEASE_TAG.fullmatch(tag)
+        and published(release)
+        and release.get("author") == RELEASE_AUTHOR
+        and release.get("name") == release_name(tag[1:])
+    )
+
+
 def update_release(sha, version, run_id):
     check(re.fullmatch(r"[0-9a-f]{40}", sha) and VERSION.fullmatch(version)
           and re.fullmatch(r"[0-9]+", run_id), "잘못된 GitHub Release 입력")
     prefix = f"repos/{repo()}"
     tag = f"v{version}"
     check(api(f"{prefix}/commits/{tag}")["sha"] == sha, f"{tag} 태그가 다른 커밋을 가리킵니다")
-    rows = gh("api", "--paginate", f"{prefix}/releases?per_page=100",
-              "--jq", ".[] | {id, tag_name, draft, prerelease}")
-    releases = [json.loads(row) for row in rows.splitlines()]
-    published = [release for release in releases if not release["draft"] and not release["prerelease"]]
+    releases = list_releases()
     latest = not any(
-        re.fullmatch(r"v[0-9]{8}_[0-9]{6}", release["tag_name"]) and release["tag_name"] > tag
-        for release in published
+        RELEASE_TAG.fullmatch(release["tag_name"]) and release["tag_name"] > tag
+        for release in releases if published(release)
     )
     existing = next((release for release in releases if release["tag_name"] == tag), None)
     if existing is None:
         release = post(
-            f"{prefix}/releases", tag_name=tag, name=f"🚀 deepNight {version}",
+            f"{prefix}/releases", tag_name=tag, name=release_name(version),
             body=(f"Chrome 웹스토어에 게시된 deepNight {version}입니다.\n\n"
                   f"[검증된 설치 ZIP 빌드](https://github.com/{repo()}/actions/runs/{run_id})"),
             make_latest="true" if latest else "false",
@@ -240,12 +264,58 @@ def update_release(sha, version, run_id):
             + (" · Latest" if latest else ""))
 
 
+def delete(path):
+    gh("api", "--method", "DELETE", path)
+
+
+def cleanup_releases(sha, version):
+    check(re.fullmatch(r"[0-9a-f]{40}", sha) and VERSION.fullmatch(version), "잘못된 Release 정리 입력")
+    prefix = f"repos/{repo()}"
+    tag = f"v{version}"
+    check(api(f"{prefix}/commits/{tag}")["sha"] == sha, f"{tag} 태그가 다른 커밋을 가리킵니다")
+    releases = list_releases()
+    check(any(release["tag_name"] == tag and published(release) for release in releases),
+          f"게시된 {tag} Release를 확인하지 못해 정리하지 않습니다")
+    automated = [release for release in releases if automation_release(release)]
+    # Fixed-width KST versions sort in request order, so the highest tag is the one to keep.
+    newest = max(release["tag_name"] for release in automated) if automated else None
+    # A run never touches anything newer than its own version.
+    targets = sorted(
+        (release for release in automated if release["tag_name"] <= tag and release["tag_name"] != newest),
+        key=lambda release: release["tag_name"],
+    )
+    removed = []
+    failed = []
+    for release in targets:
+        name = release["tag_name"]
+        try:
+            delete(f"{prefix}/releases/{release['id']}")
+        except subprocess.CalledProcessError:
+            failed.append(f"Release {name}")
+            continue
+        try:
+            delete(f"{prefix}/git/refs/tags/{name}")
+        except subprocess.CalledProcessError:
+            failed.append(f"Tag {name}")
+            continue
+        removed.append(name)
+    if removed:
+        summary("정리한 Release와 Tag · " + ", ".join(f"`{name}`" for name in removed))
+    if tag in removed:
+        summary(f"더 최신 Release `{newest}`가 있어 `{tag}`의 Release와 Tag는 남기지 않았습니다. "
+                "Deployment 기록은 유지됩니다.")
+    if failed:
+        message = "게시 기록은 유지했지만 다음 항목을 정리하지 못했습니다: " + ", ".join(failed)
+        summary(message + ". 워크플로를 다시 실행하거나 남은 항목을 직접 삭제하세요.")
+        raise ValueError(message)
+
+
 if __name__ == "__main__":
     try:
         command, *args = sys.argv[1:]
         commands = {"version": build_version, "bundle": build_bundle, "select": select_candidate,
                     "verify": read_bundle, "record-publication": record_publication,
-                    "update-release": update_release}
+                    "update-release": update_release, "cleanup-releases": cleanup_releases}
         commands[command](*args)
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:
         if type(error) is ValueError:

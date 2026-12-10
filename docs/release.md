@@ -27,8 +27,11 @@ gh api --method PUT repos/han41858/deep-night/rulesets/28919192 \
 - 릴리스 PR은 아티팩트 출처, 성공한 `dev` 실행, 커밋과 소스 트리를 확인하고, 후보 ZIP 구조와 SHA-256을 검증합니다. `main` 머지 후에는 릴리스 후보 출처와 소스 트리를 다시 확인합니다.
 - 머지 후 PR에 연결한 **개발 설치 ZIP** 실행에서 검증한 ZIP을 내려받습니다. 업로드 전에 내려받은 ZIP의 SHA-256을 실행 요약에 표시된 값과 대조합니다. [Chrome 웹스토어 개발자 대시보드](https://chrome.google.com/webstore/devconsole)의 deepNight 항목에 업로드하고 심사에 제출합니다.
 - 웹스토어 게시가 완료되면 GitHub **Actions → Chrome 웹스토어 게시 완료 기록 → Run workflow**에서 기본 브랜치를 선택하고, 해당 릴리스 PR의 `main` 머지 커밋 SHA를 입력합니다. 워크플로는 PR에 연결한 ZIP의 버전으로 `v<버전>` 태그와 `production` 배포 성공을 기록합니다. GitHub Release도 게시하고 가장 높은 게시 버전을 Latest로 표시합니다. 다시 실행하면 같은 태그·배포·Release를 재사용하며, 과거 버전을 실행해도 최신 버전이 바뀌지 않습니다. 실행 요약에서 태그, Deployment ID 및 Release 링크를 확인할 수 있습니다.
+- Release 게시에 성공하면 워크플로가 만든 이전 Release와 그 태그를 삭제해 가장 높은 버전 1개만 남깁니다. 정리 대상은 태그가 `v<버전>` 형식이고 제목이 `🚀 deepNight <버전>`이며 `github-actions[bot]`이 게시한 Release와 그 태그입니다. 직접 만든 Release와 태그, 원작(nightTab)의 태그, Release가 없는 태그, 초안·사전 릴리스는 삭제하지 않습니다. `production` Deployment 기록은 삭제하지 않습니다.
+- 버전 순서로 최신을 판정하므로 과거 버전을 실행해도 자신보다 높은 버전의 Release와 태그는 삭제하지 않습니다. 더 높은 버전의 자동 Release가 있으면 방금 기록한 과거 버전의 Release와 태그를 삭제하고 Deployment 기록만 남깁니다.
+- 정리에 실패하면 **이전 Release와 Tag 정리** 단계가 실패로 표시되고 남은 항목이 실행 요약에 표시됩니다. 태그·배포·Release 기록은 유지되므로 워크플로를 다시 실행하거나 남은 항목을 직접 삭제합니다. Release만 삭제되고 남은 태그는 다시 실행해도 정리되지 않으므로 직접 삭제합니다.
 - 게시 기록 워크플로는 빌드 생성 후 90일 보존 기간 내에 실행합니다. 아티팩트가 만료되거나 삭제되면 원본 ZIP 버전을 확인할 수 없어 기록에 실패합니다.
-- GitHub에도 설치 ZIP을 공개하려면 워크플로가 게시한 Release에 검증한 ZIP을 첨부합니다. 새 Release의 노트에는 검증된 빌드 링크가 포함됩니다.
+- GitHub에도 설치 ZIP을 공개하려면 워크플로가 게시한 Release에 검증한 ZIP을 첨부합니다. 새 Release의 노트에는 검증된 빌드 링크가 포함됩니다. 첨부한 ZIP은 다음 버전을 게시하면 Release와 함께 삭제됩니다.
 
 ## 검증 실패 시
 
