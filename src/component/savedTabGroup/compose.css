@@ -55,21 +55,17 @@
 }
 
 :is(.compose-tab-dragging, .compose-tab-drop-target) {
+  position: relative;
   border-radius: calc(var(--theme-radius) * 0.01em);
 }
 
-.compose-tab-dragging {
-  background-color: hsl(var(--theme-primary-text-020), 0.16);
-}
-
 .compose-tab-drop-target {
-  position: relative;
   outline: 1px dashed hsl(var(--theme-primary-text-020));
   outline-offset: -1px;
 }
 
 /* A fieldset's own background starts halfway down its legend. */
-.compose-tab-drop-target::before {
+:is(.compose-tab-dragging, .compose-tab-drop-target)::before {
   content: '';
   position: absolute;
   inset: 0;
