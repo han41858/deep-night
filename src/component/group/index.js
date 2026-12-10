@@ -21,6 +21,7 @@ import { applyCSSState } from '../../utility/applyCSSState';
 
 import Sortable from 'sortablejs';
 
+import { canMoveGroupToSlot } from './reorder.mjs';
 import './index.css';
 
 const group = {};
@@ -270,11 +271,34 @@ group.sort = {
       return;
     }
 
-    group.sort.sortable = Sortable.create(bookmark.element.group, {
+    const list = bookmark.element.group;
+    let slotMidpoints = [];
+
+    group.sort.sortable = Sortable.create(list, {
       handle: '.group-control-sort',
       ghostClass: 'group-sort-placeholder',
-      animation: 500,
-      easing: 'cubic-bezier(0.8, 0.8, 0.4, 1.4)',
+      dragClass: 'group-sort-dragging',
+      animation: 180,
+      easing: 'ease-out',
+      onStart: ({ item }) => {
+        const listTop = list.getBoundingClientRect().top;
+        slotMidpoints = Array.from(list.children)
+          .filter(row => row !== item)
+          .map(row => {
+            const { top, height } = row.getBoundingClientRect();
+            return top - listTop + height / 2;
+          });
+      },
+      onMove: ({ dragged, related, willInsertAfter }, pointer) => {
+        const groups = Array.from(list.children);
+        const current = groups.indexOf(dragged);
+        const target = groups.indexOf(related);
+        if (target < 0 || target === current) return false;
+
+        const destination = target - Number(current < target) + Number(willInsertAfter);
+        const y = pointer.clientY - list.getBoundingClientRect().top;
+        return canMoveGroupToSlot(slotMidpoints, current, destination, y);
+      },
       onEnd: (event) => {
 
         if (event.oldIndex === event.newIndex) {
