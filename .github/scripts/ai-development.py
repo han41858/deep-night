@@ -779,9 +779,60 @@ STATUS_TEXT = {
     "needs_human": "유지보수자 확인 필요",
     "failed": "실행 실패 또는 취소",
 }
+# Project status -> (recommended status, default phase) of the shared state record.
+COMMON_STATUS = {
+    "developing": ("developing", "development"),
+    "revising": ("developing", "development"),
+    "queued": ("developing", "validation"),
+    "reviewing": ("reviewing", "review"),
+    "waiting_ci": ("waiting_ci", "ci"),
+    "needs_human": ("needs_human", None),
+    "failed": ("failed", None),
+}
+STAGE_PHASE = {
+    "prepare": "preflight",
+    "develop": "development",
+    "validate": "validation",
+    "review": "review",
+    "repair-review": "revision",
+    "publish": "publication",
+}
+# Used when a run fails or is cancelled without a structured reason code.
+UNSPECIFIED_FAILURE = "run_failed_or_cancelled"
 
 
-def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=None, diagnostics=()):
+def common_record(state, status, run_id, attempt, *, pull_number=None, head=None, phase=None,
+                  reason_code=None, reason=None):
+    developer = state["request"]["developer"]
+    common_status, default_phase = COMMON_STATUS[status]
+    common = {
+        "version": 1,
+        "issue": int(state["issue"]),
+        "status": common_status,
+        "runId": run_id,
+        "attempt": attempt,
+        "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    # Conditional fields are written only once their value is known.
+    if pull_number is not None:
+        common["pullNumber"] = pull_number
+    if re.fullmatch(r"[0-9a-f]{40}", str(state.get("sha", ""))):
+        common["base"] = state["sha"]
+    if re.fullmatch(r"[0-9a-f]{40}", str(head or "")):
+        common["head"] = head
+    if phase or default_phase:
+        common["phase"] = phase or default_phase
+    common["developer"] = developer
+    common["reviewer"] = "claude" if developer == "codex" else "codex"
+    if common_status in {"needs_human", "failed"}:
+        common["reasonCode"] = reason_code or UNSPECIFIED_FAILURE
+        if reason:
+            common["reason"] = reason
+    return common
+
+
+def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=None, diagnostics=(),
+                      phase=None, reason_code=None, reason=None):
     developer = state["request"]["developer"]
     reviewer = "claude" if developer == "codex" else "codex"
     record = {"issue": int(state["issue"]), "runId": run_id, "attempt": attempt,
@@ -790,6 +841,8 @@ def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=
         record.update(pullNumber=pull_number, head=head)
         if status == "waiting_ci" and state.get("sha") and state.get("issue_hash"):
             record.update(base=state["sha"], issueHash=state["issue_hash"])
+    record["common"] = common_record(state, status, run_id, attempt, pull_number=pull_number, head=head,
+                                     phase=phase, reason_code=reason_code, reason=reason)
     marker = b64encode(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode()).decode()
     repo = repository()
     link = attempt_url(repo, run_id, attempt)
@@ -807,7 +860,8 @@ def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=
     return "\n".join([*lines, "", f"<!-- deep-night-ai-state:{marker} -->"])
 
 
-def record_agentopia(state, status, *, pull_number=None, head=None, diagnostics=()):
+def record_agentopia(state, status, *, pull_number=None, head=None, diagnostics=(),
+                     phase=None, reason_code=None, reason=None):
     token = os.environ.get("AI_STATUS_TOKEN")
     if not token:
         return
@@ -816,7 +870,7 @@ def record_agentopia(state, status, *, pull_number=None, head=None, diagnostics=
         previous = state.get("agentopia", {})
         comment = previous.get("comment") if previous.get("attempt") == [run_id, attempt] else None
         body = agentopia_comment(state, status, run_id, attempt, pull_number=pull_number, head=head,
-                                 diagnostics=diagnostics)
+                                 diagnostics=diagnostics, phase=phase, reason_code=reason_code, reason=reason)
         issues = f"repos/{repository()}/issues"
         endpoint = f"{issues}/comments/{comment}" if comment else f"{issues}/{state['issue']}/comments"
         env = {**os.environ, "GH_TOKEN": token}
@@ -837,12 +891,13 @@ def record_agentopia(state, status, *, pull_number=None, head=None, diagnostics=
         model_diagnostic(f"Agentopia 상태 댓글 갱신 실패: {detail}")
 
 
-def record_agentopia_failure(terminal="failed", *, diagnostics=()):
+def record_agentopia_failure(terminal="failed", *, diagnostics=(), phase=None, reason_code=None, reason=None):
     if not os.environ.get("AI_STATUS_TOKEN") or not STATE_FILE.exists():
         return
     state = load_state()
     if state.get("agentopia", {}).get("status") not in {"waiting_ci", "needs_human", "failed"}:
-        record_agentopia(state, terminal, diagnostics=diagnostics)
+        record_agentopia(state, terminal, diagnostics=diagnostics, phase=phase, reason_code=reason_code,
+                         reason=reason)
 
 
 def model_diagnostic(message):
@@ -1523,7 +1578,7 @@ def repair_review():
     state.pop("pending_repair")
     state.pop("validated")
     save_state(state)
-    record_agentopia(state, "revising")
+    record_agentopia(state, "revising", phase="revision")
 
     # Keep the correction within the files already changed by the first candidate.
     files = {path: (WORK / path).read_bytes().decode("utf-8") for path in state["edits"]}
@@ -1617,7 +1672,7 @@ def review():
     state["review_count"] = len(findings)
     save_state(state)
     summary(f"- 독립 리뷰 통과. 비차단 의견 {len(findings)}건.")
-    record_agentopia(state, "queued")
+    record_agentopia(state, "queued", phase="publication")
 
 
 def publishing_author(account):
@@ -2001,11 +2056,13 @@ if __name__ == "__main__":
     except PilotError as error:
         if isinstance(error, ReviewError):
             diagnostics = error.diagnostic_lines()
-            record_agentopia_failure(error.terminal, diagnostics=diagnostics)
+            record_agentopia_failure(error.terminal, diagnostics=diagnostics, phase=STAGE_PHASE.get(sys.argv[1]),
+                                     reason_code=error.code, reason=str(error))
             for line in diagnostics[1:]:
                 summary(f"- {line}")
         elif error.code in NEEDS_HUMAN_REASONS:
-            record_agentopia_failure("needs_human")
+            record_agentopia_failure("needs_human", phase=STAGE_PHASE.get(sys.argv[1]), reason_code=error.code,
+                                     reason=NEEDS_HUMAN_REASONS[error.code])
         stage = sys.argv[1]
         retry = "재실행 가능" if error.retryable else "원인 확인 후 재실행"
         if stage == "develop" and error.code == "model_output_limit":

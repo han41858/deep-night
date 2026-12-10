@@ -139,13 +139,102 @@ class PilotTests(unittest.TestCase):
             self.assertTrue(marker.endswith(" -->"))
             return json.loads(b64decode(marker.removeprefix("<!-- deep-night-ai-state:").removesuffix(" -->")))
 
-        self.assertEqual(record(body), {
+        published = record(body)
+        published.pop("common")
+        self.assertEqual(published, {
             "issue": 43, "runId": 1234, "attempt": 2, "status": "waiting_ci",
             "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40
         })
         self.assertIn("/actions/runs/1234/attempts/2", body)
         self.assertNotIn("pullNumber", record(local_review))
         self.assertNotIn("reviewInProgress", record(local_review))
+
+    def agentopia_record(self, state, status, **options):
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"):
+            body = pilot.agentopia_comment(state, status, 1234, 2, **options)
+        markers = pilot.re.findall(r"^<!-- deep-night-ai-state:([A-Za-z0-9+/=]+) -->$", body, pilot.re.M)
+        self.assertEqual(len(markers), 1)
+        return json.loads(b64decode(markers[0], validate=True))
+
+    def test_agentopia_marker_adds_common_fields_and_keeps_engine_fields(self):
+        state = {"issue": "43", "sha": "b" * 40, "issue_hash": "c" * 64, "request": {"developer": "codex"}}
+        utc = datetime(2026, 12, 10, 11, 0, 7, 123456, tzinfo=timezone.utc)
+        with patch.object(pilot, "datetime") as clock:
+            clock.now.return_value = utc
+            record = self.agentopia_record(state, "waiting_ci", pull_number=50, head="a" * 40)
+        common = record.pop("common")
+        self.assertEqual(record, {
+            "issue": 43, "runId": 1234, "attempt": 2, "status": "waiting_ci",
+            "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40,
+            "base": "b" * 40, "issueHash": "c" * 64
+        })
+        self.assertEqual(common, {
+            "version": 1, "issue": 43, "status": "waiting_ci", "runId": 1234, "attempt": 2,
+            "updatedAt": "2026-12-10T11:00:07Z", "pullNumber": 50, "base": "b" * 40, "head": "a" * 40,
+            "phase": "ci", "developer": "codex", "reviewer": "claude"
+        })
+
+    def test_agentopia_common_maps_project_statuses_and_phases(self):
+        state = {"issue": "43", "sha": "b" * 40, "request": {"developer": "claude"}}
+        cases = [
+            ("developing", {}, "developing", "development"),
+            ("revising", {}, "developing", "development"),
+            ("revising", {"phase": "revision"}, "developing", "revision"),
+            ("queued", {}, "developing", "validation"),
+            ("queued", {"phase": "publication"}, "developing", "publication"),
+            ("reviewing", {}, "reviewing", "review"),
+            ("waiting_ci", {"pull_number": 50, "head": "a" * 40}, "waiting_ci", "ci"),
+            ("needs_human", {"phase": "review", "reason_code": "review_blocked"}, "needs_human", "review"),
+            ("failed", {}, "failed", None),
+        ]
+        self.assertEqual({case[0] for case in cases}, set(pilot.STATUS_TEXT))
+        for status, options, expected, phase in cases:
+            with self.subTest(status=status, options=options):
+                record = self.agentopia_record(state, status, **options)
+                common = record["common"]
+                self.assertEqual(record["status"], status)
+                self.assertEqual(common["status"], expected)
+                self.assertEqual(common.get("phase"), phase)
+                self.assertEqual("phase" in common, phase is not None)
+                for key in ("version", "issue", "runId", "attempt"):
+                    self.assertIs(type(common[key]), int)
+                    self.assertGreater(common[key], 0)
+                self.assertRegex(common["updatedAt"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+                for key in ("status", "phase", "reasonCode"):
+                    if key in common:
+                        self.assertRegex(common[key], r"^[a-z_]+$")
+                self.assertEqual((common["developer"], common["reviewer"]), ("claude", "codex"))
+                self.assertEqual("reasonCode" in common, expected in {"needs_human", "failed"})
+        for phase in pilot.STAGE_PHASE.values():
+            self.assertRegex(phase, r"^[a-z_]+$")
+
+    def test_agentopia_common_omits_unknown_conditional_fields(self):
+        state = {"issue": "43", "request": {"developer": "codex"}}
+        common = self.agentopia_record(state, "reviewing")["common"]
+        self.assertEqual(set(common), {"version", "issue", "status", "runId", "attempt", "updatedAt",
+                                       "phase", "developer", "reviewer"})
+        failed = self.agentopia_record({**state, "sha": "base"}, "failed")["common"]
+        self.assertEqual(failed["reasonCode"], pilot.UNSPECIFIED_FAILURE)
+        for key in ("pullNumber", "base", "head", "phase", "model", "reason", "resumable"):
+            self.assertNotIn(key, failed)
+        stopped = self.agentopia_record(state, "needs_human", phase="development",
+                                        reason_code="unsafe_change",
+                                        reason=pilot.NEEDS_HUMAN_REASONS["unsafe_change"])["common"]
+        self.assertEqual(stopped["reasonCode"], "unsafe_change")
+        self.assertEqual(stopped["reason"], pilot.NEEDS_HUMAN_REASONS["unsafe_change"])
+        for record in (common, failed, stopped):
+            self.assertTrue(all(value is not None and value != "" for value in record.values()))
+
+    def test_agentopia_failure_passes_reason_and_phase_to_the_record(self):
+        state = {"issue": "43", "request": {"developer": "codex"}, "agentopia": {"status": "reviewing"}}
+        with TemporaryDirectory() as folder, patch.object(pilot, "STATE_FILE", Path(folder) / "state.json"), \
+                patch.dict(os.environ, {"AI_STATUS_TOKEN": "actions-test-token"}), \
+                patch.object(pilot, "record_agentopia") as record:
+            pilot.save_state(state)
+            pilot.record_agentopia_failure("needs_human", phase="review", reason_code="review_blocked",
+                                           reason="사유")
+            record.assert_called_once_with(state, "needs_human", diagnostics=(), phase="review",
+                                           reason_code="review_blocked", reason="사유")
 
     def test_agentopia_updates_one_comment_per_attempt_using_actions_token(self):
         state = {"issue": "43", "request": {"developer": "claude"}}
@@ -853,6 +942,31 @@ class PilotTests(unittest.TestCase):
                 self.assertEqual(pilot.completion_proof(90, moved, True), recorded)
                 with self.assertRaises(pilot.Waiting):
                     pilot.completion_proof(90, {"number": 92, "head": {"sha": "d" * 40}}, True)
+
+    def test_completion_reads_markers_with_and_without_common(self):
+        pr = {"number": 91, "head": {"sha": "a" * 40}}
+        legacy = {"issue": 90, "runId": 1234, "attempt": 2, "status": "waiting_ci",
+                  "developer": "codex", "reviewer": "claude", "pullNumber": 91, "head": "a" * 40,
+                  "base": "b" * 40, "issueHash": "c" * 64}
+        state = {"issue": "90", "sha": "b" * 40, "issue_hash": "c" * 64, "request": {"developer": "codex"}}
+        with patch.object(pilot, "repository", return_value="owner/repo"):
+            current = pilot.agentopia_comment(state, "waiting_ci", 1234, 2, pull_number=91, head="a" * 40)
+            old = "<!-- deep-night-ai-state:" + pilot.b64encode(
+                json.dumps(legacy, separators=(",", ":")).encode()).decode() + " -->"
+            for name, body in (("legacy", old), ("common", current)):
+                with self.subTest(marker=name), patch.object(pilot, "paginated", return_value=[{
+                    "user": {"id": pilot.ACTIONS_BOT_ID}, "body": body
+                }]):
+                    proof = pilot.completion_proof(90, pr)
+                    self.assertEqual("common" in proof, name == "common")
+                    proof.pop("common", None)
+                    self.assertEqual(proof, legacy)
+            # Completion reads the engine fields; a common object alone is not a proof.
+            only_common = pilot.agentopia_comment(state, "reviewing", 1234, 2)
+            with patch.object(pilot, "paginated", return_value=[{
+                "user": {"id": pilot.ACTIONS_BOT_ID}, "body": only_common
+            }]), self.assertRaises(pilot.Waiting):
+                pilot.completion_proof(90, pr)
 
     def test_synced_head_is_accepted_only_when_it_adds_dev_to_the_reviewed_commit(self):
         reviewed, head, dev = "a" * 40, "b" * 40, "c" * 40
