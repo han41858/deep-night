@@ -16,6 +16,8 @@ deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome �
 
 - 제품 릴리스 버전은 KST 기준 `YYYYMMdd_HHmmss`로 지정하고 manifest의 `version_name`과 ZIP 파일명에 사용합니다. Chrome 업데이트용 `version`은 같은 시각을 `YYYY.MMDD.HHmm.ss`의 정수 네 부분으로 변환합니다(선행 0 제거). 릴리스 단위로 고정하여 재빌드 시 변경되지 않도록 합니다. 데이터 스키마 버전과 npm 내부 버전은 별도로 관리하며 릴리스마다 변경하지 않습니다.
 
+- `workflow_run` 대상, 필수 검사, Ruleset, 스크립트, 문서가 참조하는 이름과 ID는 [연동 식별자 목록](docs/automation-identifiers.md) 한 곳에 둡니다. 값이나 참조 위치를 바꾸면 목록을 함께 갱신하고 `.github/scripts/test_identifiers.py`로 일치를 확인합니다.
+
 ## 계승 코드와 데이터 호환성
 
 - nightTab 기반 버전은 `version.upstream`에 기록하고 앱 정보와 README에 표시합니다. 실제 기반이 바뀔 때 갱신합니다.
