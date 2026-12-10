@@ -17,7 +17,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 REPOSITORY_ID = "1483678334"
-BASE = os.environ.get("AI_BASE_BRANCH", "main")
+BASE = os.environ.get("AI_BASE_BRANCH", "")
 DEVELOP = "ai:develop"
 CLAUDE_DEVELOP = "ai:develop:claude"
 SEQUENTIAL = "ai:sequential"
@@ -59,6 +59,10 @@ STATE_FILE = STATE / "state.json"
 class PilotError(Exception):
     code = "policy_or_configuration"
     retryable = False
+
+
+class BaseBranchError(PilotError):
+    code = "ai_base_branch_missing"
 
 
 class ModelAPIError(PilotError):
@@ -111,6 +115,13 @@ class ReviewError(PilotError):
         if self.retryable:
             return "응답 형식 오류 · 재실행 가능"
         return "리뷰 입력 한도 확인 필요"
+
+
+def require_base():
+    # The base branch decides where candidates are compared, published and merged.
+    # A missing value must stop the run instead of silently targeting another branch.
+    if not BASE.strip():
+        raise BaseBranchError("AI_BASE_BRANCH가 비어 있습니다. 워크플로가 기준 브랜치를 전달하는지 확인하세요.")
 
 
 def repository():
@@ -1991,6 +2002,7 @@ if __name__ == "__main__":
               "review": review, "repair-review": repair_review, "publish": publish, "record-failure": record_failure,
               "complete": complete_issue}
     try:
+        require_base()
         stages[sys.argv[1]]()
     except Waiting as error:
         result_summary("대기", sys.argv[1], reason=str(error))
@@ -2017,7 +2029,7 @@ if __name__ == "__main__":
         result = "유지보수자 확인 필요" if (error.code in NEEDS_HUMAN_REASONS
                                                or isinstance(error, ReviewError) and error.terminal == "needs_human") else "실패"
         result_summary(result, stage, reason=f"{error.code} · {error}", action=retry)
-        if stage == "prepare" or isinstance(error, (PublishingTokenError, ModelResultError)):
+        if stage == "prepare" or isinstance(error, (BaseBranchError, PublishingTokenError, ModelResultError)):
             # Escape annotation syntax. Messages may reference approved Issue paths;
             # raw command output and credentials are never included here.
             message = str(error).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
