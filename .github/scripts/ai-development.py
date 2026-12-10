@@ -17,7 +17,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 REPOSITORY_ID = "1483678334"
-BASE = os.environ.get("AI_BASE_BRANCH", "main")
+BASE = os.environ.get("AI_BASE_BRANCH", "")
 DEVELOP = "ai:develop"
 CLAUDE_DEVELOP = "ai:develop:claude"
 SEQUENTIAL = "ai:sequential"
@@ -25,6 +25,8 @@ STOP = "ai:stop"
 PREVIEW = "preview"
 MANUAL_MERGE = "ai:manual-merge"
 SYNC_LIMIT = 2
+# Seconds after which a completion run starts no further PR; the job itself stops at 10 minutes.
+COMPLETION_BUDGET = 420
 CI_WORKFLOW_ID = 441101019
 ACTIONS_BOT_ID = 41898282
 MAX_SOURCE = 24_000
@@ -59,6 +61,10 @@ STATE_FILE = STATE / "state.json"
 class PilotError(Exception):
     code = "policy_or_configuration"
     retryable = False
+
+
+class BaseBranchError(PilotError):
+    code = "ai_base_branch_missing"
 
 
 class ModelAPIError(PilotError):
@@ -111,6 +117,13 @@ class ReviewError(PilotError):
         if self.retryable:
             return "응답 형식 오류 · 재실행 가능"
         return "리뷰 입력 한도 확인 필요"
+
+
+def require_base():
+    # The base branch decides where candidates are compared, published and merged.
+    # A missing value must stop the run instead of silently targeting another branch.
+    if not BASE.strip():
+        raise BaseBranchError("AI_BASE_BRANCH가 비어 있습니다. 워크플로가 기준 브랜치를 전달하는지 확인하세요.")
 
 
 def repository():
@@ -1923,21 +1936,16 @@ def completion_commit_message(issue, title, number, commit, developer):
     return title[:72 - len(suffix)].rstrip() + suffix, body
 
 
-def complete_issue():
+def require_no_change_request(pr_path):
+    reviews = paginated(f"{pr_path}/reviews?per_page=100")
+    decisions = {review["user"]["id"]: review["state"] for review in reviews
+                 if review.get("user") and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}}
+    if "CHANGES_REQUESTED" in decisions.values():
+        raise Waiting("현재 PR에 변경 요청 리뷰가 남아 있습니다.")
+
+
+def complete_issue(number, event_head=None, previewed=False):
     repo = repository()
-    if BASE != "dev" or os.environ.get("GITHUB_REF") != "refs/heads/dev":
-        raise Waiting("자동 머지는 기본 브랜치 dev에서만 실행합니다.")
-    check_publishing_token(os.environ.get("GH_TOKEN", "").strip())
-    event = os.environ["GITHUB_EVENT_NAME"]
-    payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-    candidate = completion_candidate(event, payload)
-    if not candidate:
-        return
-    number, event_head = candidate
-    # completion_candidate already limits manual runs to maintainers, so their confirmation replaces the label removal.
-    # A re-run would reuse an old confirmation for whatever the PR has become since, so only a first attempt counts.
-    previewed = (event == "workflow_dispatch" and os.environ.get("PREVIEW_CONFIRMED") == "true"
-                 and os.environ.get("GITHUB_RUN_ATTEMPT") == "1")
     pr_path = f"repos/{repo}/pulls/{number}"
     pr = api(pr_path)
     branch = re.fullmatch(r"ai/issue-([1-9][0-9]{0,8})", pr["head"]["ref"])
@@ -1950,6 +1958,9 @@ def complete_issue():
     item = issue_metadata(issue)
     if item["state"] == "closed" and item.get("state_reason") == "completed" and pr["merged"]:
         return
+    if item["state"] != "open" and not pr["merged"]:
+        # Retrying cannot change this, so it must not fail every later run that sweeps the open PR.
+        raise Waiting("이슈가 닫혀 있어 자동 완료하지 않습니다. 이슈를 다시 열거나 PR을 닫아 주세요.")
     if not pr["merged"]:
         require_auto_merge(item)
     completion_approval(issue, item)
@@ -1959,6 +1970,9 @@ def complete_issue():
         # The review covered the candidate on its original base; the head that merged dev needs its own record.
         synced = synced_base(proof["head"], head)
         if not pr["merged"] and base_enforced() and current_base() != synced:
+            # A held PR must not receive another dev merge just because an unrelated PR moved dev.
+            completion_preview(issue, item, previewed, pr["created_at"])
+            require_no_change_request(pr_path)
             sync_with_base(pr_path, head)
         raise Waiting("dev를 반영한 새 HEAD의 독립 리뷰 기록을 기다립니다.")
     request = issue_body(issue)
@@ -1982,14 +1996,11 @@ def complete_issue():
             raise Waiting("게시 기록과 후보 커밋의 기준이 일치하지 않습니다.")
         if not base_enforced():
             raise Waiting("dev 룰셋의 필수 검사에 최신 기준 요구가 꺼져 있습니다. 설정을 켠 뒤 다시 실행해 주세요.")
+        # Checked before any dev merge is pushed to the branch, so a blocked PR keeps its reviewed head.
+        require_no_change_request(pr_path)
         if current_base() != base:
             sync_with_base(pr_path, head)
         wait_for_mergeability(pr_path, pr, head)
-        reviews = paginated(f"{pr_path}/reviews?per_page=100")
-        decisions = {review["user"]["id"]: review["state"] for review in reviews
-                     if review.get("user") and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}}
-        if "CHANGES_REQUESTED" in decisions.values():
-            raise Waiting("현재 PR에 변경 요청 리뷰가 남아 있습니다.")
         latest = issue_metadata(issue)
         require_auto_merge(latest)
         completion_approval(issue, latest)
@@ -2045,6 +2056,70 @@ def record_stage_failure(stage, error):
     return ()
 
 
+def completion_targets(skip=None):
+    """Open pilot PRs read from the repository, so an event dropped from the single pending slot loses nothing."""
+    pulls = paginated(f"repos/{repository()}/pulls?state=open&base={BASE}&per_page=100")
+    return sorted(pr["number"] for pr in pulls
+                  if re.fullmatch(r"ai/issue-[1-9][0-9]{0,8}", pr["head"]["ref"]) and pr["base"]["ref"] == BASE
+                  and str((pr["head"].get("repo") or {}).get("id")) == REPOSITORY_ID
+                  and not pr["draft"] and pr["number"] != skip)
+
+
+def completion_notice(level, title, message):
+    message = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::{level} title={title}::{message}", flush=True)
+
+
+def complete_issues():
+    repository()
+    if BASE != "dev" or os.environ.get("GITHUB_REF") != "refs/heads/dev":
+        raise Waiting("자동 머지는 기본 브랜치 dev에서만 실행합니다.")
+    check_publishing_token(os.environ.get("GH_TOKEN", "").strip())
+    started = time.monotonic()
+    event = os.environ["GITHUB_EVENT_NAME"]
+    payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    candidate = completion_candidate(event, payload)
+    # completion_candidate already limits manual runs to maintainers, so their confirmation replaces the label removal.
+    # A re-run would reuse an old confirmation for whatever the PR has become since, so only a first attempt counts.
+    previewed = (event == "workflow_dispatch" and os.environ.get("PREVIEW_CONFIRMED") == "true"
+                 and os.environ.get("GITHUB_RUN_ATTEMPT") == "1")
+    failed = []
+
+    def attempt(number, *event_only):
+        # One PR that waits or fails must not keep the others from being checked.
+        try:
+            complete_issue(number, *event_only)
+        except Waiting as error:
+            result_summary("대기", "complete", reason=str(error), state={}, pull_number=number)
+            completion_notice("notice", "자동 완료 대기", f"PR #{number}: {error}")
+        except PilotError as error:
+            failed.append(number)
+            result_summary("실패", "complete", reason=f"{error.code} · {error}", action="원인 확인 후 재실행",
+                           state={}, pull_number=number)
+            completion_notice("error", "자동 완료 실패", f"PR #{number}: {error}")
+        except (KeyError, IndexError, TypeError, AttributeError, OSError, ValueError,
+                subprocess.CalledProcessError):
+            failed.append(number)
+            result_summary("실패", "complete", reason="설정 또는 명령 실행 실패", action="실행 로그에서 실패 단계 확인",
+                           state={}, pull_number=number)
+            completion_notice("error", "자동 완료 실패", f"PR #{number}: command_or_config")
+
+    if candidate:
+        # The event's head and the maintainer's preview confirmation belong to this PR alone.
+        attempt(candidate[0], candidate[1], previewed)
+    # A failed listing ends the run through the stage error handling, after the event's PR was reported above.
+    remaining = completion_targets(candidate[0] if candidate else None)
+    while remaining and time.monotonic() - started < COMPLETION_BUDGET:
+        attempt(remaining.pop(0))
+    problems = []
+    if failed:
+        problems.append("완료 처리 실패: " + ", ".join(f"PR #{number}" for number in failed))
+    if remaining:
+        problems.append("시간 상한으로 확인하지 못함: " + ", ".join(f"PR #{number}" for number in remaining))
+    if problems:
+        raise PilotError(" / ".join(problems) + ". PR별 실행 주석을 확인한 뒤 PR 번호로 다시 실행해 주세요.")
+
+
 def record_failure():
     # Stage errors are already recorded with their reason; this covers cancellation and crashes.
     cancelled = os.environ.get("AI_JOB_STATUS") == "cancelled"
@@ -2066,8 +2141,9 @@ if __name__ == "__main__":
     stages = {"route": route, "prepare": prepare, "check-model-settings": check_model_settings,
               "develop": develop, "validate": validate,
               "review": review, "repair-review": repair_review, "publish": publish, "record-failure": record_failure,
-              "complete": complete_issue}
+              "complete": complete_issues}
     try:
+        require_base()
         stages[sys.argv[1]]()
     except Waiting as error:
         result_summary("대기", sys.argv[1], reason=str(error))
@@ -2090,7 +2166,7 @@ if __name__ == "__main__":
         result = "유지보수자 확인 필요" if (error.code in NEEDS_HUMAN_REASONS
                                                or isinstance(error, ReviewError) and error.terminal == "needs_human") else "실패"
         result_summary(result, stage, reason=f"{error.code} · {error}", action=retry)
-        if stage == "prepare" or isinstance(error, (PublishingTokenError, ModelResultError)):
+        if stage == "prepare" or isinstance(error, (BaseBranchError, PublishingTokenError, ModelResultError)):
             # Escape annotation syntax. Messages may reference approved Issue paths;
             # raw command output and credentials are never included here.
             message = str(error).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
