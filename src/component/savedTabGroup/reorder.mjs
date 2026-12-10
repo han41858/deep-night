@@ -1,4 +1,4 @@
-import { canMoveToReorderSlot } from '../../utility/reorderSlot.mjs';
+import { getReorderSlot } from '../../utility/reorderSlot.mjs';
 
 const rowAnimations = new WeakMap();
 
@@ -21,20 +21,19 @@ function prefersReducedMotion(rows) {
 
 export function createTabRowDragPreview(rows) {
   let items;
-  let midpoints;
+  let slotTops;
   let destination;
-  let centerOffset;
+  let grabOffset;
 
   return (phase, from, event) => {
     if (phase === 'start') {
       rows.classList.add('compose-tab-rows-dragging');
       items = Array.from(rows.children);
-      // Layout offsets ignore animation transforms. Keep the original slot boundaries
-      // for the whole drag, even after the rows visually change places.
-      midpoints = items.filter((_, index) => index !== from)
-        .map(row => row.offsetTop + row.offsetHeight / 2);
-      const source = items[from];
-      centerOffset = source.getBoundingClientRect().top + source.offsetHeight / 2 - event.clientY;
+      // Align row headers so a tall split pair can move above a shorter row
+      // without requiring the pointer to leave the list. Layout offsets stay
+      // fixed for the whole drag, even while the preview animates.
+      slotTops = items.filter((_, index) => index !== from).map(row => row.offsetTop);
+      grabOffset = event.clientY - items[from].getBoundingClientRect().top;
       destination = from;
       return;
     }
@@ -48,15 +47,13 @@ export function createTabRowDragPreview(rows) {
         });
       }
       items = undefined;
-      midpoints = undefined;
+      slotTops = undefined;
       destination = undefined;
       return;
     }
 
-    const centerY = event.clientY + centerOffset - rows.getBoundingClientRect().top;
-    const candidate = midpoints.filter(midpoint => centerY >= midpoint).length;
-    const to = canMoveToReorderSlot(midpoints, destination, candidate, centerY)
-      ? candidate : destination;
+    const rowTop = event.clientY - grabOffset - rows.getBoundingClientRect().top;
+    const to = getReorderSlot(slotTops, destination, rowTop);
     if (phase === 'drop' || to === destination) return to;
 
     const oldTops = prefersReducedMotion(rows) ? null
