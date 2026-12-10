@@ -210,7 +210,8 @@ def release_name(version):
 def list_releases():
     rows = gh("api", "--paginate", f"repos/{repo()}/releases?per_page=100",
               "--jq", ".[] | {id, tag_name, name, draft, prerelease, author: .author.login}")
-    return [json.loads(row) for row in rows.splitlines()]
+    # Split on line feeds only: a Release title may contain other Unicode line breaks.
+    return [json.loads(row) for row in rows.split("\n") if row]
 
 
 def published(release):
@@ -240,6 +241,11 @@ def update_release(sha, version, run_id):
         for release in releases if published(release)
     )
     existing = next((release for release in releases if release["tag_name"] == tag), None)
+    if existing is None and newer_automation_release(releases, tag):
+        # Cleanup would delete it straight away, so a superseded version gets no Release at all.
+        summary(f"더 최신 자동 Release가 있어 `{tag}`의 Release는 만들지 않았습니다. "
+                "태그와 Deployment 기록은 유지됩니다.")
+        return
     if existing is None:
         release = post(
             f"{prefix}/releases", tag_name=tag, name=release_name(version),
@@ -264,6 +270,10 @@ def update_release(sha, version, run_id):
             + (" · Latest" if latest else ""))
 
 
+def newer_automation_release(releases, tag):
+    return any(automation_release(release) and release["tag_name"] > tag for release in releases)
+
+
 def delete(path):
     gh("api", "--method", "DELETE", path)
 
@@ -274,7 +284,9 @@ def cleanup_releases(sha, version):
     tag = f"v{version}"
     check(api(f"{prefix}/commits/{tag}")["sha"] == sha, f"{tag} 태그가 다른 커밋을 가리킵니다")
     releases = list_releases()
-    check(any(release["tag_name"] == tag and published(release) for release in releases),
+    # A superseded version has no Release of its own; the newer one proves publication went through.
+    check(any(release["tag_name"] == tag and published(release) for release in releases)
+          or newer_automation_release(releases, tag),
           f"게시된 {tag} Release를 확인하지 못해 정리하지 않습니다")
     automated = [release for release in releases if automation_release(release)]
     # Fixed-width KST versions sort in request order, so the highest tag is the one to keep.
@@ -305,7 +317,7 @@ def cleanup_releases(sha, version):
         summary(f"더 최신 Release `{newest}`가 있어 `{tag}`의 Release와 Tag는 남기지 않았습니다. "
                 "Deployment 기록은 유지됩니다.")
     if failed:
-        message = "게시 기록은 유지했지만 다음 항목을 정리하지 못했습니다: " + ", ".join(failed)
+        message = "Deployment 기록은 유지했지만 다음 항목을 정리하지 못했습니다: " + ", ".join(failed)
         summary(message + ". 워크플로를 다시 실행하거나 남은 항목을 직접 삭제하세요.")
         raise ValueError(message)
 

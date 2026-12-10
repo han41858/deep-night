@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -358,6 +359,56 @@ class ReleaseCleanupTests(unittest.TestCase):
             self.assertIn("정리하지 않습니다", error)
             self.assertEqual(deleted, [])
 
+    def test_superseded_version_gets_no_release_and_cleanup_still_prunes_older_ones(self):
+        version = "20261210_155523"
+        rows = [self.row(5, "v20261211_101010"), self.row(3, "v20261209_195841")]
+        listing = "\n".join(json.dumps(row) for row in rows)
+        with patch.dict(os.environ, GITHUB_REPOSITORY=self.repo), \
+             patch.object(release, "api", side_effect={f"{self.prefix}/commits/v{version}": {"sha": self.sha}}.__getitem__), \
+             patch.object(release, "gh", return_value=listing) as gh, \
+             patch.object(release, "post") as post, patch.object(release, "summary") as summary:
+            release.update_release(self.sha, version, "123")
+            post.assert_not_called()
+            gh.assert_called_once()
+            self.assertIn("만들지 않았습니다", summary.call_args.args[0])
+        # The run's own tag has no Release, so it stays; only the older automation Release goes.
+        deleted, _, error = self.cleanup(version, rows)
+        self.assertIsNone(error)
+        self.assertEqual(deleted, self.paths(3, "v20261209_195841"))
+
+    def test_version_newer_than_a_manual_release_still_gets_its_release(self):
+        version = "20261210_155523"
+        rows = [self.row(5, "v20261211_101010", author="han41858"), self.row(6, "v20261212_101010", draft=True)]
+        created = {"id": 9, "tag_name": f"v{version}", "draft": False, "prerelease": False,
+                   "html_url": "https://github.com/release"}
+        with patch.dict(os.environ, GITHUB_REPOSITORY=self.repo), \
+             patch.object(release, "api", side_effect={f"{self.prefix}/commits/v{version}": {"sha": self.sha}}.__getitem__), \
+             patch.object(release, "gh", return_value="\n".join(json.dumps(row) for row in rows)), \
+             patch.object(release, "post", return_value=created) as post, patch.object(release, "summary"):
+            release.update_release(self.sha, version, "123")
+            self.assertEqual(post.call_args.kwargs["make_latest"], "false")
+
+    def test_release_listing_parses_raw_gh_output(self):
+        raw = ('{"id":2,"tag_name":"v20261210_155523","name":"🚀 deepNight 20261210_155523",'
+               '"draft":false,"prerelease":false,"author":"github-actions[bot]"}\n'
+               # U+0085 inside a title must not split the row; a deleted account has no author.
+               '{"id":1,"tag_name":"v20261209_195841","name":"a\u0085b","draft":false,'
+               '"prerelease":false,"author":null}\n')
+        with patch.dict(os.environ, GITHUB_REPOSITORY=self.repo), \
+             patch.object(release, "gh", return_value=raw) as gh:
+            rows = release.list_releases()
+        self.assertIn(".[] | {id, tag_name, name, draft, prerelease, author: .author.login}", gh.call_args.args)
+        self.assertEqual([row["id"] for row in rows], [2, 1])
+        self.assertTrue(release.automation_release(rows[0]))
+        self.assertFalse(release.automation_release(rows[1]))
+        self.assertEqual(self.cleanup("20261210_155523", rows), ([], [], None))
+
+    def test_command_line_reports_cleanup_failure_with_exit_status(self):
+        result = subprocess.run([sys.executable, "-B", str(path), "cleanup-releases", "not-a-sha", "20261210_155523"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("잘못된 Release 정리 입력", result.stderr)
+
     def test_cleanup_failure_is_reported_after_trying_every_target(self):
         rows = [self.row(4, "v20261210_155523"), self.row(3, "v20261209_195841"),
                 self.row(2, "v20261209_022835"), self.row(1, "v20261207_162334")]
@@ -365,11 +416,11 @@ class ReleaseCleanupTests(unittest.TestCase):
         deleted, summaries, error = self.cleanup("20261210_155523", rows, fail=fail)
         # A Release that could not be deleted keeps its Tag; the remaining targets are still cleaned.
         self.assertEqual(deleted, [f"{self.prefix}/releases/2"] + self.paths(3, "v20261209_195841"))
-        self.assertIn("게시 기록은 유지", error)
+        self.assertIn("Deployment 기록은 유지", error)
         self.assertIn("Release v20261207_162334", error)
         self.assertIn("Tag v20261209_022835", error)
         self.assertIn("v20261209_195841", summaries[0])
-        self.assertIn("게시 기록은 유지", summaries[-1])
+        self.assertIn("Deployment 기록은 유지", summaries[-1])
 
     def test_publication_recreates_a_cleaned_tag_and_reuses_the_deployment(self):
         version = "20261209_195841"
