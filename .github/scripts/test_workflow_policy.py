@@ -45,7 +45,8 @@ class WorkflowPolicyTests(unittest.TestCase):
                 text = workflow_text(name)
                 triggers = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
                 self.assertEqual(re.findall(r"^  ([a-z_]+):", triggers, re.M), ["pull_request"])
-                self.assertNotRegex(triggers, r"(?m)^    (branches|paths)(-ignore)?:")
+                filters = re.findall(r"(?m)^    ((?:branches|paths)(?:-ignore)?:[^\n]*)", triggers)
+                self.assertEqual(filters, ["branches: [main]"] if name == "release-candidate.yml" else [])
                 match = re.search(r"^concurrency:\n  group: (.+)\n  cancel-in-progress: true$", text, re.M)
                 self.assertIsNotNone(match)
                 self.assertTrue(match.group(1).endswith("-pr-${{ github.event.pull_request.number }}"))

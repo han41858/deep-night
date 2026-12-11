@@ -1,6 +1,7 @@
 name: 릴리스 후보 검증
 on:
   pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened, edited, ready_for_review]
 
 permissions:
@@ -16,7 +17,7 @@ concurrency:
 jobs:
   verify:
     name: 검증된 개발 ZIP 확인
-    if: github.repository_id == '1483678334' && github.base_ref == 'main'
+    if: github.repository_id == '1483678334'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
