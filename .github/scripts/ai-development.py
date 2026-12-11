@@ -2013,12 +2013,14 @@ def complete_issue(number, event_head=None, previewed=False):
         merge = run("gh", "api", "--method", "PUT", f"{pr_path}/merge",
                     "-f", "merge_method=squash", "-f", f"sha={head}",
                     "-f", f"commit_title={title}", "-f", f"commit_message={message}", verify=False)
-        if merge.returncode:
-            # GitHub refuses the request when dev moved after the last check; bring it in and retry after CI.
+        pr = api(pr_path)
+        if merge.returncode and not pr["merged"]:
+            # Only update the branch if the failed request left the same open PR in place.
+            if pr["state"] != "open" or pr["base"]["ref"] != BASE or pr["head"]["sha"] != head:
+                raise Waiting("머지 요청 후 PR 상태나 HEAD가 변경됐습니다. 현재 PR을 다시 확인해 주세요.")
             if current_base() != base:
                 sync_with_base(pr_path, head)
             raise PilotError("GitHub가 머지 요청을 거부했습니다. PR의 머지 조건을 확인해 주세요.")
-        pr = api(pr_path)
 
     if (not pr["merged"] or pr["base"]["ref"] != BASE or pr["head"]["sha"] != head
             or not re.fullmatch(r"[0-9a-f]{40}", pr.get("merge_commit_sha") or "")):
@@ -2032,7 +2034,7 @@ def complete_issue(number, event_head=None, previewed=False):
         if fingerprint(issue_body(issue)) != proof["issueHash"]:
             raise Waiting("머지 뒤 이슈 내용이 달라졌습니다. 종료 전 확인이 필요합니다.")
         run("gh", "api", "--method", "PATCH", f"repos/{repo}/issues/{issue}",
-            "-f", "state=closed", "-f", "state_reason=completed")
+            "-f", "state=closed", "-f", "state_reason=completed", verify=False)
         item = issue_metadata(issue)
     if item["state"] != "closed" or item.get("state_reason") != "completed":
         raise PilotError("머지 후 이슈가 완료로 닫혔는지 확인할 수 없습니다.")
