@@ -2,9 +2,6 @@ name: Cloud Sync 검증
 
 on:
   pull_request:
-    branches:
-      - main
-      - dev
 
 permissions:
   contents: read

@@ -1401,7 +1401,7 @@ class PilotTests(unittest.TestCase):
                 commands = self.completion_run(
                     stack, pr=opened, proof=proof, request=request,
                     current=[base, base, newer if moved else base],
-                    api=[opened, {"workflow_runs": [ci]}, commit, commit])
+                    api=[opened, {"workflow_runs": [ci]}, commit, opened, commit])
                 refused, synced = MagicMock(returncode=1), MagicMock(returncode=0)
                 commands.side_effect = [refused, synced]
                 with self.assertRaisesRegex(pilot.PilotError, error):
@@ -1409,6 +1409,32 @@ class PilotTests(unittest.TestCase):
                 paths = [call.args[4] for call in commands.call_args_list]
                 self.assertEqual(paths, ["repos/owner/repo/pulls/91/merge"] + (
                     ["repos/owner/repo/pulls/91/update-branch"] if moved else []))
+
+        merged = {**opened, "state": "closed", "merged": True, "merge_commit_sha": newer}
+        for result, merge_parent, error in (
+            (merged, base, None),
+            (merged, newer, "머지 커밋의 기준"),
+            ({**opened, "head": {**opened["head"], "sha": newer}}, base, "HEAD가 변경"),
+        ):
+            with self.subTest(result=result, merge_parent=merge_parent), ExitStack() as stack:
+                stack.enter_context(patch.object(pilot, "issue_metadata", side_effect=[
+                    {"state": "open", "labels": []},
+                    {"state": "open", "labels": []},
+                    {"state": "open", "labels": []},
+                    {"state": "closed", "state_reason": "completed"},
+                ]))
+                commands = self.completion_run(
+                    stack, pr=opened, proof=proof, request=request, current=[base, base],
+                    api=[opened, {"workflow_runs": [ci]}, commit, result, {"parents": [{"sha": merge_parent}]}])
+                commands.side_effect = [MagicMock(returncode=1), MagicMock(returncode=1)]
+                if error:
+                    with self.assertRaisesRegex(pilot.Waiting, error):
+                        pilot.complete_issue(91, head)
+                else:
+                    pilot.complete_issue(91, head)
+                paths = [call.args[4] for call in commands.call_args_list]
+                self.assertEqual(paths, ["repos/owner/repo/pulls/91/merge"]
+                                 + ([] if error else ["repos/owner/repo/issues/90"]))
 
     def test_sync_reports_a_conflict_and_base_enforcement_reads_the_ruleset(self):
         with patch.object(pilot, "run", return_value=MagicMock(returncode=1)), \
