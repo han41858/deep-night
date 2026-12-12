@@ -1653,6 +1653,44 @@ class PilotTests(unittest.TestCase):
                     self.assertIn("80", diagnostic.call_args_list[0].args[0])
                     self.assertNotIn("private", diagnostic.call_args.args[0] + str(caught.exception))
 
+    def test_usage_log_reads_nested_cache_counts_and_keeps_missing_ones_unknown(self):
+        cases = [
+            # Responses API: cache reads and writes sit inside input_tokens_details.
+            ({"input_tokens": 15000, "output_tokens": 900, "total_tokens": 15900,
+              "input_tokens_details": {"cached_tokens": 12000, "cache_write_tokens": 3000}},
+             "input_tokens=15000, output_tokens=900, total_tokens=15900, cached_tokens=12000, cache_write_tokens=3000"),
+            ({"input_tokens": 10, "input_tokens_details": {"cached_tokens": 0}},
+             "input_tokens=10, cached_tokens=0, cache_write_tokens=미확인"),
+            ({"input_tokens": 10, "input_tokens_details": {"cached_tokens": True, "cache_write_tokens": "3"}},
+             "input_tokens=10, cached_tokens=미확인, cache_write_tokens=미확인"),
+            ({"input_tokens": 10, "input_tokens_details": None},
+             "input_tokens=10, cached_tokens=미확인, cache_write_tokens=미확인"),
+            # Messages API: top-level cache fields, no nested block to report.
+            ({"input_tokens": 7, "output_tokens": 3, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 5},
+             "input_tokens=7, output_tokens=3, cache_creation_input_tokens=0, cache_read_input_tokens=5"),
+            ({"input_tokens": 7, "output_tokens_details": {"reasoning_tokens": 2}, "private": "원문"}, "input_tokens=7"),
+            ({}, ""), (None, ""), (["input_tokens"], ""),
+        ]
+        for usage, expected in cases:
+            with self.subTest(usage=usage):
+                self.assertEqual(pilot.usage_counters(usage), expected)
+
+    def test_model_call_logs_cache_usage_to_the_log_and_job_summary(self):
+        usage = {"input_tokens": 15000, "output_tokens": 900,
+                 "input_tokens_details": {"cached_tokens": 12000, "cache_write_tokens": 3000}}
+        for body, expected in (
+            ({"model": "gpt-test", "usage": usage}, "cached_tokens=12000, cache_write_tokens=3000"),
+            ({"model": "gpt-test", "usage": {"input_tokens": 5, "input_tokens_details": {}}},
+             "cached_tokens=미확인, cache_write_tokens=미확인"),
+            ({"model": "gpt-test"}, "사용량 미확인"),
+        ):
+            with self.subTest(expected=expected), \
+                    patch.object(pilot, "urlopen", return_value=BytesIO(json.dumps(body).encode())), \
+                    patch.object(pilot, "summary") as summary, patch("builtins.print"):
+                pilot.invoke("https://example.com", {}, {"max_output_tokens": 80}, "Codex development")
+                self.assertIn(expected, summary.call_args.args[0])
+                self.assertIn("Codex development: 모델 `gpt-test`", summary.call_args.args[0])
+
     def test_provider_preflight_reports_missing_setting_names_only(self):
         with patch.dict(os.environ, {"AI_OPENAI_API_KEY": "secret value", "AI_OPENAI_MODEL": "codex"}, clear=True):
             with self.assertRaises(pilot.ProviderConfigError) as caught:
