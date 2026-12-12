@@ -951,6 +951,26 @@ def provider_error_code(error):
     return ""
 
 
+def usage_counters(usage):
+    """Token counts for the log. A value the provider did not send stays unknown instead of becoming 0."""
+    if not isinstance(usage, dict):
+        return ""
+    counters = [
+        f"{key}={usage[key]}" for key in (
+            "input_tokens", "output_tokens", "total_tokens",
+            "cache_creation_input_tokens", "cache_read_input_tokens",
+        ) if type(usage.get(key)) is int
+    ]
+    if "input_tokens_details" in usage:
+        # The Responses API reports cache reads and writes one level down.
+        details = usage["input_tokens_details"]
+        details = details if isinstance(details, dict) else {}
+        for key in ("cached_tokens", "cache_write_tokens"):
+            value = details.get(key)
+            counters.append(f"{key}={value if type(value) is int else '미확인'}")
+    return ", ".join(counters)
+
+
 def invoke(endpoint, headers, payload, role, *, retry=True):
     start = time.monotonic()
     limit = payload.get("max_output_tokens", payload.get("max_tokens"))
@@ -1000,14 +1020,7 @@ def invoke(endpoint, headers, payload, role, *, retry=True):
             model_diagnostic(f"{role}: {retry_skip} · 자동 재시도 생략")
         raise ModelAPIError(f"{role} API: {failure} after {time.monotonic() - start:.1f}s.",
                             retryable, f"{role} · {failure}") from None
-    usage = data.get("usage") or {}
-    counters = ", ".join(
-        f"{key}={value}" for key, value in (usage.items() if isinstance(usage, dict) else ())
-        if type(value) is int and key in {
-            "input_tokens", "output_tokens", "total_tokens",
-            "cache_creation_input_tokens", "cache_read_input_tokens"
-        }
-    )
+    counters = usage_counters(data.get("usage"))
     model = data.get("model", "")
     model = model if isinstance(model, str) and re.fullmatch(r"[\w.-]+", model) else "미확인"
     model_diagnostic(f"{role}: 모델 `{model}`, {time.monotonic() - start:.1f}초, {counters or '사용량 미확인'}")
