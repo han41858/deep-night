@@ -67,6 +67,10 @@ class BaseBranchError(PilotError):
     code = "ai_base_branch_missing"
 
 
+class GitHubRateLimitError(PilotError):
+    code = "github_api_rate_limited"
+
+
 class ModelAPIError(PilotError):
     code = "model_api"
 
@@ -145,13 +149,22 @@ def run(*args, cwd=ROOT, capture=True, verify=True, token=None):
 
 
 def api(path, *, token=None):
-    result = run("gh", "api", path, verify=False, token=token)
-    if result.returncode:
-        status = re.search(r"\(HTTP ([1-5][0-9]{2})\)", result.stderr)
-        if status:
-            raise PilotError(f"GitHub API read failed (HTTP {status[1]}). Check the token permissions for this stage.")
+    result = run("gh", "api", "--include", path, verify=False, token=token)
+    header, _, body = result.stdout.partition("\n\n")
+    response = re.match(r"HTTP/\S+ ([1-5][0-9]{2})(?:[ \n]|$)", header)
+    if not result.returncode:
+        return json.loads(body)
+    status = response or re.search(r"\(HTTP ([1-5][0-9]{2})\)", result.stderr)
+    if not status:
         raise PilotError("GitHub API read failed. Check CLI authentication and connectivity for this stage.")
-    return json.loads(result.stdout)
+    code = status[1]
+    headers = dict(re.findall(r"(?mi)^(x-ratelimit-remaining|retry-after):[ \t]*([0-9]{1,10})[ \t]*$",
+                              header.lower())) if response else {}
+    if code == "429" or (code == "403" and (
+        headers.get("x-ratelimit-remaining") == "0" or "retry-after" in headers
+    )):
+        raise GitHubRateLimitError(f"GitHub API 한도에 도달했습니다 (HTTP {code}). 한도가 풀린 뒤 다시 실행하세요.")
+    raise PilotError(f"GitHub API read failed (HTTP {code}). Check the token permissions for this stage.")
 
 
 def labels_for(item):
@@ -701,6 +714,8 @@ def check_publishing_token(publishing_token):
         raise PublishingTokenError("ai_github_token_missing", "환경의 AI_GITHUB_TOKEN을 설정하세요.")
     try:
         metadata = api(f"repos/{repo}", token=publishing_token)
+    except GitHubRateLimitError:
+        raise
     except PilotError as error:
         raise PublishingTokenError("ai_github_token_access", str(error)) from error
     if str(metadata.get("id")) != REPOSITORY_ID or metadata.get("default_branch") != BASE:
@@ -2172,6 +2187,8 @@ if __name__ == "__main__":
             summary(f"- {line}")
         stage = sys.argv[1]
         retry = "재실행 가능" if error.retryable else "원인 확인 후 재실행"
+        if isinstance(error, GitHubRateLimitError):
+            retry = "GitHub API 한도가 풀린 뒤 재실행"
         if stage == "develop" and error.code == "model_output_limit":
             retry = "독립적으로 검증할 수 있는 하위 이슈로 나눈 뒤 실행"
         detail = f" / {error.detail}" if isinstance(error, ModelAPIError) and error.detail else ""

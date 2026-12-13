@@ -357,6 +357,38 @@ class PilotTests(unittest.TestCase):
             with self.assertRaisesRegex(pilot.PilotError, r"^GitHub API read failed \(HTTP 403\)\."):
                 pilot.api("user")
 
+    def test_github_api_parses_json_after_response_headers(self):
+        response = "HTTP/2.0 200 OK\nX-Ratelimit-Remaining: 0\n\n{\"id\": 1}"
+        with patch.object(pilot, "run", return_value=subprocess.CompletedProcess([], 0, response, "")):
+            self.assertEqual(pilot.api("user"), {"id": 1})
+
+    def test_github_api_distinguishes_rate_limits_from_access_failures(self):
+        for status, headers, limited in (
+            (403, "X-RateLimit-Remaining: 0", True),
+            (403, "Retry-After: 30", True),
+            (403, "X-RateLimit-Remaining: 5", False),
+            (403, "Retry-After: private", False),
+            (429, "", True),
+            (401, "X-RateLimit-Remaining: 0", False),
+        ):
+            with self.subTest(status=status, headers=headers):
+                response = f"HTTP/2.0 {status} Error\n{headers}\n\nprivate body"
+                command = subprocess.CompletedProcess([], 1, response, "private stderr")
+                with patch.object(pilot, "run", return_value=command) as run:
+                    with self.assertRaises(pilot.PilotError) as failure:
+                        pilot.api("user", token="private token")
+                self.assertEqual(isinstance(failure.exception, pilot.GitHubRateLimitError), limited)
+                self.assertNotIn("private", str(failure.exception))
+                run.assert_called_once_with("gh", "api", "--include", "user", verify=False, token="private token")
+
+    def test_publishing_preflight_preserves_the_rate_limit_code(self):
+        error = pilot.GitHubRateLimitError("API limit")
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+             patch.object(pilot, "api", side_effect=error):
+            with self.assertRaises(pilot.GitHubRateLimitError) as failure:
+                pilot.check_publishing_token("publishing-test-token")
+        self.assertEqual(failure.exception.code, "github_api_rate_limited")
+
     def test_different_repository_id_stops_execution(self):
         with patch.dict(os.environ, {"GITHUB_REPOSITORY_ID": "1"}):
             with self.assertRaisesRegex(pilot.PilotError, "deepNight"):
