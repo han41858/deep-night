@@ -362,6 +362,19 @@ class PilotTests(unittest.TestCase):
         with patch.object(pilot, "run", return_value=subprocess.CompletedProcess([], 0, response, "")):
             self.assertEqual(pilot.api("user"), {"id": 1})
 
+    def test_github_api_handles_crlf_from_the_cli(self):
+        response = b'HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n{"id": 1}'
+        run_process = subprocess.run
+
+        def emit_response(args, **kwargs):
+            self.assertEqual(args, ("gh", "api", "--include", "user"))
+            return run_process(
+                [sys.executable, "-c", f"import sys; sys.stdout.buffer.write({response!r})"], **kwargs
+            )
+
+        with patch.object(pilot.subprocess, "run", side_effect=emit_response):
+            self.assertEqual(pilot.api("user"), {"id": 1})
+
     def test_github_api_distinguishes_rate_limits_from_access_failures(self):
         for status, headers, limited in (
             (403, "X-RateLimit-Remaining: 0", True),

@@ -42,10 +42,13 @@ AI context: `src/component/data/index.js:75-105`
 | --- | --- |
 | `ai_base_branch_missing` | 워크플로가 엔진에 전달하는 `AI_BASE_BRANCH` 값. 값이 없으면 다른 브랜치로 대체하지 않고 모든 단계가 시작 전에 중단합니다. |
 | `ai_github_token_missing` | `ai-development` 환경의 게시 시크릿 연결 |
-| `github_api_rate_limited` | HTTP 429 또는 한도 초과 헤더가 있는 HTTP 403. 자동으로 재호출하지 않습니다. 한도가 풀린 뒤 다시 실행합니다. |
 | `ai_github_token_access` | 게시 토큰의 유효성 및 저장소 접근 |
 | `ai_github_token_write` | 게시 토큰의 저장소 쓰기 권한 |
 | `ai_github_token_push` | 게시 토큰의 Git 접근 및 후보 브랜치 규칙 |
+
+### GitHub API 조회 한도
+
+준비·완료 등에서 단건 조회에 사용하는 `api()`는 HTTP 429 또는 한도 초과 헤더가 있는 HTTP 403을 `github_api_rate_limited`로 기록합니다. 한도가 풀린 뒤 다시 실행합니다. 헤더에 근거가 없는 403, 페이지를 순회하는 조회, 댓글·머지 등 쓰기 요청은 기존 오류 처리 경로를 따릅니다.
 
 ## 독립 리뷰 중단 사유
 
