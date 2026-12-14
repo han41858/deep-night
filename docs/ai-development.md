@@ -85,7 +85,7 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 
 ### 상태 기록 공통 필드
 
-마커의 기존 최상위 필드는 그대로 두고, [상태 기록 공통 필드](https://github.com/han41858/ai-native/blob/e4337cebc01b7d548fc5bb4120d40cae8e69d681/docs/ai-automation-state.md) 규격의 `common` 객체를 함께 기록합니다. `common`에는 `version`(현재 `1`), `issue`, `status`, `runId`, `attempt`, `updatedAt`(UTC, `YYYY-MM-DDTHH:MM:SSZ`)을 항상 넣습니다. 머지 완료 단계는 기존 최상위 필드로 게시 기록을 확인하므로 `common`이 없는 이전 마커와 새 마커를 모두 읽습니다.
+마커의 기존 최상위 필드는 그대로 두고 누적 한도 집계에서 도입 이후 기록을 구분하는 `budgetVersion`(현재 `1`)을 더하며, [상태 기록 공통 필드](https://github.com/han41858/ai-native/blob/e4337cebc01b7d548fc5bb4120d40cae8e69d681/docs/ai-automation-state.md) 규격의 `common` 객체를 함께 기록합니다. `common`에는 `version`(현재 `1`), `issue`, `status`, `runId`, `attempt`, `updatedAt`(UTC, `YYYY-MM-DDTHH:MM:SSZ`)을 항상 넣습니다. 머지 완료 단계는 기존 최상위 필드로 게시 기록을 확인하므로 `common`이 없는 이전 마커와 새 마커를 모두 읽습니다.
 
 프로젝트 상태(최상위 `status`)는 다음과 같이 권장 상태(`common.status`)와 단계(`common.phase`)에 대응합니다.
 

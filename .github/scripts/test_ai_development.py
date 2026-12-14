@@ -166,8 +166,8 @@ class PilotTests(unittest.TestCase):
         common = record.pop("common")
         self.assertEqual(record, {
             "issue": 43, "runId": 1234, "attempt": 2, "status": "waiting_ci",
-            "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40,
-            "base": "b" * 40, "issueHash": "c" * 64
+            "developer": "codex", "reviewer": "claude", "budgetVersion": 1,
+            "pullNumber": 50, "head": "a" * 40, "base": "b" * 40, "issueHash": "c" * 64
         })
         self.assertEqual(common, {
             "version": 1, "issue": 43, "status": "waiting_ci", "runId": 1234, "attempt": 2,
@@ -1068,6 +1068,8 @@ class PilotTests(unittest.TestCase):
                     proof = pilot.completion_proof(90, pr)
                     self.assertEqual("common" in proof, name == "common")
                     proof.pop("common", None)
+                    # Only current markers carry the field that keeps them out of the legacy run count.
+                    self.assertEqual(proof.pop("budgetVersion", None), 1 if name == "common" else None)
                     self.assertEqual(proof, legacy)
             # Completion reads the engine fields; a common object alone is not a proof.
             only_common = pilot.agentopia_comment(state, "reviewing", 1234, 2)
