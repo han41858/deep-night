@@ -1351,6 +1351,27 @@ class PilotTests(unittest.TestCase):
             stack.enter_context(patch.object(pilot, "complete_issue", side_effect=pilot.Waiting("대기")))
             pilot.complete_issues()
 
+    def test_a_rate_limited_pr_ends_the_run_before_any_further_read(self):
+        limited = pilot.GitHubRateLimitError("API limit")
+        # The event's PR hits the limit: neither the listing nor another PR is read with the same token.
+        with ExitStack() as stack:
+            listing, summary, notice = self.completion_sweep(stack, candidate=(91, "b" * 40), targets=[93, 95])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue", side_effect=limited))
+            with self.assertRaises(pilot.GitHubRateLimitError) as failure:
+                pilot.complete_issues()
+            self.assertIs(failure.exception, limited)
+            complete.assert_called_once_with(91, "b" * 40, False)
+            listing.assert_not_called()
+            summary.assert_not_called()
+            notice.assert_called_once_with("error", "자동 완료 실패", "PR #91: API limit")
+        # A listed PR hits the limit: the PRs after it are not started.
+        with ExitStack() as stack:
+            self.completion_sweep(stack, candidate=None, targets=[91, 93, 95])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue", side_effect=[None, limited]))
+            with self.assertRaises(pilot.GitHubRateLimitError):
+                pilot.complete_issues()
+            self.assertEqual([call.args for call in complete.call_args_list], [(91,), (93,)])
+
     def test_event_confirmation_and_head_apply_only_to_the_pr_the_event_names(self):
         env = {"PREVIEW_CONFIRMED": "true"}
         with ExitStack() as stack:

@@ -2244,6 +2244,10 @@ def complete_issues():
         except Waiting as error:
             result_summary("대기", "complete", reason=str(error), state={}, pull_number=number)
             completion_notice("notice", "자동 완료 대기", f"PR #{number}: {error}")
+        except GitHubRateLimitError as error:
+            # The remaining reads share the limited token, so the run ends here with the rate-limit guidance.
+            completion_notice("error", "자동 완료 실패", f"PR #{number}: {error}")
+            raise
         except PilotError as error:
             failed.append(number)
             result_summary("실패", "complete", reason=f"{error.code} · {error}", action="원인 확인 후 재실행",
