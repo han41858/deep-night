@@ -262,7 +262,8 @@ class ReleaseCleanupTests(unittest.TestCase):
         return {"id": release_id, "tag_name": tag, "draft": draft, "prerelease": prerelease,
                 "author": author, "name": f"🚀 deepNight {tag[1:]}" if name is None else name}
 
-    def cleanup(self, version, rows, tag_sha=None, fail=(), manual_tags=()):
+    def cleanup(self, version, rows, tag_sha=None, fail=(), manual_tags=(),
+                foreign_annotations=(), changed_tags=(), failed_lookups=()):
         """Run the cleanup against fake releases and return (deleted paths, summaries, error)."""
         deleted = []
 
@@ -284,12 +285,30 @@ class ReleaseCleanupTests(unittest.TestCase):
                     "type": "commit" if manual else "tag", "sha": object_sha}},
             ]
             responses[f"{self.prefix}/git/tags/{object_sha}"] = {
-                "sha": object_sha, "tag": name, "message": release.TAG_MARKER,
+                "sha": object_sha, "tag": name,
+                "message": "manual annotation" if name in foreign_annotations else release.TAG_MARKER,
                 "object": {"type": "commit", "sha": self.sha},
             }
+        def api(path):
+            for name in failed_lookups:
+                if path == f"{self.prefix}/git/matching-refs/tags/{name}":
+                    raise subprocess.CalledProcessError(1, "gh")
+            for row in rows:
+                name = row["tag_name"]
+                if (name in changed_tags and path == f"{self.prefix}/git/matching-refs/tags/{name}"
+                        and f"{self.prefix}/releases/{row['id']}" in deleted):
+                    replacement_sha = "b" * 40
+                    responses[f"{self.prefix}/git/tags/{replacement_sha}"] = {
+                        "sha": replacement_sha, "tag": name, "message": release.TAG_MARKER,
+                        "object": {"type": "commit", "sha": self.sha},
+                    }
+                    return [{"ref": f"refs/tags/{name}",
+                             "object": {"type": "tag", "sha": replacement_sha}}]
+            return responses[path]
+
         error = None
         with patch.dict(os.environ, GITHUB_REPOSITORY=self.repo), \
-             patch.object(release, "api", side_effect=responses.__getitem__), \
+             patch.object(release, "api", side_effect=api), \
              patch.object(release, "gh", side_effect=gh), \
              patch.object(release, "post") as post, patch.object(release, "summary") as summary:
             try:
@@ -332,6 +351,31 @@ class ReleaseCleanupTests(unittest.TestCase):
         self.assertIsNone(error)
         self.assertEqual(deleted, [f"{self.prefix}/releases/3"])
         self.assertIn("Tag 보존", summaries[0])
+
+    def test_cleanup_preserves_annotated_tag_with_foreign_marker(self):
+        old = "v20261209_195841"
+        rows = [self.row(5, "v20261211_101010"), self.row(3, old)]
+        deleted, summaries, error = self.cleanup("20261211_101010", rows, foreign_annotations=(old,))
+        self.assertIsNone(error)
+        self.assertEqual(deleted, [f"{self.prefix}/releases/3"])
+        self.assertIn("Tag 보존", summaries[0])
+
+    def test_cleanup_preserves_tag_replaced_after_release_deletion(self):
+        old = "v20261209_195841"
+        rows = [self.row(5, "v20261211_101010"), self.row(3, old)]
+        deleted, summaries, error = self.cleanup("20261211_101010", rows, changed_tags=(old,))
+        self.assertIsNone(error)
+        self.assertEqual(deleted, [f"{self.prefix}/releases/3"])
+        self.assertIn("Tag 보존", summaries[0])
+
+    def test_cleanup_lookup_failure_preserves_release_and_tag_and_continues(self):
+        old = "v20261209_195841"
+        other = "v20261210_155523"
+        rows = [self.row(5, "v20261211_101010"), self.row(3, old), self.row(4, other)]
+        deleted, summaries, error = self.cleanup("20261211_101010", rows, failed_lookups=(old,))
+        self.assertEqual(deleted, self.paths(4, other))
+        self.assertIn(f"Tag provenance {old}", error)
+        self.assertIn(f"Tag provenance {old}", summaries[-1])
 
     def test_cleanup_keeps_tags_without_an_automation_release(self):
         # A tag with the automation shape but no Release is not listed, so nothing can target it.
