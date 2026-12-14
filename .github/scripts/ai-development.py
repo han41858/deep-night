@@ -25,7 +25,7 @@ STOP = "ai:stop"
 PREVIEW = "preview"
 MANUAL_MERGE = "ai:manual-merge"
 SYNC_LIMIT = 2
-DEVELOPMENT_RUN_LIMIT = 2
+DEVELOPMENT_RUN_LIMIT = 3
 COMPLETION_WRITE_LIMIT = 2
 BUDGET_PREFIX = "<!-- deepnight-ai-budget:v1 "
 # Seconds after which a completion run starts no further PR; the job itself stops at 10 minutes.
@@ -778,7 +778,6 @@ def prepare():
     if sha != current_base() or remote_branch(branch) or remote_prs(branch):
         raise PilotError("The base advanced or this Issue already has a branch or PR. Continue after human review.")
     check_candidate_push(branch, publishing_token)
-    reserve_budget("development", int(issue), 0, sha, DEVELOPMENT_RUN_LIMIT)
     if sequence:
         comment_id, plan = read_plan(sequence["parent"], sequence["bot"])
         if (comment_id != sequence["comment"] or not plan or plan["order"] != sequence["order"]
@@ -1421,11 +1420,22 @@ def development_instructions():
     )
 
 
+def reserve_development(state):
+    provider = state["request"]["developer"]
+    names = ("OPENAI_API_KEY", "OPENAI_MODEL") if provider == "codex" else (
+        "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL")
+    missing = [name for name in names if not os.environ.get(name, "").strip()]
+    if missing:
+        raise ProviderConfigError("Missing AI environment settings: " + ", ".join(missing))
+    reserve_budget("development", int(state["issue"]), 0, state["sha"], DEVELOPMENT_RUN_LIMIT)
+
+
 def develop():
     state = load_state()
     check_request(state)
     if remote_branch(state["branch"]) or remote_prs(state["branch"]):
         raise PilotError("An Issue branch or PR already exists.")
+    reserve_development(state)
     record_agentopia(state, "developing")
     if state.get("discover_paths"):
         state["paths"] = select_edit_paths(state)
@@ -1847,16 +1857,24 @@ def reserve_budget(kind, issue, pull, head, limit, historical_count=0):
     records, legacy_runs = budget_history(issue)
     scoped = [record for record in records if record[:3] == (kind, issue, pull)]
     if kind == "development":
-        historical_count = len(legacy_runs)
-    floor = max((record[6] for record in scoped), default=historical_count)
-    used = max(historical_count, floor + len(scoped))
-    if used >= limit:
-        raise Waiting(f"{kind} 누적 상한({limit}회)에 도달했습니다. 유지보수자 확인이 필요합니다.")
+        # State comments for reserved runs are not extra attempts.
+        historical_count = len(legacy_runs - {record[3:5] for record in scoped})
+    floor = max(historical_count if not scoped else 0,
+                max((record[6] for record in scoped), default=0))
+    used = max(historical_count + len(scoped) if kind == "development" else historical_count,
+               floor + len(scoped))
     if any(record[3:5] == (run_id, attempt) for record in scoped):
         raise Waiting("현재 실행에서 이미 시도를 기록했습니다. 실제 상태를 확인해 주세요.")
-    explicit = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+    explicit = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and attempt == 1
     if kind != "development":
         explicit = explicit and os.environ.get("COMPLETION_PR") == str(pull)
+    extra = (kind == "development" and explicit
+             and os.environ.get("APPROVE_EXTRA_ATTEMPT") == "true"
+             and os.environ.get("REQUESTED_ISSUE") == str(issue))
+    if used >= limit and not extra:
+        raise Waiting(f"{kind} 누적 상한({limit}회)에 도달했습니다. 유지보수자 확인이 필요합니다.")
+    if extra and used >= limit:
+        summary("- 유지보수자가 이번 개발 실행 1회를 명시적으로 추가 승인했습니다.")
     if used and (kind == "development" or any(record[5] == head for record in scoped)) and not explicit:
         raise Waiting("이전 시도의 결과를 확인한 뒤 유지보수자가 수동으로 다시 실행해 주세요.")
     record = (kind, issue, pull, run_id, attempt, head, floor)
@@ -2064,9 +2082,9 @@ def complete_issue(number, event_head=None, previewed=False):
     item = issue_metadata(issue)
     if item["state"] == "closed" and item.get("state_reason") == "completed" and pr["merged"]:
         return
-    if item["state"] != "open" and not pr["merged"]:
-        # Retrying cannot change this, so it must not fail every later run that sweeps the open PR.
-        raise Waiting("이슈가 닫혀 있어 자동 완료하지 않습니다. 이슈를 다시 열거나 PR을 닫아 주세요.")
+    if item["state"] != "open":
+        # A non-completed closure is a human decision, even if the PR was merged.
+        raise Waiting("이슈가 닫혀 있어 자동 완료하지 않습니다. 이슈를 다시 열거나 PR을 확인해 주세요.")
     if not pr["merged"]:
         require_auto_merge(item)
     completion_approval(issue, item)
@@ -2266,7 +2284,8 @@ if __name__ == "__main__":
         for line in diagnostics[1:]:
             summary(f"- {line}")
         stage = sys.argv[1]
-        retry = "재실행 가능" if error.retryable else "원인 확인 후 재실행"
+        retry = ("원인과 누적 한도 확인 후 Run workflow에서 수동 재실행"
+                 if error.retryable else "원인 확인 후 재실행")
         if isinstance(error, GitHubRateLimitError):
             retry = "GitHub API 한도가 풀린 뒤 재실행"
         if stage == "develop" and error.code == "model_output_limit":
