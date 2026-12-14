@@ -1866,7 +1866,10 @@ class PilotTests(unittest.TestCase):
             # Messages API: top-level cache fields, no nested block to report.
             ({"input_tokens": 7, "output_tokens": 3, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 5},
              "input_tokens=7, output_tokens=3, cache_creation_input_tokens=0, cache_read_input_tokens=5"),
-            ({"input_tokens": 7, "output_tokens_details": {"reasoning_tokens": 2}, "private": "원문"}, "input_tokens=7"),
+            ({"input_tokens": 7, "output_tokens_details": {"reasoning_tokens": 2}, "private": "원문"},
+             "input_tokens=7, reasoning_tokens=2"),
+            ({"output_tokens_details": {"reasoning_tokens": True}}, "reasoning_tokens=미확인"),
+            ({"output_tokens_details": None}, "reasoning_tokens=미확인"),
             ({}, ""), (None, ""), (["input_tokens"], ""),
         ]
         for usage, expected in cases:
@@ -1888,6 +1891,12 @@ class PilotTests(unittest.TestCase):
                 pilot.invoke("https://example.com", {}, {"max_output_tokens": 80}, "Codex development")
                 self.assertIn(expected, summary.call_args.args[0])
                 self.assertIn("Codex development: 모델 `gpt-test`", summary.call_args.args[0])
+
+    def test_missing_response_model_is_distinguished_from_requested_model(self):
+        with patch.object(pilot, "urlopen", return_value=BytesIO(b'{}')), \
+                patch.object(pilot, "model_diagnostic") as diagnostic:
+            pilot.invoke("https://example.com", {}, {"model": "gpt-requested"}, "Codex review")
+        self.assertIn("요청 모델 `gpt-requested` (응답 모델 미확인)", diagnostic.call_args.args[0])
 
     def test_provider_preflight_reports_missing_setting_names_only(self):
         with patch.dict(os.environ, {"AI_OPENAI_API_KEY": "secret value", "AI_OPENAI_MODEL": "codex"}, clear=True):
