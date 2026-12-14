@@ -428,6 +428,25 @@ class PilotTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pilot.paginated("repos/han41858/deep-night/pulls?per_page=100")
 
+    def test_sequence_plan_read_preserves_the_rate_limit_code(self):
+        response = "HTTP/2.0 429 Too Many Requests\n\nprivate body"
+        limited = subprocess.CompletedProcess([], 1, response, "private stderr")
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+                patch.object(pilot, "run", return_value=limited) as run:
+            with self.assertRaises(pilot.GitHubRateLimitError) as failure:
+                pilot.read_plan(7, 1)
+        self.assertEqual(failure.exception.code, "github_api_rate_limited")
+        self.assertNotIn("private", str(failure.exception))
+        run.assert_called_once_with(
+            "gh", "api", "--include", "repos/han41858/deep-night/issues/7/comments?per_page=100&page=1",
+            verify=False, token=None)
+        plan = {"order": [8], "dependencies": {"8": []}, "active": 8}
+        marker = pilot.PLAN_PREFIX + json.dumps(plan, separators=(",", ":")) + pilot.PLAN_SUFFIX
+        comments = [{"id": 5, "user": {"id": 2}, "body": marker}, {"id": 6, "user": {"id": 1}, "body": marker}]
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+                patch.object(pilot, "paginated", return_value=comments):
+            self.assertEqual(pilot.read_plan(7, 1), (6, plan))
+
     def test_publishing_preflight_preserves_the_rate_limit_code(self):
         error = pilot.GitHubRateLimitError("API limit")
         with patch.object(pilot, "repository", return_value="han41858/deep-night"), \

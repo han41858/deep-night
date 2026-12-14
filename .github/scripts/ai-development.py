@@ -554,9 +554,7 @@ def sequence_topology(parent):
 
 
 def read_plan(parent, bot):
-    result = run("gh", "api", "--paginate", "--slurp",
-                 f"repos/{repository()}/issues/{parent}/comments?per_page=100")
-    comments = [entry for page in json.loads(result.stdout) for entry in page]
+    comments = paginated(f"repos/{repository()}/issues/{parent}/comments?per_page={PAGE_SIZE}")
     matches = [comment for comment in comments if comment["user"]["id"] == bot
                and comment["body"].startswith(PLAN_PREFIX)]
     if len(matches) > 1:
