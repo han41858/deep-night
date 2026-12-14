@@ -1,6 +1,6 @@
 # AGENTS.md
 
-deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome 새 탭 프로젝트입니다. 공통 작업 기준은 [ai-native](https://github.com/han41858/ai-native/blob/63a5a06d42b09bc5eecb6714b5a52820983c2ecf/AGENTS.md)를 따르며, 아래 공통 지침 블록에 같은 커밋의 내용을 옮겨 둡니다. 이 문서의 프로젝트 기준과 명시적인 사용자 요청을 우선합니다.
+deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome 새 탭 프로젝트입니다. 공통 작업 기준은 [ai-native](https://github.com/han41858/ai-native/blob/e4337cebc01b7d548fc5bb4120d40cae8e69d681/AGENTS.md)를 따르며, 아래 공통 지침 블록에 같은 커밋의 내용을 옮겨 둡니다. 이 문서의 프로젝트 기준과 명시적인 사용자 요청을 우선합니다.
 
 ## 프로젝트 전용 지침
 
@@ -26,7 +26,7 @@ deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome �
 
 ## deepNight AI 개발 자동화
 
-- 공통 기준은 [ai-native 자동화 지침](https://github.com/han41858/ai-native/blob/63a5a06d42b09bc5eecb6714b5a52820983c2ecf/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/63a5a06d42b09bc5eecb6714b5a52820983c2ecf/docs/ai-automation-checklist.md)를 참고합니다. 이 저장소에서는 기존 PR에서 개발자와 독립 리뷰어가 교차 검토하고 GitHub Actions로 검증합니다.
+- 공통 기준은 [ai-native 자동화 지침](https://github.com/han41858/ai-native/blob/e4337cebc01b7d548fc5bb4120d40cae8e69d681/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/e4337cebc01b7d548fc5bb4120d40cae8e69d681/docs/ai-automation-checklist.md)를 참고합니다. 이 저장소에서는 기존 PR에서 개발자와 독립 리뷰어가 교차 검토하고 GitHub Actions로 검증합니다.
 - 리뷰는 대상 HEAD, 근거와 위치, 사용자 영향을 기록합니다. 완료 조건 위반, 재현된 회귀, 보안이나 데이터 유실 위험은 머지를 막는 지적으로 다룹니다. 개발자는 같은 PR에서 보완하고 재현 가능한 결함에는 회귀 테스트를 붙입니다.
 - 보완한 HEAD에서 린트·테스트·빌드와 독립 리뷰 결과를 다시 확인합니다. 이전 HEAD의 리뷰나 CI 성공은 현재 HEAD의 결과로 처리하지 않습니다. 확인하지 못한 항목은 PR에 남깁니다.
 - 같은 차단 지적이 반복되면 근거와 남은 판단을 사용자에게 전달합니다. 시범 자동개발은 개발과 독립 리뷰에 각각 제한된 탐색 예산을 사용합니다. 원문 교체 검증에 실패하면 같은 기준에서 전체 수정안을 한 번 교정할 수 있습니다.
@@ -40,7 +40,7 @@ deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome �
 - 업스트림 반영 PR의 머지 방식: 독자 기능과 일반 단기 작업 PR은 공통 지침대로 squash merge를 사용합니다. 원작 변경을 가져오는 PR은 원작 커밋 이력을 보존해야 하므로 위 호환성 지침에 따라 머지 커밋을 사용합니다.
 - 공통 지침 블록의 링크: ai-native 저장소 기준의 상대 경로를 이 저장소에서 열 수 있도록 기준 커밋의 고정 주소로 바꿨습니다. 그 밖의 문장은 원문과 같습니다.
 
-<!-- ai-native:begin 63a5a06d42b09bc5eecb6714b5a52820983c2ecf -->
+<!-- ai-native:begin e4337cebc01b7d548fc5bb4120d40cae8e69d681 -->
 
 ## 작업 원칙
 
@@ -67,14 +67,14 @@ deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome �
 
 ## AI 개발 자동화
 
-- AI 개발 자동화를 도입·수정·검토할 때는 [ai-native의 AI 개발 자동화 지침](https://github.com/han41858/ai-native/blob/63a5a06d42b09bc5eecb6714b5a52820983c2ecf/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/63a5a06d42b09bc5eecb6714b5a52820983c2ecf/docs/ai-automation-checklist.md)를 확인합니다.
+- AI 개발 자동화를 도입·수정·검토할 때는 [ai-native의 AI 개발 자동화 지침](https://github.com/han41858/ai-native/blob/e4337cebc01b7d548fc5bb4120d40cae8e69d681/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/e4337cebc01b7d548fc5bb4120d40cae8e69d681/docs/ai-automation-checklist.md)를 확인합니다.
 - 현재 프로젝트의 구현과 비교해 미충족 항목만 보완하고, 프로젝트 고유 정책과 보호 조건을 유지합니다. 새 장애의 공통 지침 반영이 필요하면 별도 작업으로 제안합니다.
-- 자동 개발 Issue를 작성할 때는 [자동 개발 Issue 작성 기준](https://github.com/han41858/ai-native/blob/63a5a06d42b09bc5eecb6714b5a52820983c2ecf/docs/ai-automation-issues.md)을 확인합니다.
-- 자동화 상태를 기록하거나 읽는 코드를 바꿀 때는 [상태 기록 공통 필드](https://github.com/han41858/ai-native/blob/63a5a06d42b09bc5eecb6714b5a52820983c2ecf/docs/ai-automation-state.md)를 따릅니다.
+- 자동 개발 Issue를 작성할 때는 [자동 개발 Issue 작성 기준](https://github.com/han41858/ai-native/blob/e4337cebc01b7d548fc5bb4120d40cae8e69d681/docs/ai-automation-issues.md)을 확인합니다.
+- 자동화 상태를 기록하거나 읽는 코드를 바꿀 때는 [상태 기록 공통 필드](https://github.com/han41858/ai-native/blob/e4337cebc01b7d548fc5bb4120d40cae8e69d681/docs/ai-automation-state.md)를 따릅니다.
 
 ## CI와 Release
 
-- CI 워크플로, GitHub Release, Tag, Deployment를 추가하거나 바꿀 때는 [CI·Release 기준](https://github.com/han41858/ai-native/blob/63a5a06d42b09bc5eecb6714b5a52820983c2ecf/docs/ci-release.md)을 확인합니다.
+- CI 워크플로, GitHub Release, Tag, Deployment를 추가하거나 바꿀 때는 [CI·Release 기준](https://github.com/han41858/ai-native/blob/e4337cebc01b7d548fc5bb4120d40cae8e69d681/docs/ci-release.md)을 확인합니다.
 - 러너에서 실행되는 모든 Job에 `timeout-minutes`를 명시합니다. 재사용 워크플로를 호출하는 Job에는 지정할 수 없으므로 호출되는 워크플로의 Job에 둡니다.
 
 ## 검증과 보고
