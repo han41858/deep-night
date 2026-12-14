@@ -143,7 +143,8 @@ class PilotTests(unittest.TestCase):
         published.pop("common")
         self.assertEqual(published, {
             "issue": 43, "runId": 1234, "attempt": 2, "status": "waiting_ci",
-            "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40
+            "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40,
+            "budgetVersion": 1
         })
         self.assertIn("/actions/runs/1234/attempts/2", body)
         self.assertNotIn("pullNumber", record(local_review))
@@ -1585,6 +1586,42 @@ class PilotTests(unittest.TestCase):
             records, legacy_runs = pilot.budget_history(90)
         self.assertEqual(records, [("development", 90, 0, 10, 1, "a" * 40, 0)])
         self.assertEqual(legacy_runs, {(9, 1)})
+
+    def test_blocked_runs_do_not_consume_development_budget(self):
+        head = "a" * 40
+        state = {"issue": "90", "sha": head, "request": {"developer": "codex"}}
+        bot = {"id": pilot.ACTIONS_BOT_ID}
+        comments = [{"user": bot, "body":
+                     f"{pilot.BUDGET_PREFIX}development 90 0 10 1 {head} 0 -->"}]
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "13", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_dispatch", "REQUESTED_ISSUE": "90",
+               "APPROVE_EXTRA_ATTEMPT": "false"}
+
+        def write(*args, **kwargs):
+            body = next(arg.removeprefix("body=") for arg in args if arg.startswith("body="))
+            comments.append({"user": bot, "body": body})
+            return MagicMock(returncode=0)
+
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "paginated", side_effect=lambda path: list(comments)), \
+                patch.object(pilot, "run", side_effect=write) as command, patch.object(pilot, "summary"):
+            # Real status serialization is used for a reserved failure and two blocked
+            # executions (no reservation), as produced by record_agentopia_failure.
+            for run_id in (10, 11, 12):
+                comments.append({"user": bot, "body":
+                                 pilot.agentopia_comment(state, "failed", run_id, 1)})
+            records, legacy = pilot.budget_history(90)
+            self.assertEqual(len(records), 1)
+            self.assertEqual(legacy, set())
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertIn("2/3", command.call_args.args[-1])
+            os.environ["GITHUB_RUN_ID"] = "14"
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertIn("3/3", command.call_args.args[-1])
+            os.environ["GITHUB_RUN_ID"] = "15"
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertEqual(command.call_count, 2)
 
     def test_sync_reports_a_conflict_and_base_enforcement_reads_the_ruleset(self):
         with patch.object(pilot, "run", return_value=MagicMock(returncode=1)), \
