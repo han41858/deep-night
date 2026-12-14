@@ -1503,12 +1503,66 @@ class PilotTests(unittest.TestCase):
             os.environ["GITHUB_RUN_ID"] = "11"
             with self.assertRaisesRegex(pilot.Waiting, "수동"):
                 pilot.reserve_budget("base_sync", 90, 91, head, 2)
-            os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", COMPLETION_PR="91")
+            os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", COMPLETION_PR="92")
+            with self.assertRaisesRegex(pilot.Waiting, "수동"):
+                pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ["COMPLETION_PR"] = "91"
             pilot.reserve_budget("base_sync", 90, 91, head, 2)
             os.environ["GITHUB_RUN_ID"] = "12"
             with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
                 pilot.reserve_budget("base_sync", 90, 91, "b" * 40, 2)
             self.assertEqual(command.call_count, 2)
+
+    def test_development_budget_counts_legacy_and_allows_only_explicit_extra_attempt(self):
+        records = []
+        legacy = {(7, 1), (8, 1)}
+        head = "a" * 40
+
+        def write(*args, **kwargs):
+            fields = next(arg for arg in args if arg.startswith("body=")).splitlines()[-1]
+            fields = fields.removeprefix(pilot.BUDGET_PREFIX).removesuffix(" -->").split()
+            records.append((fields[0], *map(int, fields[1:5]), fields[5], int(fields[6])))
+            return MagicMock(returncode=0)
+
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "10", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_dispatch", "REQUESTED_ISSUE": "90",
+               "APPROVE_EXTRA_ATTEMPT": "false"}
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "budget_history", side_effect=lambda issue: (list(records), legacy)), \
+                patch.object(pilot, "run", side_effect=write) as command, patch.object(pilot, "summary"):
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            legacy.add((10, 1))  # Status of a reserved run must not be counted again.
+            os.environ["GITHUB_RUN_ID"] = "11"
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            os.environ.update(APPROVE_EXTRA_ATTEMPT="true", REQUESTED_ISSUE="91")
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            os.environ.update(REQUESTED_ISSUE="90", GITHUB_RUN_ATTEMPT="2")
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            os.environ["GITHUB_RUN_ATTEMPT"] = "1"
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertEqual(command.call_count, 2)
+
+    def test_development_reserves_before_model_and_not_for_missing_settings(self):
+        state = {"issue": "90", "sha": "a" * 40, "branch": "ai/issue-90",
+                 "request": {"developer": "codex"}}
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": ""}), \
+                patch.object(pilot, "reserve_budget") as reserve:
+            with self.assertRaises(pilot.ProviderConfigError):
+                pilot.reserve_development(state)
+            reserve.assert_not_called()
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "mock", "OPENAI_MODEL": "mock"}), \
+                patch.object(pilot, "load_state", return_value=state), \
+                patch.object(pilot, "check_request"), patch.object(pilot, "remote_branch", return_value=""), \
+                patch.object(pilot, "remote_prs", return_value=[]), \
+                patch.object(pilot, "reserve_budget", side_effect=pilot.Waiting("limit")) as reserve, \
+                patch.object(pilot, "record_agentopia") as record:
+            with self.assertRaisesRegex(pilot.Waiting, "limit"):
+                pilot.develop()
+            reserve.assert_called_once_with("development", 90, 0, state["sha"], 3)
+            record.assert_not_called()
 
     def test_durable_budget_does_not_execute_without_confirmed_bot_record(self):
         env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "10", "GITHUB_RUN_ATTEMPT": "1",
@@ -1582,7 +1636,7 @@ class PilotTests(unittest.TestCase):
                     stack.enter_context(patch.object(pilot, "check_publishing_token"))
                     stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, head)))
                     stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
-                    stack.enter_context(patch.object(pilot, "reserve_budget"))
+                    reserve = stack.enter_context(patch.object(pilot, "reserve_budget"))
                     stack.enter_context(patch.object(pilot, "completion_approval"))
                     preview = stack.enter_context(patch.object(pilot, "completion_preview"))
                     stack.enter_context(patch.object(pilot, "completion_sequence"))
@@ -1641,6 +1695,10 @@ class PilotTests(unittest.TestCase):
                             self.assertIn("Refs #90", message)
                             self.assertIn("Co-authored-by: Codex <noreply@openai.com>", message)
                         self.assertIn("state_reason=completed", commands.call_args_list[-1].args)
+                        expected = [] if already_merged else [
+                            ("merge", 90, 91, head, pilot.COMPLETION_WRITE_LIMIT)]
+                        expected.append(("issue_close", 90, 91, head, pilot.COMPLETION_WRITE_LIMIT))
+                        self.assertEqual([call.args for call in reserve.call_args_list], expected)
 
     def test_mergeability_refresh_retries_and_stops_if_head_changes(self):
         pr = {"head": {"sha": "reviewed"}, "base": {"ref": "dev"}, "state": "open",
