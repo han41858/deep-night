@@ -1332,6 +1332,7 @@ class PilotTests(unittest.TestCase):
         stack.enter_context(patch.object(pilot, "check_publishing_token"))
         stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, pr["head"]["sha"])))
         stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
+        stack.enter_context(patch.object(pilot, "reserve_budget"))
         stack.enter_context(patch.object(pilot, "completion_approval"))
         stack.enter_context(patch.object(pilot, "completion_preview"))
         stack.enter_context(patch.object(pilot, "completion_sequence"))
@@ -1358,7 +1359,7 @@ class PilotTests(unittest.TestCase):
             # dev is unchanged since the sync: nothing to do until the new head is reviewed.
             ([dev], [opened], "독립 리뷰 기록", 0),
             # dev moved again: bring it in once more, still without merging.
-            ([newer], [opened, merge, single], "반영했습니다", 1),
+            ([newer], [opened, merge, single], "반영 요청을 접수했습니다", 1),
             # The branch already took dev twice.
             ([newer], [opened, merge, merge], "상한", 0),
         )
@@ -1440,7 +1441,7 @@ class PilotTests(unittest.TestCase):
               "event": "pull_request", "created_at": "2026-12-08T02:00:00Z", "status": "completed",
               "conclusion": "success", "pull_requests": [{"number": 91, "base": {"ref": "dev", "sha": base}}]}
         commit = {"parents": [{"sha": base}], "files": []}
-        for moved, error in ((True, "반영했습니다"), (False, "거부")):
+        for moved, error in ((True, "반영 요청을 접수했습니다"), (False, "거부")):
             with self.subTest(moved=moved), ExitStack() as stack:
                 stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open", "labels": []}))
                 commands = self.completion_run(
@@ -1481,12 +1482,66 @@ class PilotTests(unittest.TestCase):
                 self.assertEqual(paths, ["repos/owner/repo/pulls/91/merge"]
                                  + ([] if error else ["repos/owner/repo/issues/90"]))
 
+    def test_durable_budget_counts_failed_attempts_across_runs_and_heads(self):
+        records = []
+        head = "a" * 40
+
+        def write(*args, **kwargs):
+            marker = next(arg for arg in args if arg.startswith("body=")).splitlines()[-1]
+            fields = marker.removeprefix(pilot.BUDGET_PREFIX).removesuffix(" -->").split()
+            records.append((fields[0], *map(int, fields[1:5]), fields[5], int(fields[6])))
+            return MagicMock(returncode=1)  # Lost response, but the record exists remotely.
+
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "10", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_run", "COMPLETION_PR": ""}
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "budget_history", side_effect=lambda issue: (list(records), set())), \
+                patch.object(pilot, "run", side_effect=write) as command, patch.object(pilot, "summary"):
+            pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            with self.assertRaisesRegex(pilot.Waiting, "이미"):
+                pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ["GITHUB_RUN_ID"] = "11"
+            with self.assertRaisesRegex(pilot.Waiting, "수동"):
+                pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", COMPLETION_PR="91")
+            pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ["GITHUB_RUN_ID"] = "12"
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("base_sync", 90, 91, "b" * 40, 2)
+            self.assertEqual(command.call_count, 2)
+
+    def test_durable_budget_does_not_execute_without_confirmed_bot_record(self):
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "10", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_dispatch"}
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "budget_history", return_value=([], set())), \
+                patch.object(pilot, "run", return_value=MagicMock(returncode=1)) as command:
+            with self.assertRaisesRegex(pilot.PilotError, "기록을 확인하지 못했습니다"):
+                pilot.reserve_budget("development", 90, 0, "a" * 40, 2)
+            command.assert_called_once()
+
+    def test_budget_history_ignores_user_markers_and_counts_legacy_bot_runs(self):
+        marker = f"{pilot.BUDGET_PREFIX}development 90 0 10 1 {'a' * 40} 0 -->"
+        legacy = pilot.b64encode(json.dumps({"issue": 90, "runId": 9, "attempt": 1}).encode()).decode()
+        comments = [{"user": {"id": 1}, "body": marker},
+                    {"user": {"id": pilot.ACTIONS_BOT_ID}, "body": marker},
+                    {"user": {"id": pilot.ACTIONS_BOT_ID}, "body": f"<!-- deep-night-ai-state:{legacy} -->"}]
+        with patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "paginated", return_value=comments):
+            records, legacy_runs = pilot.budget_history(90)
+        self.assertEqual(records, [("development", 90, 0, 10, 1, "a" * 40, 0)])
+        self.assertEqual(legacy_runs, {(9, 1)})
+
     def test_sync_reports_a_conflict_and_base_enforcement_reads_the_ruleset(self):
         with patch.object(pilot, "run", return_value=MagicMock(returncode=1)), \
                 patch.object(pilot, "repository", return_value="owner/repo"), \
-                patch.object(pilot, "api", return_value={"parents": [{"sha": "b" * 40}]}):
+                patch.object(pilot, "reserve_budget") as reserve, \
+                patch.object(pilot, "api", side_effect=[
+                    {"parents": [{"sha": "b" * 40}]}, {"head": {"sha": "a" * 40}},
+                ]):
             with self.assertRaisesRegex(pilot.Waiting, "충돌"):
-                pilot.sync_with_base("repos/owner/repo/pulls/91", "a" * 40)
+                pilot.sync_with_base("repos/owner/repo/pulls/91", "a" * 40, 90)
+            reserve.assert_called_once_with("base_sync", 90, 91, "a" * 40, pilot.SYNC_LIMIT, 0)
         rule = {"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": True}}
         with patch.object(pilot, "repository", return_value="owner/repo"), patch.object(pilot, "BASE", "dev"):
             with patch.object(pilot, "api", return_value=[{"type": "deletion"}, rule]) as api:
@@ -1527,6 +1582,7 @@ class PilotTests(unittest.TestCase):
                     stack.enter_context(patch.object(pilot, "check_publishing_token"))
                     stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, head)))
                     stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
+                    stack.enter_context(patch.object(pilot, "reserve_budget"))
                     stack.enter_context(patch.object(pilot, "completion_approval"))
                     preview = stack.enter_context(patch.object(pilot, "completion_preview"))
                     stack.enter_context(patch.object(pilot, "completion_sequence"))
@@ -1560,7 +1616,7 @@ class PilotTests(unittest.TestCase):
                         self.assertEqual(preview.call_count, manual_hold)
                     elif stale and enforced:
                         # A newer dev is merged into the work branch; the merge is retried after its CI.
-                        with self.assertRaisesRegex(pilot.Waiting, "반영했습니다"):
+                        with self.assertRaisesRegex(pilot.Waiting, "반영 요청을 접수했습니다"):
                             pilot.complete_issue(91, head)
                         commands.assert_called_once()
                         self.assertIn("repos/owner/repo/pulls/91/update-branch", commands.call_args.args)
