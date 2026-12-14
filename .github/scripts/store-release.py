@@ -12,6 +12,7 @@ from zipfile import ZipFile
 VERSION = re.compile(r"[0-9]{8}_[0-9]{6}")
 RELEASE_TAG = re.compile(r"v[0-9]{8}_[0-9]{6}")
 RELEASE_AUTHOR = "github-actions[bot]"
+TAG_MARKER = "deepNight automated store publication v1"
 BUNDLE = Path("release-bundle")
 
 
@@ -184,7 +185,9 @@ def record_publication(sha, version):
     if any(item["ref"] == ref for item in tags):
         check(api(f"{prefix}/commits/{tag}")["sha"] == sha, f"{tag} 태그가 다른 커밋을 가리킵니다")
     else:
-        post(f"{prefix}/git/refs", ref=ref, sha=sha)
+        annotated = post(f"{prefix}/git/tags", tag=tag, message=TAG_MARKER,
+                         object=sha, type="commit")
+        post(f"{prefix}/git/refs", ref=ref, sha=annotated["sha"])
 
     deployments = api(f"{prefix}/deployments?sha={sha}&environment=production")
     description = f"deepNight {version} published to the Chrome Web Store"
@@ -278,6 +281,21 @@ def delete(path):
     gh("api", "--method", "DELETE", path)
 
 
+def automated_tag_object(prefix, name):
+    """Legacy lightweight tags and unrecognized annotations have no deletion proof."""
+    refs = api(f"{prefix}/git/matching-refs/tags/{name}")
+    ref = next((item for item in refs if item["ref"] == f"refs/tags/{name}"), None)
+    if not ref or ref.get("object", {}).get("type") != "tag":
+        return None
+    object_sha = ref["object"]["sha"]
+    annotation = api(f"{prefix}/git/tags/{object_sha}")
+    if (annotation.get("sha") == object_sha and annotation.get("tag") == name
+            and annotation.get("message", "").rstrip("\n") == TAG_MARKER
+            and annotation.get("object", {}).get("type") == "commit"):
+        return object_sha
+    return None
+
+
 def cleanup_releases(sha, version):
     check(re.fullmatch(r"[0-9a-f]{40}", sha) and VERSION.fullmatch(version), "잘못된 Release 정리 입력")
     prefix = f"repos/{repo()}"
@@ -297,22 +315,37 @@ def cleanup_releases(sha, version):
         key=lambda release: release["tag_name"],
     )
     removed = []
+    preserved = []
     failed = []
     for release in targets:
         name = release["tag_name"]
+        try:
+            tag_object = automated_tag_object(prefix, name)
+        except (KeyError, ValueError, subprocess.CalledProcessError):
+            # Failed provenance lookup must not lead to a destructive write.
+            failed.append(f"Tag provenance {name}")
+            continue
         try:
             delete(f"{prefix}/releases/{release['id']}")
         except subprocess.CalledProcessError:
             failed.append(f"Release {name}")
             continue
+        if not tag_object:
+            preserved.append(name)
+            continue
         try:
+            if automated_tag_object(prefix, name) != tag_object:
+                preserved.append(name)
+                continue
             delete(f"{prefix}/git/refs/tags/{name}")
-        except subprocess.CalledProcessError:
+        except (KeyError, ValueError, subprocess.CalledProcessError):
             failed.append(f"Tag {name}")
             continue
         removed.append(name)
     if removed:
         summary("정리한 Release와 Tag · " + ", ".join(f"`{name}`" for name in removed))
+    if preserved:
+        summary("Release만 정리하고 출처 미확인 Tag 보존 · " + ", ".join(f"`{name}`" for name in preserved))
     if tag in removed:
         summary(f"더 최신 Release `{newest}`가 있어 `{tag}`의 Release와 Tag는 남기지 않았습니다. "
                 "Deployment 기록은 유지됩니다.")
