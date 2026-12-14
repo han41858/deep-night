@@ -871,7 +871,8 @@ def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=
     developer = state["request"]["developer"]
     reviewer = "claude" if developer == "codex" else "codex"
     record = {"issue": int(state["issue"]), "runId": run_id, "attempt": attempt,
-              "status": status, "developer": developer, "reviewer": reviewer}
+              "status": status, "developer": developer, "reviewer": reviewer,
+              "budgetVersion": 1}
     if pull_number is not None:
         record.update(pullNumber=pull_number, head=head)
         if status == "waiting_ci" and state.get("sha") and state.get("issue_hash"):
@@ -1839,7 +1840,10 @@ def budget_history(issue):
                                                 validate=True))
                 except (ValueError, UnicodeError):
                     continue
+                # Current-format status comments are diagnostic only. A blocked or
+                # preflight-failed run with no reservation must not consume the budget.
                 if (isinstance(state, dict) and state.get("issue") == issue
+                        and "budgetVersion" not in state
                         and type(state.get("runId")) is int and state["runId"] > 0
                         and type(state.get("attempt")) is int and state["attempt"] > 0):
                     legacy_runs.add((state["runId"], state["attempt"]))
