@@ -983,6 +983,10 @@ def usage_counters(usage):
         for key in ("cached_tokens", "cache_write_tokens"):
             value = details.get(key)
             counters.append(f"{key}={value if type(value) is int else '미확인'}")
+    if "output_tokens_details" in usage:
+        details = usage["output_tokens_details"]
+        value = details.get("reasoning_tokens") if isinstance(details, dict) else None
+        counters.append(f"reasoning_tokens={value if type(value) is int else '미확인'}")
     return ", ".join(counters)
 
 
@@ -1037,8 +1041,13 @@ def invoke(endpoint, headers, payload, role, *, retry=True):
                             retryable, f"{role} · {failure}") from None
     counters = usage_counters(data.get("usage"))
     model = data.get("model", "")
-    model = model if isinstance(model, str) and re.fullmatch(r"[\w.-]+", model) else "미확인"
-    model_diagnostic(f"{role}: 모델 `{model}`, {time.monotonic() - start:.1f}초, {counters or '사용량 미확인'}")
+    if isinstance(model, str) and re.fullmatch(r"[\w.-]+", model):
+        model_label = f"모델 `{model}`"
+    else:
+        requested = payload.get("model", "")
+        requested = requested if isinstance(requested, str) and re.fullmatch(r"[\w.-]+", requested) else "미확인"
+        model_label = f"요청 모델 `{requested}` (응답 모델 미확인)"
+    model_diagnostic(f"{role}: {model_label}, {time.monotonic() - start:.1f}초, {counters or '사용량 미확인'}")
     return data
 
 
@@ -1249,9 +1258,10 @@ def explore(provider, role, instructions, content, files, output_limit, recheck,
     development = role == "development"
     repaired_response = False
 
-    def submit(options):
+    def submit(options, request_type):
         nonlocal repaired_response
         recheck()
+        model_diagnostic(f"{role}: 요청 유형 `{request_type}`")
         try:
             return ask_model(provider, role, instructions + options, {**content, **context}, output_limit)
         except ModelResultError as error:
@@ -1260,6 +1270,7 @@ def explore(provider, role, instructions, content, files, output_limit, recheck,
             repaired_response = True
             model_diagnostic(f"development: {error.code}, 응답 형식 교정 1회")
             recheck()
+            model_diagnostic("development: 요청 유형 `format_correction`")
             return ask_model(provider, role, instructions + options + (
                 " The prior response was unusable. Return one complete JSON object. "
                 "Use short, unique anchors and keep the full set of edits concise."
@@ -1282,13 +1293,13 @@ def explore(provider, role, instructions, content, files, output_limit, recheck,
                     "{status: in_progress, requests: [...]} for one final targeted lookup."
                 )
         model_diagnostic(f"{role}: 탐색·제출 {attempt + 1}/3회차, 누적 조회 결과 {len(evidence)}개")
-        result = submit(options)
+        result = submit(options, "exploration" if can_inspect else "final_submission")
         if development and not can_inspect and result.get("status") in ("inspect", "in_progress"):
             recovery = inspect_sources(result.get("requests"), files, INSPECTION_BYTES, search_context=True)
             if any(item.get("lines") and item not in evidence for item in recovery):
                 evidence.extend(item for item in recovery if item not in evidence)
                 model_diagnostic("development: 문맥 보완 후 최종 제출 1회")
-                result = submit(" Submit the final result now.")
+                result = submit(" Submit the final result now.", "final_submission")
             if result.get("status") in ("inspect", "in_progress"):
                 raise ModelResultError("Development still lacks evidence after the targeted lookup.",
                                        code="insufficient_context")
