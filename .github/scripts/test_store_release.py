@@ -262,7 +262,7 @@ class ReleaseCleanupTests(unittest.TestCase):
         return {"id": release_id, "tag_name": tag, "draft": draft, "prerelease": prerelease,
                 "author": author, "name": f"🚀 deepNight {tag[1:]}" if name is None else name}
 
-    def cleanup(self, version, rows, tag_sha=None, fail=()):
+    def cleanup(self, version, rows, tag_sha=None, fail=(), manual_tags=()):
         """Run the cleanup against fake releases and return (deleted paths, summaries, error)."""
         deleted = []
 
@@ -275,6 +275,18 @@ class ReleaseCleanupTests(unittest.TestCase):
             return "\n".join(json.dumps(row) for row in rows)
 
         responses = {f"{self.prefix}/commits/v{version}": {"sha": tag_sha or self.sha}}
+        for row in rows:
+            name = row["tag_name"]
+            object_sha = f"{row['id']:040x}"
+            manual = name in manual_tags
+            responses[f"{self.prefix}/git/matching-refs/tags/{name}"] = [
+                {"ref": f"refs/tags/{name}", "object": {
+                    "type": "commit" if manual else "tag", "sha": object_sha}},
+            ]
+            responses[f"{self.prefix}/git/tags/{object_sha}"] = {
+                "sha": object_sha, "tag": name, "message": release.TAG_MARKER,
+                "object": {"type": "commit", "sha": self.sha},
+            }
         error = None
         with patch.dict(os.environ, GITHUB_REPOSITORY=self.repo), \
              patch.object(release, "api", side_effect=responses.__getitem__), \
@@ -312,6 +324,14 @@ class ReleaseCleanupTests(unittest.TestCase):
         self.assertEqual(deleted, self.paths(3, "v20261209_195841") + self.paths(4, "v20261210_155523"))
         self.assertEqual(len(summaries), 1)
         self.assertIn("v20261209_195841", summaries[0])
+
+    def test_cleanup_preserves_legacy_or_manual_tag_even_with_bot_release(self):
+        old = "v20261209_195841"
+        rows = [self.row(5, "v20261211_101010"), self.row(3, old)]
+        deleted, summaries, error = self.cleanup("20261211_101010", rows, manual_tags=(old,))
+        self.assertIsNone(error)
+        self.assertEqual(deleted, [f"{self.prefix}/releases/3"])
+        self.assertIn("Tag 보존", summaries[0])
 
     def test_cleanup_keeps_tags_without_an_automation_release(self):
         # A tag with the automation shape but no Release is not listed, so nothing can target it.
@@ -434,6 +454,9 @@ class ReleaseCleanupTests(unittest.TestCase):
         }
         with patch.dict(os.environ, GITHUB_REPOSITORY=self.repo), \
              patch.object(release, "api", side_effect=responses.__getitem__), \
-             patch.object(release, "summary"), patch.object(release, "post") as post:
+             patch.object(release, "summary"), patch.object(release, "post", return_value={"sha": "b" * 40}) as post:
             release.record_publication(self.sha, version)
-            post.assert_called_once_with(f"{self.prefix}/git/refs", ref=f"refs/tags/{tag}", sha=self.sha)
+            self.assertEqual(post.call_count, 2)
+            post.assert_any_call(f"{self.prefix}/git/tags", tag=tag, message=release.TAG_MARKER,
+                                 object=self.sha, type="commit")
+            post.assert_any_call(f"{self.prefix}/git/refs", ref=f"refs/tags/{tag}", sha="b" * 40)
