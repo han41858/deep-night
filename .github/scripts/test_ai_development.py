@@ -143,7 +143,8 @@ class PilotTests(unittest.TestCase):
         published.pop("common")
         self.assertEqual(published, {
             "issue": 43, "runId": 1234, "attempt": 2, "status": "waiting_ci",
-            "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40
+            "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40,
+            "budgetVersion": 1
         })
         self.assertIn("/actions/runs/1234/attempts/2", body)
         self.assertNotIn("pullNumber", record(local_review))
@@ -165,8 +166,8 @@ class PilotTests(unittest.TestCase):
         common = record.pop("common")
         self.assertEqual(record, {
             "issue": 43, "runId": 1234, "attempt": 2, "status": "waiting_ci",
-            "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40,
-            "base": "b" * 40, "issueHash": "c" * 64
+            "developer": "codex", "reviewer": "claude", "budgetVersion": 1,
+            "pullNumber": 50, "head": "a" * 40, "base": "b" * 40, "issueHash": "c" * 64
         })
         self.assertEqual(common, {
             "version": 1, "issue": 43, "status": "waiting_ci", "runId": 1234, "attempt": 2,
@@ -1067,6 +1068,8 @@ class PilotTests(unittest.TestCase):
                     proof = pilot.completion_proof(90, pr)
                     self.assertEqual("common" in proof, name == "common")
                     proof.pop("common", None)
+                    # Only current markers carry the field that keeps them out of the legacy run count.
+                    self.assertEqual(proof.pop("budgetVersion", None), 1 if name == "common" else None)
                     self.assertEqual(proof, legacy)
             # Completion reads the engine fields; a common object alone is not a proof.
             only_common = pilot.agentopia_comment(state, "reviewing", 1234, 2)
@@ -1332,6 +1335,7 @@ class PilotTests(unittest.TestCase):
         stack.enter_context(patch.object(pilot, "check_publishing_token"))
         stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, pr["head"]["sha"])))
         stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
+        stack.enter_context(patch.object(pilot, "reserve_budget"))
         stack.enter_context(patch.object(pilot, "completion_approval"))
         stack.enter_context(patch.object(pilot, "completion_preview"))
         stack.enter_context(patch.object(pilot, "completion_sequence"))
@@ -1358,7 +1362,7 @@ class PilotTests(unittest.TestCase):
             # dev is unchanged since the sync: nothing to do until the new head is reviewed.
             ([dev], [opened], "독립 리뷰 기록", 0),
             # dev moved again: bring it in once more, still without merging.
-            ([newer], [opened, merge, single], "반영했습니다", 1),
+            ([newer], [opened, merge, single], "반영 요청을 접수했습니다", 1),
             # The branch already took dev twice.
             ([newer], [opened, merge, merge], "상한", 0),
         )
@@ -1440,7 +1444,7 @@ class PilotTests(unittest.TestCase):
               "event": "pull_request", "created_at": "2026-12-08T02:00:00Z", "status": "completed",
               "conclusion": "success", "pull_requests": [{"number": 91, "base": {"ref": "dev", "sha": base}}]}
         commit = {"parents": [{"sha": base}], "files": []}
-        for moved, error in ((True, "반영했습니다"), (False, "거부")):
+        for moved, error in ((True, "반영 요청을 접수했습니다"), (False, "거부")):
             with self.subTest(moved=moved), ExitStack() as stack:
                 stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open", "labels": []}))
                 commands = self.completion_run(
@@ -1481,12 +1485,156 @@ class PilotTests(unittest.TestCase):
                 self.assertEqual(paths, ["repos/owner/repo/pulls/91/merge"]
                                  + ([] if error else ["repos/owner/repo/issues/90"]))
 
+    def test_durable_budget_counts_failed_attempts_across_runs_and_heads(self):
+        records = []
+        head = "a" * 40
+
+        def write(*args, **kwargs):
+            marker = next(arg for arg in args if arg.startswith("body=")).splitlines()[-1]
+            fields = marker.removeprefix(pilot.BUDGET_PREFIX).removesuffix(" -->").split()
+            records.append((fields[0], *map(int, fields[1:5]), fields[5], int(fields[6])))
+            return MagicMock(returncode=1)  # Lost response, but the record exists remotely.
+
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "10", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_run", "COMPLETION_PR": ""}
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "budget_history", side_effect=lambda issue: (list(records), set())), \
+                patch.object(pilot, "run", side_effect=write) as command, patch.object(pilot, "summary"):
+            pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            with self.assertRaisesRegex(pilot.Waiting, "이미"):
+                pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ["GITHUB_RUN_ID"] = "11"
+            with self.assertRaisesRegex(pilot.Waiting, "수동"):
+                pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", COMPLETION_PR="92")
+            with self.assertRaisesRegex(pilot.Waiting, "수동"):
+                pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ["COMPLETION_PR"] = "91"
+            pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ["GITHUB_RUN_ID"] = "12"
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("base_sync", 90, 91, "b" * 40, 2)
+            self.assertEqual(command.call_count, 2)
+
+    def test_development_budget_counts_legacy_and_allows_only_explicit_extra_attempt(self):
+        records = []
+        legacy = {(7, 1), (8, 1)}
+        head = "a" * 40
+
+        def write(*args, **kwargs):
+            fields = next(arg for arg in args if arg.startswith("body=")).splitlines()[-1]
+            fields = fields.removeprefix(pilot.BUDGET_PREFIX).removesuffix(" -->").split()
+            records.append((fields[0], *map(int, fields[1:5]), fields[5], int(fields[6])))
+            return MagicMock(returncode=0)
+
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "10", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_dispatch", "REQUESTED_ISSUE": "90",
+               "APPROVE_EXTRA_ATTEMPT": "false"}
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "budget_history", side_effect=lambda issue: (list(records), legacy)), \
+                patch.object(pilot, "run", side_effect=write) as command, patch.object(pilot, "summary"):
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            legacy.add((10, 1))  # Status of a reserved run must not be counted again.
+            os.environ["GITHUB_RUN_ID"] = "11"
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            os.environ.update(APPROVE_EXTRA_ATTEMPT="true", REQUESTED_ISSUE="91")
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            os.environ.update(REQUESTED_ISSUE="90", GITHUB_RUN_ATTEMPT="2")
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            os.environ["GITHUB_RUN_ATTEMPT"] = "1"
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertEqual(command.call_count, 2)
+
+    def test_development_reserves_before_model_and_not_for_missing_settings(self):
+        state = {"issue": "90", "sha": "a" * 40, "branch": "ai/issue-90",
+                 "request": {"developer": "codex"}}
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": ""}), \
+                patch.object(pilot, "reserve_budget") as reserve:
+            with self.assertRaises(pilot.ProviderConfigError):
+                pilot.reserve_development(state)
+            reserve.assert_not_called()
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "mock", "OPENAI_MODEL": "mock"}), \
+                patch.object(pilot, "load_state", return_value=state), \
+                patch.object(pilot, "check_request"), patch.object(pilot, "remote_branch", return_value=""), \
+                patch.object(pilot, "remote_prs", return_value=[]), \
+                patch.object(pilot, "reserve_budget", side_effect=pilot.Waiting("limit")) as reserve, \
+                patch.object(pilot, "record_agentopia") as record:
+            with self.assertRaisesRegex(pilot.Waiting, "limit"):
+                pilot.develop()
+            reserve.assert_called_once_with("development", 90, 0, state["sha"], 3)
+            record.assert_not_called()
+
+    def test_durable_budget_does_not_execute_without_confirmed_bot_record(self):
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "10", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_dispatch"}
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "budget_history", return_value=([], set())), \
+                patch.object(pilot, "run", return_value=MagicMock(returncode=1)) as command:
+            with self.assertRaisesRegex(pilot.PilotError, "기록을 확인하지 못했습니다"):
+                pilot.reserve_budget("development", 90, 0, "a" * 40, 2)
+            command.assert_called_once()
+
+    def test_budget_history_ignores_user_markers_and_counts_legacy_bot_runs(self):
+        marker = f"{pilot.BUDGET_PREFIX}development 90 0 10 1 {'a' * 40} 0 -->"
+        legacy = pilot.b64encode(json.dumps({"issue": 90, "runId": 9, "attempt": 1}).encode()).decode()
+        comments = [{"user": {"id": 1}, "body": marker},
+                    {"user": {"id": pilot.ACTIONS_BOT_ID}, "body": marker},
+                    {"user": {"id": pilot.ACTIONS_BOT_ID}, "body": f"<!-- deep-night-ai-state:{legacy} -->"}]
+        with patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "paginated", return_value=comments):
+            records, legacy_runs = pilot.budget_history(90)
+        self.assertEqual(records, [("development", 90, 0, 10, 1, "a" * 40, 0)])
+        self.assertEqual(legacy_runs, {(9, 1)})
+
+    def test_blocked_runs_do_not_consume_development_budget(self):
+        head = "a" * 40
+        state = {"issue": "90", "sha": head, "request": {"developer": "codex"}}
+        bot = {"id": pilot.ACTIONS_BOT_ID}
+        comments = [{"user": bot, "body":
+                     f"{pilot.BUDGET_PREFIX}development 90 0 10 1 {head} 0 -->"}]
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "13", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_dispatch", "REQUESTED_ISSUE": "90",
+               "APPROVE_EXTRA_ATTEMPT": "false"}
+
+        def write(*args, **kwargs):
+            body = next(arg.removeprefix("body=") for arg in args if arg.startswith("body="))
+            comments.append({"user": bot, "body": body})
+            return MagicMock(returncode=0)
+
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "paginated", side_effect=lambda path: list(comments)), \
+                patch.object(pilot, "run", side_effect=write) as command, patch.object(pilot, "summary"):
+            # Real status serialization is used for a reserved failure and two blocked
+            # executions (no reservation), as produced by record_agentopia_failure.
+            for run_id in (10, 11, 12):
+                comments.append({"user": bot, "body":
+                                 pilot.agentopia_comment(state, "failed", run_id, 1)})
+            records, legacy = pilot.budget_history(90)
+            self.assertEqual(len(records), 1)
+            self.assertEqual(legacy, set())
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertIn("2/3", command.call_args.args[-1])
+            os.environ["GITHUB_RUN_ID"] = "14"
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertIn("3/3", command.call_args.args[-1])
+            os.environ["GITHUB_RUN_ID"] = "15"
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertEqual(command.call_count, 2)
+
     def test_sync_reports_a_conflict_and_base_enforcement_reads_the_ruleset(self):
         with patch.object(pilot, "run", return_value=MagicMock(returncode=1)), \
                 patch.object(pilot, "repository", return_value="owner/repo"), \
-                patch.object(pilot, "api", return_value={"parents": [{"sha": "b" * 40}]}):
+                patch.object(pilot, "reserve_budget") as reserve, \
+                patch.object(pilot, "api", side_effect=[
+                    {"parents": [{"sha": "b" * 40}]}, {"head": {"sha": "a" * 40}},
+                ]):
             with self.assertRaisesRegex(pilot.Waiting, "충돌"):
-                pilot.sync_with_base("repos/owner/repo/pulls/91", "a" * 40)
+                pilot.sync_with_base("repos/owner/repo/pulls/91", "a" * 40, 90)
+            reserve.assert_called_once_with("base_sync", 90, 91, "a" * 40, pilot.SYNC_LIMIT, 0)
         rule = {"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": True}}
         with patch.object(pilot, "repository", return_value="owner/repo"), patch.object(pilot, "BASE", "dev"):
             with patch.object(pilot, "api", return_value=[{"type": "deletion"}, rule]) as api:
@@ -1527,6 +1675,7 @@ class PilotTests(unittest.TestCase):
                     stack.enter_context(patch.object(pilot, "check_publishing_token"))
                     stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, head)))
                     stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
+                    reserve = stack.enter_context(patch.object(pilot, "reserve_budget"))
                     stack.enter_context(patch.object(pilot, "completion_approval"))
                     preview = stack.enter_context(patch.object(pilot, "completion_preview"))
                     stack.enter_context(patch.object(pilot, "completion_sequence"))
@@ -1560,7 +1709,7 @@ class PilotTests(unittest.TestCase):
                         self.assertEqual(preview.call_count, manual_hold)
                     elif stale and enforced:
                         # A newer dev is merged into the work branch; the merge is retried after its CI.
-                        with self.assertRaisesRegex(pilot.Waiting, "반영했습니다"):
+                        with self.assertRaisesRegex(pilot.Waiting, "반영 요청을 접수했습니다"):
                             pilot.complete_issue(91, head)
                         commands.assert_called_once()
                         self.assertIn("repos/owner/repo/pulls/91/update-branch", commands.call_args.args)
@@ -1585,6 +1734,10 @@ class PilotTests(unittest.TestCase):
                             self.assertIn("Refs #90", message)
                             self.assertIn("Co-authored-by: Codex <noreply@openai.com>", message)
                         self.assertIn("state_reason=completed", commands.call_args_list[-1].args)
+                        expected = [] if already_merged else [
+                            ("merge", 90, 91, head, pilot.COMPLETION_WRITE_LIMIT)]
+                        expected.append(("issue_close", 90, 91, head, pilot.COMPLETION_WRITE_LIMIT))
+                        self.assertEqual([call.args for call in reserve.call_args_list], expected)
 
     def test_mergeability_refresh_retries_and_stops_if_head_changes(self):
         pr = {"head": {"sha": "reviewed"}, "base": {"ref": "dev"}, "state": "open",

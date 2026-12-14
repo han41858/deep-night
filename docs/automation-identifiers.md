@@ -101,3 +101,9 @@ GitHub 저장소 설정에 같은 이름으로 있어야 합니다. 의미와 �
 - `artifact-prefix`: 개발 빌드가 `release-bundle-<버전>` 아티팩트를 올리고, 릴리스 검증이 같은 이름 형식만 후보로 인정합니다.
 - `zip-prefix`: 스크립트가 `deepNight_<버전>.zip`을 만들고, 개발 빌드가 같은 파일명으로 설치 ZIP을 보관합니다.
 - `pr-body-marker`: 개발 빌드 요약이 안내한 `Build artifact: <ID>` 줄을 릴리스 PR 본문에서 찾습니다.
+
+## 누적 실행 예약 식별자
+
+- `AI_BUDGET_TOKEN`: 개발 및 완료 워크플로에서 `github.token`을 예약 기록에 전달하는 내부 환경 변수입니다. 별도 저장소 시크릿이 아닙니다.
+- `deepnight-ai-budget:v1`: `.github/scripts/ai-development.py`의 예약 댓글 고정 표식입니다. 기존 `deep-night-ai-state` 상태 마커와 구분합니다.
+- `approve_extra_attempt`, `APPROVE_EXTRA_ATTEMPT`, `REQUESTED_ISSUE`: 개발 워크플로의 명시적 추가 실행 승인 입력과 전달 변수입니다.
