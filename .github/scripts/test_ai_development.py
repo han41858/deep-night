@@ -395,6 +395,58 @@ class PilotTests(unittest.TestCase):
                 self.assertNotIn("private", str(failure.exception))
                 run.assert_called_once_with("gh", "api", "--include", "user", verify=False, token="private token")
 
+    def test_paginated_reads_every_page_through_the_classified_reader(self):
+        full = [{"id": number} for number in range(pilot.PAGE_SIZE)]
+        with patch.object(pilot, "api", side_effect=[full, [{"id": "last"}]]) as api:
+            items = pilot.paginated("repos/han41858/deep-night/issues/1/comments?per_page=100")
+        self.assertEqual(items, [*full, {"id": "last"}])
+        self.assertEqual([call.args[0] for call in api.call_args_list], [
+            "repos/han41858/deep-night/issues/1/comments?per_page=100&page=1",
+            "repos/han41858/deep-night/issues/1/comments?per_page=100&page=2",
+        ])
+        with patch.object(pilot, "api", side_effect=[full, []]) as api:
+            self.assertEqual(pilot.paginated("repos/han41858/deep-night/pulls?state=open&per_page=100"), full)
+        self.assertEqual(api.call_count, 2)
+
+    def test_paginated_preserves_the_rate_limit_code_on_any_page(self):
+        full = [{"id": number} for number in range(pilot.PAGE_SIZE)]
+        response = "HTTP/2.0 403 Forbidden\nX-RateLimit-Remaining: 0\n\nprivate body"
+        limited = subprocess.CompletedProcess([], 1, response, "private stderr")
+        first = subprocess.CompletedProcess([], 0, "HTTP/2.0 200 OK\n\n" + json.dumps(full), "")
+        with patch.object(pilot, "run", side_effect=[first, limited]):
+            with self.assertRaises(pilot.GitHubRateLimitError) as failure:
+                pilot.paginated("repos/han41858/deep-night/issues/1/events?per_page=100")
+        self.assertEqual(failure.exception.code, "github_api_rate_limited")
+        self.assertNotIn("private", str(failure.exception))
+
+    def test_paginated_rejects_paths_and_responses_it_cannot_page(self):
+        with patch.object(pilot, "api") as api:
+            with self.assertRaises(ValueError):
+                pilot.paginated("repos/han41858/deep-night/pulls?per_page=30")
+        api.assert_not_called()
+        with patch.object(pilot, "api", return_value={"message": "not a list"}):
+            with self.assertRaises(ValueError):
+                pilot.paginated("repos/han41858/deep-night/pulls?per_page=100")
+
+    def test_sequence_plan_read_preserves_the_rate_limit_code(self):
+        response = "HTTP/2.0 429 Too Many Requests\n\nprivate body"
+        limited = subprocess.CompletedProcess([], 1, response, "private stderr")
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+                patch.object(pilot, "run", return_value=limited) as run:
+            with self.assertRaises(pilot.GitHubRateLimitError) as failure:
+                pilot.read_plan(7, 1)
+        self.assertEqual(failure.exception.code, "github_api_rate_limited")
+        self.assertNotIn("private", str(failure.exception))
+        run.assert_called_once_with(
+            "gh", "api", "--include", "repos/han41858/deep-night/issues/7/comments?per_page=100&page=1",
+            verify=False, token=None)
+        plan = {"order": [8], "dependencies": {"8": []}, "active": 8}
+        marker = pilot.PLAN_PREFIX + json.dumps(plan, separators=(",", ":")) + pilot.PLAN_SUFFIX
+        comments = [{"id": 5, "user": {"id": 2}, "body": marker}, {"id": 6, "user": {"id": 1}, "body": marker}]
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+                patch.object(pilot, "paginated", return_value=comments):
+            self.assertEqual(pilot.read_plan(7, 1), (6, plan))
+
     def test_publishing_preflight_preserves_the_rate_limit_code(self):
         error = pilot.GitHubRateLimitError("API limit")
         with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
@@ -1298,6 +1350,27 @@ class PilotTests(unittest.TestCase):
             self.completion_sweep(stack, candidate=(91, "b" * 40), targets=[93])
             stack.enter_context(patch.object(pilot, "complete_issue", side_effect=pilot.Waiting("대기")))
             pilot.complete_issues()
+
+    def test_a_rate_limited_pr_ends_the_run_before_any_further_read(self):
+        limited = pilot.GitHubRateLimitError("API limit")
+        # The event's PR hits the limit: neither the listing nor another PR is read with the same token.
+        with ExitStack() as stack:
+            listing, summary, notice = self.completion_sweep(stack, candidate=(91, "b" * 40), targets=[93, 95])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue", side_effect=limited))
+            with self.assertRaises(pilot.GitHubRateLimitError) as failure:
+                pilot.complete_issues()
+            self.assertIs(failure.exception, limited)
+            complete.assert_called_once_with(91, "b" * 40, False)
+            listing.assert_not_called()
+            summary.assert_not_called()
+            notice.assert_called_once_with("error", "자동 완료 실패", "PR #91: API limit")
+        # A listed PR hits the limit: the PRs after it are not started.
+        with ExitStack() as stack:
+            self.completion_sweep(stack, candidate=None, targets=[91, 93, 95])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue", side_effect=[None, limited]))
+            with self.assertRaises(pilot.GitHubRateLimitError):
+                pilot.complete_issues()
+            self.assertEqual([call.args for call in complete.call_args_list], [(91,), (93,)])
 
     def test_event_confirmation_and_head_apply_only_to_the_pr_the_event_names(self):
         env = {"PREVIEW_CONFIRMED": "true"}

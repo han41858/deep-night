@@ -30,6 +30,7 @@ COMPLETION_WRITE_LIMIT = 2
 BUDGET_PREFIX = "<!-- deepnight-ai-budget:v1 "
 # Seconds after which a completion run starts no further PR; the job itself stops at 10 minutes.
 COMPLETION_BUDGET = 420
+PAGE_SIZE = 100
 CI_WORKFLOW_ID = 441101019
 ACTIONS_BOT_ID = 41898282
 MAX_SOURCE = 24_000
@@ -553,9 +554,7 @@ def sequence_topology(parent):
 
 
 def read_plan(parent, bot):
-    result = run("gh", "api", "--paginate", "--slurp",
-                 f"repos/{repository()}/issues/{parent}/comments?per_page=100")
-    comments = [entry for page in json.loads(result.stdout) for entry in page]
+    comments = paginated(f"repos/{repository()}/issues/{parent}/comments?per_page={PAGE_SIZE}")
     matches = [comment for comment in comments if comment["user"]["id"] == bot
                and comment["body"].startswith(PLAN_PREFIX)]
     if len(matches) > 1:
@@ -1822,8 +1821,18 @@ def publish():
 
 
 def paginated(path):
-    result = run("gh", "api", "--paginate", "--slurp", path)
-    return [item for page in json.loads(result.stdout) for item in page]
+    # Each page goes through api() so a rate limit here is reported the same way as on single reads.
+    if not path.endswith(f"per_page={PAGE_SIZE}"):
+        raise ValueError("paginated path must end with the page size")
+    items, page = [], 1
+    while True:
+        batch = api(f"{path}&page={page}")
+        if not isinstance(batch, list):
+            raise ValueError("paginated response must be a list")
+        items.extend(batch)
+        if len(batch) < PAGE_SIZE:
+            return items
+        page += 1
 
 
 def budget_history(issue):
@@ -2235,6 +2244,10 @@ def complete_issues():
         except Waiting as error:
             result_summary("대기", "complete", reason=str(error), state={}, pull_number=number)
             completion_notice("notice", "자동 완료 대기", f"PR #{number}: {error}")
+        except GitHubRateLimitError as error:
+            # The remaining reads share the limited token, so the run ends here with the rate-limit guidance.
+            completion_notice("error", "자동 완료 실패", f"PR #{number}: {error}")
+            raise
         except PilotError as error:
             failed.append(number)
             result_summary("실패", "complete", reason=f"{error.code} · {error}", action="원인 확인 후 재실행",
