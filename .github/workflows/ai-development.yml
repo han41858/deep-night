@@ -20,6 +20,10 @@ on:
         description: 순차 상위 Issue의 변경된 계획을 재확인
         type: boolean
         default: false
+      approve_extra_attempt:
+        description: 누적 상한 도달 시 지정 구현 Issue의 개발 실행 1회 추가 승인
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -116,6 +120,9 @@ jobs:
         if: steps.prepare.outputs.ready == 'true'
         timeout-minutes: 20
         env:
+          AI_BUDGET_TOKEN: ${{ github.token }}
+          APPROVE_EXTRA_ATTEMPT: ${{ inputs.approve_extra_attempt }}
+          REQUESTED_ISSUE: ${{ inputs.issue }}
           GH_TOKEN: ${{ github.token }}
           AI_STATUS_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ steps.prepare.outputs.developer == 'codex' && secrets.AI_OPENAI_API_KEY || '' }}

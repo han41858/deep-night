@@ -25,6 +25,9 @@ STOP = "ai:stop"
 PREVIEW = "preview"
 MANUAL_MERGE = "ai:manual-merge"
 SYNC_LIMIT = 2
+DEVELOPMENT_RUN_LIMIT = 3
+COMPLETION_WRITE_LIMIT = 2
+BUDGET_PREFIX = "<!-- deepnight-ai-budget:v1 "
 # Seconds after which a completion run starts no further PR; the job itself stops at 10 minutes.
 COMPLETION_BUDGET = 420
 CI_WORKFLOW_ID = 441101019
@@ -868,7 +871,8 @@ def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=
     developer = state["request"]["developer"]
     reviewer = "claude" if developer == "codex" else "codex"
     record = {"issue": int(state["issue"]), "runId": run_id, "attempt": attempt,
-              "status": status, "developer": developer, "reviewer": reviewer}
+              "status": status, "developer": developer, "reviewer": reviewer,
+              "budgetVersion": 1}
     if pull_number is not None:
         record.update(pullNumber=pull_number, head=head)
         if status == "waiting_ci" and state.get("sha") and state.get("issue_hash"):
@@ -1417,11 +1421,22 @@ def development_instructions():
     )
 
 
+def reserve_development(state):
+    provider = state["request"]["developer"]
+    names = ("OPENAI_API_KEY", "OPENAI_MODEL") if provider == "codex" else (
+        "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL")
+    missing = [name for name in names if not os.environ.get(name, "").strip()]
+    if missing:
+        raise ProviderConfigError("Missing AI environment settings: " + ", ".join(missing))
+    reserve_budget("development", int(state["issue"]), 0, state["sha"], DEVELOPMENT_RUN_LIMIT)
+
+
 def develop():
     state = load_state()
     check_request(state)
     if remote_branch(state["branch"]) or remote_prs(state["branch"]):
         raise PilotError("An Issue branch or PR already exists.")
+    reserve_development(state)
     record_agentopia(state, "developing")
     if state.get("discover_paths"):
         state["paths"] = select_edit_paths(state)
@@ -1800,6 +1815,85 @@ def paginated(path):
     return [item for page in json.loads(result.stdout) for item in page]
 
 
+def budget_history(issue):
+    """Read bot-authored reservations and prior development attempts, never Issue text."""
+    records = []
+    legacy_runs = set()
+    for comment in paginated(f"repos/{repository()}/issues/{issue}/comments?per_page=100"):
+        if (comment.get("user") or {}).get("id") != ACTIONS_BOT_ID:
+            continue
+        body = comment.get("body") or ""
+        for line in body.splitlines():
+            if line.startswith(BUDGET_PREFIX):
+                match = re.fullmatch(
+                    r"<!-- deepnight-ai-budget:v1 (development|base_sync|merge|issue_close) "
+                    r"([1-9][0-9]*) ([0-9]+) ([1-9][0-9]*) ([1-9][0-9]*) ([0-9a-f]{40}) ([0-9]+) -->",
+                    line,
+                )
+                if not match or int(match[2]) != issue:
+                    raise PilotError("자동화 누적 한도 기록의 형식을 확인할 수 없습니다.")
+                kind, number, pull, run_id, attempt, head, floor = match.groups()
+                records.append((kind, int(number), int(pull), int(run_id), int(attempt), head, int(floor)))
+            elif line.startswith("<!-- deep-night-ai-state:") and line.endswith(" -->"):
+                try:
+                    state = json.loads(b64decode(line.removeprefix("<!-- deep-night-ai-state:").removesuffix(" -->"),
+                                                validate=True))
+                except (ValueError, UnicodeError):
+                    continue
+                # Current-format status comments are diagnostic only. A blocked or
+                # preflight-failed run with no reservation must not consume the budget.
+                if (isinstance(state, dict) and state.get("issue") == issue
+                        and "budgetVersion" not in state
+                        and type(state.get("runId")) is int and state["runId"] > 0
+                        and type(state.get("attempt")) is int and state["attempt"] > 0):
+                    legacy_runs.add((state["runId"], state["attempt"]))
+    return records, legacy_runs
+
+
+def reserve_budget(kind, issue, pull, head, limit, historical_count=0):
+    """Reserve before side effects; a failed or ambiguous write still consumes the reservation."""
+    run_id, attempt = (os.environ.get(key, "") for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"))
+    token = os.environ.get("AI_BUDGET_TOKEN", "").strip()
+    if (not token or not all(re.fullmatch(r"[1-9][0-9]*", value) for value in (run_id, attempt))
+            or not re.fullmatch(r"[0-9a-f]{40}", head)):
+        raise PilotError("누적 한도 기록에 필요한 실행 식별자 또는 토큰이 없습니다.")
+    run_id, attempt = int(run_id), int(attempt)
+    records, legacy_runs = budget_history(issue)
+    scoped = [record for record in records if record[:3] == (kind, issue, pull)]
+    if kind == "development":
+        # State comments for reserved runs are not extra attempts.
+        historical_count = len(legacy_runs - {record[3:5] for record in scoped})
+    floor = max(historical_count if not scoped else 0,
+                max((record[6] for record in scoped), default=0))
+    used = max(historical_count + len(scoped) if kind == "development" else historical_count,
+               floor + len(scoped))
+    if any(record[3:5] == (run_id, attempt) for record in scoped):
+        raise Waiting("현재 실행에서 이미 시도를 기록했습니다. 실제 상태를 확인해 주세요.")
+    explicit = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and attempt == 1
+    if kind != "development":
+        explicit = explicit and os.environ.get("COMPLETION_PR") == str(pull)
+    extra = (kind == "development" and explicit
+             and os.environ.get("APPROVE_EXTRA_ATTEMPT") == "true"
+             and os.environ.get("REQUESTED_ISSUE") == str(issue))
+    if used >= limit and not extra:
+        raise Waiting(f"{kind} 누적 상한({limit}회)에 도달했습니다. 유지보수자 확인이 필요합니다.")
+    if extra and used >= limit:
+        summary("- 유지보수자가 이번 개발 실행 1회를 명시적으로 추가 승인했습니다.")
+    if used and (kind == "development" or any(record[5] == head for record in scoped)) and not explicit:
+        raise Waiting("이전 시도의 결과를 확인한 뒤 유지보수자가 수동으로 다시 실행해 주세요.")
+    record = (kind, issue, pull, run_id, attempt, head, floor)
+    marker = BUDGET_PREFIX + " ".join(map(str, record)) + " -->"
+    body = f"자동화 시도 예약 · {kind} · {used + 1}/{limit}\n\n{marker}"
+    # The development and completion workflows already serialize their respective scopes.
+    # Never retry an uncertain comment write; confirm the exact bot-authored record first.
+    run("gh", "api", "--method", "POST", f"repos/{repository()}/issues/{issue}/comments",
+        "-f", f"body={body}", verify=False, token=token)
+    confirmed, _ = budget_history(issue)
+    if confirmed.count(record) != 1:
+        raise PilotError("누적 한도 기록을 확인하지 못했습니다. 추가 작업을 실행하지 않습니다.")
+    summary(f"- 누적 시도 예약: {kind} {used + 1}/{limit}")
+
+
 def completion_proof(issue, pr, synced=False):
     comments = paginated(f"repos/{repository()}/issues/{issue}/comments?per_page=100")
     for comment in reversed(comments):
@@ -1936,20 +2030,26 @@ def base_enforced():
                for rule in rules)
 
 
-def sync_with_base(pr_path, head):
+def sync_with_base(pr_path, head, issue):
     cursor = head
+    historical_count = 0
     for _ in range(SYNC_LIMIT):
         parents = api(f"repos/{repository()}/commits/{cursor}")["parents"]
         if len(parents) != 2:
             break
         cursor = parents[0]["sha"]
+        historical_count += 1
     else:
         raise Waiting(f"dev 반영 상한({SYNC_LIMIT}회)에 도달했습니다. 유지보수자 확인이 필요합니다.")
+    reserve_budget("base_sync", issue, int(pr_path.rsplit("/", 1)[1]), head, SYNC_LIMIT, historical_count)
     result = run("gh", "api", "--method", "PUT", f"{pr_path}/update-branch",
                  "-f", f"expected_head_sha={head}", verify=False)
     if result.returncode:
-        raise Waiting("dev 변경을 작업 브랜치에 반영하지 못했습니다. 충돌 여부를 확인해 주세요.")
-    raise Waiting("dev 변경을 작업 브랜치에 반영했습니다. 새 HEAD는 필수 CI와 독립 리뷰 기록을 확인한 뒤 머지합니다.")
+        updated = api(pr_path)
+        if updated["head"]["sha"] != head:
+            raise Waiting("dev 반영 요청 후 HEAD가 변경됐습니다. 실제 반영 여부와 새 HEAD를 확인해 주세요.")
+        raise Waiting("dev 반영 요청을 확인하지 못했습니다. 충돌 또는 처리 중 여부를 확인해 주세요.")
+    raise Waiting("dev 반영 요청을 접수했습니다. 실제 새 HEAD의 필수 CI와 독립 리뷰 기록을 확인한 뒤 머지합니다.")
 
 
 def completion_commit_message(issue, title, number, commit, developer):
@@ -1986,14 +2086,17 @@ def complete_issue(number, event_head=None, previewed=False):
     item = issue_metadata(issue)
     if item["state"] == "closed" and item.get("state_reason") == "completed" and pr["merged"]:
         return
-    if item["state"] != "open" and not pr["merged"]:
-        # Retrying cannot change this, so it must not fail every later run that sweeps the open PR.
-        raise Waiting("이슈가 닫혀 있어 자동 완료하지 않습니다. 이슈를 다시 열거나 PR을 닫아 주세요.")
+    if item["state"] != "open":
+        # A non-completed closure is a human decision, even if the PR was merged.
+        raise Waiting("이슈가 닫혀 있어 자동 완료하지 않습니다. 이슈를 다시 열거나 PR을 확인해 주세요.")
     if not pr["merged"]:
         require_auto_merge(item)
     completion_approval(issue, item)
     proof = completion_proof(issue, pr, True)
     head, base = pr["head"]["sha"], proof["base"]
+    request = issue_body(issue)
+    if fingerprint(request) != proof["issueHash"]:
+        raise Waiting("이슈 내용 또는 개발 승인이 바뀌어 재검토가 필요합니다.")
     if head != proof["head"]:
         # The review covered the candidate on its original base; the head that merged dev needs its own record.
         synced = synced_base(proof["head"], head)
@@ -2001,11 +2104,8 @@ def complete_issue(number, event_head=None, previewed=False):
             # A held PR must not receive another dev merge just because an unrelated PR moved dev.
             completion_preview(issue, item, previewed, pr["created_at"])
             require_no_change_request(pr_path)
-            sync_with_base(pr_path, head)
+            sync_with_base(pr_path, head, issue)
         raise Waiting("dev를 반영한 새 HEAD의 독립 리뷰 기록을 기다립니다.")
-    request = issue_body(issue)
-    if fingerprint(request) != proof["issueHash"]:
-        raise Waiting("이슈 내용 또는 개발 승인이 바뀌어 재검토가 필요합니다.")
     ci_runs = api(f"repos/{repo}/actions/workflows/cloud-sync-checks.yml/runs"
                   f"?head_sha={head}&event=pull_request&per_page=20")["workflow_runs"]
     ci = next((entry for entry in ci_runs if ci_matches_predecessor(
@@ -2027,7 +2127,7 @@ def complete_issue(number, event_head=None, previewed=False):
         # Checked before any dev merge is pushed to the branch, so a blocked PR keeps its reviewed head.
         require_no_change_request(pr_path)
         if current_base() != base:
-            sync_with_base(pr_path, head)
+            sync_with_base(pr_path, head, issue)
         wait_for_mergeability(pr_path, pr, head)
         latest = issue_metadata(issue)
         require_auto_merge(latest)
@@ -2036,8 +2136,9 @@ def complete_issue(number, event_head=None, previewed=False):
         if fingerprint(issue_body(issue)) != proof["issueHash"]:
             raise Waiting("머지 직전 이슈가 변경됐습니다.")
         if current_base() != base:
-            sync_with_base(pr_path, head)
+            sync_with_base(pr_path, head, issue)
         title, message = completion_commit_message(issue, request["title"], number, status, proof["developer"])
+        reserve_budget("merge", issue, number, head, COMPLETION_WRITE_LIMIT)
         merge = run("gh", "api", "--method", "PUT", f"{pr_path}/merge",
                     "-f", "merge_method=squash", "-f", f"sha={head}",
                     "-f", f"commit_title={title}", "-f", f"commit_message={message}", verify=False)
@@ -2047,7 +2148,7 @@ def complete_issue(number, event_head=None, previewed=False):
             if pr["state"] != "open" or pr["base"]["ref"] != BASE or pr["head"]["sha"] != head:
                 raise Waiting("머지 요청 후 PR 상태나 HEAD가 변경됐습니다. 현재 PR을 다시 확인해 주세요.")
             if current_base() != base:
-                sync_with_base(pr_path, head)
+                sync_with_base(pr_path, head, issue)
             raise PilotError("GitHub가 머지 요청을 거부했습니다. PR의 머지 조건을 확인해 주세요.")
 
     if (not pr["merged"] or pr["base"]["ref"] != BASE or pr["head"]["sha"] != head
@@ -2061,6 +2162,7 @@ def complete_issue(number, event_head=None, previewed=False):
         completion_approval(issue, item)
         if fingerprint(issue_body(issue)) != proof["issueHash"]:
             raise Waiting("머지 뒤 이슈 내용이 달라졌습니다. 종료 전 확인이 필요합니다.")
+        reserve_budget("issue_close", issue, number, head, COMPLETION_WRITE_LIMIT)
         run("gh", "api", "--method", "PATCH", f"repos/{repo}/issues/{issue}",
             "-f", "state=closed", "-f", "state_reason=completed", verify=False)
         item = issue_metadata(issue)
@@ -2186,7 +2288,8 @@ if __name__ == "__main__":
         for line in diagnostics[1:]:
             summary(f"- {line}")
         stage = sys.argv[1]
-        retry = "재실행 가능" if error.retryable else "원인 확인 후 재실행"
+        retry = ("원인과 누적 한도 확인 후 Run workflow에서 수동 재실행"
+                 if error.retryable else "원인 확인 후 재실행")
         if isinstance(error, GitHubRateLimitError):
             retry = "GitHub API 한도가 풀린 뒤 재실행"
         if stage == "develop" and error.code == "model_output_limit":

@@ -36,6 +36,9 @@ jobs:
     # 한 실행이 열려 있는 자동 개발 PR 전체를 순서대로 처리합니다. 스크립트는 7분 이후 새 PR을 시작하지 않습니다.
     timeout-minutes: 10
     environment: ai-development
+    permissions:
+      contents: read
+      issues: write
     concurrency:
       group: ai-completion-dev
       cancel-in-progress: false
@@ -48,6 +51,7 @@ jobs:
       - name: 현재 HEAD 검증 후 머지하고 이슈 완료
         env:
           GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
+          AI_BUDGET_TOKEN: ${{ github.token }}
           AI_BASE_BRANCH: dev
           COMPLETION_PR: ${{ inputs.pull_request }}
           PREVIEW_CONFIRMED: ${{ inputs.preview_confirmed }}
