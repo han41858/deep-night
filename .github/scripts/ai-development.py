@@ -30,6 +30,7 @@ COMPLETION_WRITE_LIMIT = 2
 BUDGET_PREFIX = "<!-- deepnight-ai-budget:v1 "
 # Seconds after which a completion run starts no further PR; the job itself stops at 10 minutes.
 COMPLETION_BUDGET = 420
+PAGE_SIZE = 100
 CI_WORKFLOW_ID = 441101019
 ACTIONS_BOT_ID = 41898282
 MAX_SOURCE = 24_000
@@ -1811,8 +1812,18 @@ def publish():
 
 
 def paginated(path):
-    result = run("gh", "api", "--paginate", "--slurp", path)
-    return [item for page in json.loads(result.stdout) for item in page]
+    # Each page goes through api() so a rate limit here is reported the same way as on single reads.
+    if not path.endswith(f"per_page={PAGE_SIZE}"):
+        raise ValueError("paginated path must end with the page size")
+    items, page = [], 1
+    while True:
+        batch = api(f"{path}&page={page}")
+        if not isinstance(batch, list):
+            raise ValueError("paginated response must be a list")
+        items.extend(batch)
+        if len(batch) < PAGE_SIZE:
+            return items
+        page += 1
 
 
 def budget_history(issue):
