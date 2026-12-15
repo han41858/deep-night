@@ -1845,7 +1845,7 @@ def paginated(path):
         for item in batch:
             item_id = item.get("id") if isinstance(item, dict) else None
             if type(item_id) is not int or item_id <= 0 or item_id in seen_ids:
-                raise PilotError("GitHub 목록에서 누락되거나 중복된 항목 ID를 확인했습니다.")
+                raise PilotError("GitHub 목록에 양의 정수 ID가 없거나 같은 ID가 반복된 항목이 있습니다.")
             seen_ids.add(item_id)
         items.extend(batch)
         if len(batch) < PAGE_SIZE:

@@ -131,6 +131,8 @@ class PilotTests(unittest.TestCase):
             (f"{head}\trefs/heads/ai/issue-78", [{**expected, "head": {"sha": "c" * 40}}], "Could not verify"),
             (f"{head}\trefs/heads/ai/issue-78", [{**expected, "user": {"id": 2}}], "일치하지"),
             (f"{head}\trefs/heads/ai/issue-78", [{**expected, "body": "other run"}], "일치하지"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "title": "다른 제목"}], "일치하지"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "body": None}], "일치하지"),
         ):
             with self.subTest(ref=ref, pulls=pulls), ExitStack() as stack:
                 for name in ("attest", "check_request", "summary", "result_summary"):
@@ -455,7 +457,7 @@ class PilotTests(unittest.TestCase):
         for next_page in (full, [{}]):
             with self.subTest(next_page_size=len(next_page)), \
                     patch.object(pilot, "api", side_effect=[full, next_page]) as api:
-                with self.assertRaisesRegex(pilot.PilotError, "항목 ID"):
+                with self.assertRaisesRegex(pilot.PilotError, "양의 정수 ID"):
                     pilot.paginated(path)
                 self.assertEqual(api.call_count, 2)
 
