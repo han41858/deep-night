@@ -1186,6 +1186,9 @@ def model_name(provider):
 def inspect_sources(requests, files, budget, *, search_context=False):
     if not isinstance(requests, list) or not 1 <= len(requests) <= 6:
         return [{"error": "Request between 1 and 6 inspections."}]
+    if search_context:
+        # A search excerpt is optional. Give explicitly requested ranges the shared budget first.
+        requests = sorted(requests, key=lambda query: not (isinstance(query, dict) and query.get("op") == "read"))
     results = []
     for query in requests:
         path = query.get("path") if isinstance(query, dict) else None
@@ -1302,7 +1305,10 @@ def explore(provider, role, instructions, content, files, output_limit, recheck,
         )
         if development:
             if can_inspect:
-                options += " Search can include up to three nearby source excerpts within the same read budget. Use explicit read ranges for other matches."
+                options += (
+                    " Search can include up to three nearby source excerpts after explicit reads use the shared budget."
+                    " Use explicit read ranges for other matches."
+                )
             else:
                 options += (
                     " If only a specific source range or symbol is missing, return "

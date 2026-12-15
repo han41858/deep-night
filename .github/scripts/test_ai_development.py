@@ -1040,6 +1040,21 @@ class PilotTests(unittest.TestCase):
             {"path": path, "matches": hits, "more": False},
         ])
 
+    def test_explicit_read_has_priority_over_broad_search_excerpts(self):
+        source = "src/large.js"
+        target = "src/target.js"
+        target_lines = ["requested line"] * 20
+        files = {source: ("needle " + "x" * 100 + "\n") * 600, target: "\n".join(target_lines)}
+        requests = [
+            {"op": "search", "path": source, "text": "needle"},
+            {"op": "read", "path": target, "start": 1, "end": 20},
+        ]
+        results = pilot.inspect_sources(requests, files, pilot.INSPECTION_BYTES, search_context=True)
+        explicit = next(result for result in results if result["path"] == target)
+        self.assertEqual(explicit["lines"], target_lines)
+        self.assertLessEqual(sum(len(line.encode()) + 1 for item in results for line in item["lines"]),
+                             pilot.INSPECTION_BYTES)
+
     def test_final_targeted_lookup_can_recover_a_repeated_symbol(self):
         path = "src/a.js"
         files = {path: "needle\n" + "x\n" * 30 + "needle\n"}
