@@ -41,3 +41,5 @@ gh api --method PUT repos/han41858/deep-night/rulesets/28919192 \
 ## PR 설치 ZIP
 
 `cloud-sync-checks.yml`은 같은 저장소에서 기본 브랜치로 제출한 `ai/issue-*` PR의 현재 HEAD를 체크아웃해 `deepNight-preview.zip`을 게시합니다. 개발 빌드와 동일한 패키징 절차를 사용합니다. 설치 링크는 해당 PR CI 실행의 Job Summary에서 확인할 수 있습니다. 릴리스 후보 선택은 기존에 검증된 dev 푸시 빌드를 사용합니다.
+
+AI PR의 ZIP 작업이 실패하면 필수 검사 Job이 성공했어도 공통 엔진은 CI 실패로 처리합니다. 현재 HEAD의 `Cloud Sync 검증` 실행에서 `AI PR 설치 ZIP` 실패 원인을 확인하고 해당 실행을 다시 실행하세요.
