@@ -19,6 +19,10 @@
   "protect": [
     ".github/",
     "AGENTS.md",
+    "docs/ai-development.md",
+    "docs/ai-v2-cutover.md",
+    "docs/automation-identifiers.md",
+    "docs/release.md",
     "package.json",
     "package-lock.json",
     "src/manifest.json",
