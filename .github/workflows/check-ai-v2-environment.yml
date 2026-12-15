@@ -1,0 +1,42 @@
+name: AI 공통 엔진 환경 확인
+
+on:
+  push:
+    branches: [dev]
+    paths: [.github/workflows/check-ai-v2-environment.yml]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    name: 전환에 필요한 환경 설정 확인
+    if: github.repository_id == '1483678334' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    environment: ai-development
+    timeout-minutes: 5
+    steps:
+      - name: 설정 이름과 게시·머지 토큰 분리 확인
+        env:
+          AI_STATE_KEY: ${{ secrets.AI_STATE_KEY }}
+          AI_PUBLISH_TOKEN: ${{ secrets.AI_PUBLISH_TOKEN }}
+          AI_MERGE_TOKEN: ${{ secrets.AI_MERGE_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AI_CODEX_MODEL: ${{ vars.AI_CODEX_MODEL }}
+          AI_CLAUDE_MODEL: ${{ vars.AI_CLAUDE_MODEL }}
+        run: |
+          status=0
+          for name in AI_STATE_KEY AI_PUBLISH_TOKEN AI_MERGE_TOKEN OPENAI_API_KEY ANTHROPIC_API_KEY AI_CODEX_MODEL AI_CLAUDE_MODEL; do
+            if [[ -z "${!name}" ]]; then
+              printf '::error::환경 설정 %s 누락\n' "$name"
+              status=1
+            else
+              printf '환경 설정 %s 확인\n' "$name"
+            fi
+          done
+          if [[ -n "$AI_PUBLISH_TOKEN" && "$AI_PUBLISH_TOKEN" == "$AI_MERGE_TOKEN" ]]; then
+            printf '::error::AI_PUBLISH_TOKEN과 AI_MERGE_TOKEN에 별도 자격 증명이 필요합니다.\n'
+            status=1
+          fi
+          exit "$status"
