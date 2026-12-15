@@ -182,13 +182,13 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 
 | 용도 | 기존 실행기 | v2 신규 등록 |
 | --- | --- | --- |
-| 게시·머지 | `AI_GITHUB_TOKEN` | `AI_PUBLISH_TOKEN`, `AI_MERGE_TOKEN` |
+| 게시·머지 | `AI_GITHUB_TOKEN` | 기존 `AI_GITHUB_TOKEN` 사용 |
 | 상태 서명 | 해당 없음 | `AI_STATE_KEY` |
 | OpenAI 비밀·모델 | `AI_OPENAI_API_KEY`, `AI_OPENAI_MODEL` | `OPENAI_API_KEY`, `AI_CODEX_MODEL` |
 | Anthropic 비밀·모델 | `AI_ANTHROPIC_API_KEY`, `AI_ANTHROPIC_MODEL` | `ANTHROPIC_API_KEY`, `AI_CLAUDE_MODEL` |
 
-서명 키는 저장소 전용으로 생성합니다. 게시·머지 토큰은 별도 자격 증명으로 설정하고 대상 저장소에만 권한을 부여합니다. 브랜치 보호 우회 권한은 부여하지 않습니다.
+서명 키는 저장소 전용으로 생성합니다. 게시와 자동 머지는 기존 `AI_GITHUB_TOKEN`을 공유합니다. 토큰은 대상 저장소의 Contents 및 Pull requests 읽기·쓰기 권한을 사용합니다. 브랜치 보호 우회 권한은 부여하지 않습니다.
 
 환경 비밀·변수의 실제 등록 여부는 GitHub API에서 403이 반환되어 미확인입니다. 관리자는 등록 상태와 외부 Action 실행 허용 여부를 확인합니다.
 
-[공통 엔진 v2 권한 및 설정](https://github.com/han41858/ai-dev-workflows/blob/90a27fae1bdfde24d7dc300ac78f9eb54f72169800964aba32ab2d244586b65d/docs/adoption.md)
+[공통 엔진 v2 권한 및 설정](https://github.com/han41858/ai-dev-workflows/blob/46c266ea2d6ab3bc1511c9e19bf09ddd3c46f2c8590befa7a80b7f3470ae26c5/docs/adoption.md)

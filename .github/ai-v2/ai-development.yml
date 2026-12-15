@@ -44,13 +44,13 @@ jobs:
     steps:
       - name: 승인된 이슈 개발
         id: develop
-        uses: han41858/ai-dev-workflows@90a27fae1bdfde24d7dc300ac78f9eb54f72169800964aba32ab2d244586b65d
+        uses: han41858/ai-dev-workflows@46c266ea2d6ab3bc1511c9e19bf09ddd3c46f2c8590befa7a80b7f3470ae26c5
         with:
           stage: develop
         env:
           GH_TOKEN: ${{ github.token }}
           AI_STATE_KEY: ${{ secrets.AI_STATE_KEY }}
-          AI_PUBLISH_TOKEN: ${{ secrets.AI_PUBLISH_TOKEN }}
+          AI_GITHUB_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
           AI_CODEX_MODEL: ${{ vars.AI_CODEX_MODEL }}
           AI_CLAUDE_MODEL: ${{ vars.AI_CLAUDE_MODEL }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -73,14 +73,13 @@ jobs:
       deployments: read
     steps:
       - name: 현재 HEAD의 검증과 승인 재확인
-        uses: han41858/ai-dev-workflows@90a27fae1bdfde24d7dc300ac78f9eb54f72169800964aba32ab2d244586b65d
+        uses: han41858/ai-dev-workflows@46c266ea2d6ab3bc1511c9e19bf09ddd3c46f2c8590befa7a80b7f3470ae26c5
         with:
           stage: complete
         env:
-          AI_MERGE_TOKEN: ${{ secrets.AI_MERGE_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           AI_STATE_KEY: ${{ secrets.AI_STATE_KEY }}
-          AI_PUBLISH_TOKEN: ${{ secrets.AI_PUBLISH_TOKEN }}
+          AI_GITHUB_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
           AI_CODEX_MODEL: ${{ vars.AI_CODEX_MODEL }}
           AI_CLAUDE_MODEL: ${{ vars.AI_CLAUDE_MODEL }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
