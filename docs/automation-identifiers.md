@@ -94,7 +94,7 @@ GitHub 저장소 설정에 같은 이름으로 있어야 합니다. 의미와 �
 | --- | --- | --- | --- | --- |
 | `branch-prefix` | `ai/issue-` | `.github/scripts/ai-development.py` | `.github/workflows/ai-completion.yml` | 코드 |
 | `artifact-prefix` | `release-bundle-` | `.github/workflows/dev-build.yml` | `.github/scripts/store-release.py` | 코드 |
-| `artifact-name` | `deepNight-preview.zip` | `.github/workflows/cloud-sync-checks.yml` | `docs/ai-development.md` | 코드, API |
+| `artifact-name` | `deepNight-preview.zip` | `.github/workflows/cloud-sync-checks.yml` | `docs/release.md` | 코드, API |
 | `zip-prefix` | `deepNight_` | `.github/scripts/store-release.py` | `.github/workflows/dev-build.yml` | 코드 |
 | `pr-body-marker` | `Build artifact:` | `.github/workflows/dev-build.yml` | `.github/scripts/store-release.py`, `docs/release.md` | 코드 |
 

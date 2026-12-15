@@ -168,7 +168,3 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 - 모델 결제·할당량 오류는 해당 요청에서 자동 재시도하지 않습니다. 다른 이슈의 독립 실행이나 다른 공급자 자격 증명은 이 예약과 공유하지 않습니다. 공급자 계정 전체의 자동 차단·재개 기능은 도입하지 않습니다.
 
 로컬 검증은 `python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'`로 실행합니다. 환경 보호, 토큰 권한, 모델 호출, PR 이후 PR CI와 순차 재개는 환경 설정 후 작은 승인 작업에서 종단간 확인합니다.
-
-## PR 설치 ZIP
-
-`cloud-sync-checks.yml`은 같은 저장소에서 기본 브랜치로 제출한 `ai/issue-*` PR의 현재 HEAD를 체크아웃해 `deepNight-preview.zip`을 게시합니다. 개발 빌드와 동일한 패키징 절차를 사용합니다. 설치 링크는 해당 PR CI 실행의 Job Summary에서 확인할 수 있습니다. 릴리스 후보 선택은 기존에 검증된 dev 푸시 빌드를 사용합니다.

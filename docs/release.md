@@ -37,3 +37,7 @@ gh api --method PUT repos/han41858/deep-night/rulesets/28919192 \
 
 - PR을 열어 둔 동안 `dev`가 바뀌면 최신 커밋의 성공한 **개발 설치 ZIP** 실행에서 후보 ID를 가져와 PR 본문의 `Build artifact:` 줄을 갱신합니다.
 - 후보 아티팩트가 만료된 경우 `dev`에서 **개발 설치 ZIP**을 다시 실행하고 새 후보 ID로 릴리스 PR의 `Build artifact:` 줄을 갱신합니다.
+
+## PR 설치 ZIP
+
+`cloud-sync-checks.yml`은 같은 저장소에서 기본 브랜치로 제출한 `ai/issue-*` PR의 현재 HEAD를 체크아웃해 `deepNight-preview.zip`을 게시합니다. 개발 빌드와 동일한 패키징 절차를 사용합니다. 설치 링크는 해당 PR CI 실행의 Job Summary에서 확인할 수 있습니다. 릴리스 후보 선택은 기존에 검증된 dev 푸시 빌드를 사용합니다.
