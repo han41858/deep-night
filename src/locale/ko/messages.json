@@ -2217,7 +2217,7 @@
     "message": "탭 목록과 분할 쌍은 함께 저장됩니다. 변경하려면 Chrome 탭 그룹을 다시 저장하세요."
   },
   "composeTabHeading": {
-    "message": "새 탭 그룹 만들기"
+    "message": "새 탭 그룹"
   },
   "composeTabTitle": {
     "message": "그룹 이름"
