@@ -168,3 +168,21 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 - 모델 결제·할당량 오류는 해당 요청에서 자동 재시도하지 않습니다. 다른 이슈의 독립 실행이나 다른 공급자 자격 증명은 이 예약과 공유하지 않습니다. 공급자 계정 전체의 자동 차단·재개 기능은 도입하지 않습니다.
 
 로컬 검증은 `python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'`로 실행합니다. 환경 보호, 토큰 권한, 모델 호출, PR 이후 PR CI와 순차 재개는 환경 설정 후 작은 승인 작업에서 종단간 확인합니다.
+
+## 공통 엔진 v2 전환 전 확인
+
+`dev`는 기본 브랜치입니다. 활성 Ruleset의 필수 검사 `동기화 테스트 및 빌드`는 최신 기준 브랜치 반영을 강제하고 squash를 허용합니다. `ai-development` 환경의 배포 브랜치는 `dev` 한 개입니다. 아래 여섯 라벨이 등록되어 있습니다.
+
+- `ai:develop`, `ai:develop:claude`, `ai:sequential`
+- `preview`, `ai:manual-merge`, `ai:stop`
+
+공통 엔진 활성화 전 관리자가 `ai-development` 환경에서 다음 설정을 확인합니다.
+
+- `AI_STATE_KEY`는 이 저장소 전용 서명 키를 사용합니다.
+- `AI_PUBLISH_TOKEN`과 `AI_MERGE_TOKEN`은 별도 자격 증명으로 설정합니다. 대상 저장소로 범위를 제한하고 브랜치 보호 우회 권한을 주지 않습니다.
+- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` 비밀과 `AI_CODEX_MODEL`, `AI_CLAUDE_MODEL` 변수를 확인합니다. 기존 실행기의 설정명은 위 운영 절차를 따릅니다.
+- Ruleset의 우회 주체와 승인된 외부 Action의 실행 허용 여부를 확인합니다.
+
+GitHub API가 환경의 비밀·변수 목록 조회에 403을 반환했습니다. 따라서 위 비밀·변수의 설정 및 토큰 분리는 미확인입니다. 비밀값이나 토큰을 검증 기록에 남기지 않습니다. 기존 보호 규칙을 유지합니다.
+
+[공통 엔진 권한 및 설정](https://github.com/han41858/ai-dev-workflows/blob/90a27fae1bdfde24d7dc300ac78f9eb54f72169800964aba32ab2d244586b65d/docs/adoption.md)
