@@ -31,23 +31,16 @@ jobs:
           npm run lint -- src/component/cloudSync test
           npm test
           node test/cloudSyncStorageBench.mjs --check
-      - name: KST 버전 고정 및 ZIP 생성
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/store-release.py version
-      - name: 설치 ZIP 빌드
-        run: npm run build
-      - name: 후보 기록 및 ZIP 검증
-        id: bundle
-        env:
-          VERSION: ${{ steps.release.outputs.version }}
-        run: python3 .github/scripts/store-release.py bundle "$VERSION"
+      - name: 설치 ZIP 패키징 및 검증
+        id: package
+        uses: ./.github/actions/package-extension
+        with:
+          github-token: ${{ github.token }}
       - name: 바로 내려받는 설치 ZIP 보관
         id: install
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          path: release-bundle/deepNight_${{ steps.release.outputs.version }}.zip
+          path: release-bundle/deepNight_${{ steps.package.outputs.version }}.zip
           archive: false
           if-no-files-found: error
           retention-days: 90
@@ -55,7 +48,7 @@ jobs:
         id: candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: release-bundle-${{ steps.release.outputs.version }}
+          name: release-bundle-${{ steps.package.outputs.version }}
           path: release-bundle/
           if-no-files-found: error
           compression-level: 0
@@ -64,7 +57,7 @@ jobs:
         env:
           INSTALL_URL: ${{ steps.install.outputs.artifact-url }}
           ARTIFACT_ID: ${{ steps.candidate.outputs.artifact-id }}
-          SHA256: ${{ steps.bundle.outputs.sha256 }}
+          SHA256: ${{ steps.package.outputs.sha256 }}
         run: |
           {
             printf '### 개발 설치 ZIP\n\n[설치 ZIP 다운로드](%s)\n\n' "$INSTALL_URL"

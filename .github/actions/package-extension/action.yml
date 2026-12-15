@@ -1,0 +1,31 @@
+name: 확장 프로그램 ZIP 패키징
+description: KST 버전으로 확장 프로그램을 빌드하고 설치 ZIP을 검증합니다.
+inputs:
+  github-token:
+    description: 현재 실행의 생성 시각을 조회하는 읽기 전용 토큰
+    required: true
+outputs:
+  version:
+    description: 고정된 KST 버전
+    value: ${{ steps.release.outputs.version }}
+  sha256:
+    description: 설치 ZIP SHA-256
+    value: ${{ steps.bundle.outputs.sha256 }}
+runs:
+  using: composite
+  steps:
+    - name: KST 버전 고정 및 ZIP 생성
+      id: release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: python3 .github/scripts/store-release.py version
+    - name: 설치 ZIP 빌드
+      shell: bash
+      run: npm run build
+    - name: 후보 기록 및 ZIP 검증
+      id: bundle
+      shell: bash
+      env:
+        VERSION: ${{ steps.release.outputs.version }}
+      run: python3 .github/scripts/store-release.py bundle "$VERSION"
