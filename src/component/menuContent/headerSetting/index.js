@@ -29,8 +29,6 @@ const headerSetting = {};
 
 headerSetting.control = {
   alignment: {},
-  greeting: {},
-  transitional: {},
   clock: {},
   date: {},
   search: {}
@@ -40,40 +38,6 @@ headerSetting.disable = () => {
 
   const { clock, date } = state.get.current().header;
   const localeMode = date.localization.mode === 'locale';
-
-  if (state.get.current().header.greeting.show) {
-    headerSetting.control.greeting.size.enable();
-    headerSetting.control.greeting.newLine.enable();
-    headerSetting.control.greeting.type.enable();
-    headerSetting.control.greeting.name.enable();
-  } else {
-    headerSetting.control.greeting.size.disable();
-    headerSetting.control.greeting.newLine.disable();
-    headerSetting.control.greeting.type.disable();
-    headerSetting.control.greeting.name.disable();
-  }
-
-  if (state.get.current().header.greeting.show) {
-
-    switch (state.get.current().header.greeting.type) {
-
-      case 'good':
-      case 'hello':
-      case 'hi':
-        headerSetting.control.greeting.custom.text.disable();
-        break;
-
-      case 'custom':
-        headerSetting.control.greeting.custom.text.enable();
-        break;
-
-    }
-
-  } else {
-
-    headerSetting.control.greeting.custom.text.disable();
-
-  }
 
   if (state.get.current().header.clock.second.show ||
     state.get.current().header.clock.minute.show ||
@@ -303,41 +267,6 @@ headerSetting.disable = () => {
 
   }
 
-  if (
-    state.get.current().header.clock.second.show ||
-    state.get.current().header.clock.minute.show ||
-    state.get.current().header.clock.hour.show ||
-    state.get.current().header.date.day.show ||
-    state.get.current().header.date.date.show ||
-    state.get.current().header.date.month.show ||
-    state.get.current().header.date.year.show
-  ) {
-    headerSetting.control.transitional.show.enable();
-    headerSetting.control.transitional.newLine.enable();
-  } else {
-    headerSetting.control.transitional.show.disable();
-    headerSetting.control.transitional.newLine.disable();
-  }
-
-  if ((
-    state.get.current().header.clock.second.show ||
-      state.get.current().header.clock.minute.show ||
-      state.get.current().header.clock.hour.show ||
-      state.get.current().header.date.day.show ||
-      state.get.current().header.date.date.show ||
-      state.get.current().header.date.month.show ||
-      state.get.current().header.date.year.show
-  ) &&
-    state.get.current().header.transitional.show) {
-    headerSetting.control.transitional.type.enable();
-    headerSetting.control.transitional.size.enable();
-    headerSetting.control.transitional.newLine.enable();
-  } else {
-    headerSetting.control.transitional.type.disable();
-    headerSetting.control.transitional.size.disable();
-    headerSetting.control.transitional.newLine.disable();
-  }
-
   if (state.get.current().header.search.show) {
     headerSetting.control.search.width.by.enable();
     headerSetting.control.search.newTab.enable();
@@ -413,8 +342,6 @@ headerSetting.disable = () => {
 
 headerSetting.edge = {
   alignment: {},
-  greeting: {},
-  transitional: {},
   clock: {},
   date: {},
   search: {}
@@ -465,284 +392,6 @@ headerSetting.alignment = (parent) => {
 
 };
 
-headerSetting.greeting = (parent) => {
-
-  headerSetting.edge.greeting.size = new Edge({ primary: header.element.greeting.greeting(), secondary: [header.element.area] });
-
-  headerSetting.control.greeting.show = new Control_checkbox({
-    object: state.get.current(),
-    path: 'header.greeting.show',
-    id: 'header-greeting-show',
-    labelText: message.get('menuContentHeaderGreetingShow'),
-    action: () => {
-      header.item.mod.order();
-      header.item.clear();
-      header.item.render();
-      layout.area.assemble();
-      headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
-      headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
-      headerSetting.edge.date.size.update.primary(header.element.date.date());
-      headerSetting.edge.search.size.update.primary(header.element.search.search());
-      headerSetting.control.greeting.collapse.update();
-      data.save();
-    }
-  });
-
-  headerSetting.control.greeting.size = new Control_sliderSlim({
-    object: state.get.current(),
-    path: 'header.greeting.size',
-    id: 'header-greeting-size',
-    labelText: message.get('menuContentHeaderGreetingSize'),
-    value: state.get.current().header.greeting.size,
-    defaultValue: state.get.default().header.greeting.size,
-    min: state.get.minMax().header.greeting.size.min,
-    max: state.get.minMax().header.greeting.size.max,
-    action: () => {
-      applyCSSVar('header.greeting.size');
-      headerSetting.edge.greeting.size.track();
-      data.save();
-    },
-    mouseDownAction: () => {
-      headerSetting.edge.greeting.size.show();
-    },
-    mouseUpAction: () => {
-      headerSetting.edge.greeting.size.hide();
-    }
-  });
-
-  headerSetting.control.greeting.newLine = new Control_checkbox({
-    object: state.get.current(),
-    path: 'header.greeting.newLine',
-    id: 'header-greeting-newLine',
-    labelText: message.get('menuContentHeaderGreetingNewLineLabel'),
-    description: message.get('menuContentHeaderGreetingNewLineDescription'),
-    action: () => {
-      applyCSSState('header.greeting.newLine');
-      data.save();
-    }
-  });
-
-  headerSetting.control.greeting.type = new Control_radio({
-    object: state.get.current(),
-    label: message.get('menuContentHeaderGreetingTypeLabel'),
-    radioGroup: [
-      { id: 'header-greeting-type-good', labelText: message.get('menuContentHeaderGreetingTypeGood'), value: 'good' },
-      { id: 'header-greeting-type-hello', labelText: message.get('menuContentHeaderGreetingTypeHello'), value: 'hello' },
-      { id: 'header-greeting-type-hi', labelText: message.get('menuContentHeaderGreetingTypeHi'), value: 'hi' },
-      { id: 'header-greeting-type-none', labelText: message.get('menuContentHeaderGreetingTypeNoneLabel'), description: message.get('menuContentHeaderGreetingTypeNoneDescription'), value: 'none' },
-      { id: 'header-greeting-type-custom', labelText: message.get('menuContentHeaderGreetingTypeCustomLabel'), description: [message.get('menuContentHeaderGreetingTypeCustomDescriptionPara1'), message.get('menuContentHeaderGreetingTypeCustomDescriptionPara2')], value: 'custom' }
-    ],
-    groupName: 'header-greeting-type',
-    path: 'header.greeting.type',
-    action: () => {
-      header.element.greeting.update();
-      headerSetting.control.greeting.custom.collapse.update();
-      headerSetting.disable();
-      data.save();
-    }
-  });
-
-  headerSetting.control.greeting.custom = {};
-
-  headerSetting.control.greeting.custom.text = new Control_text({
-    object: state.get.current(),
-    path: 'header.greeting.custom',
-    id: 'header-greeting-custom',
-    value: state.get.current().header.greeting.custom,
-    placeholder: message.get('menuContentHeaderGreetingCustomPlaceholder'),
-    labelText: message.get('menuContentHeaderGreetingCustomLabel'),
-    srOnly: true,
-    action: () => {
-      header.element.greeting.update();
-      data.save();
-    }
-  });
-
-  headerSetting.control.greeting.custom.area = node('div', [
-    headerSetting.control.greeting.custom.text.wrap()
-  ]);
-
-  headerSetting.control.greeting.custom.collapse = new Collapse({
-    type: 'radio',
-    radioGroup: headerSetting.control.greeting.type,
-    target: [{
-      id: headerSetting.control.greeting.type.radioSet[headerSetting.control.greeting.type.radioSet.length - 1].radio.value,
-      content: headerSetting.control.greeting.custom.area
-    }]
-  });
-
-  headerSetting.control.greeting.name = new Control_text({
-    object: state.get.current(),
-    path: 'header.greeting.name',
-    id: 'header-greeting-name',
-    value: state.get.current().header.greeting.name,
-    placeholder: message.get('menuContentHeaderGreetingNamePlaceholder'),
-    labelText: message.get('menuContentHeaderGreetingNameLabel'),
-    action: () => {
-      header.element.greeting.update();
-      data.save();
-    }
-  });
-
-  headerSetting.control.greeting.area = node('div', [
-    headerSetting.control.greeting.type.wrap(),
-    form.wrap({
-      children: [
-        form.indent({
-          children: [
-            headerSetting.control.greeting.custom.collapse.collapse()
-          ]
-        })
-      ]
-    }),
-    node('hr'),
-    headerSetting.control.greeting.name.wrap(),
-    node('hr'),
-    headerSetting.control.greeting.size.wrap(),
-    node('hr'),
-    headerSetting.control.greeting.newLine.wrap()
-  ]);
-
-  headerSetting.control.greeting.collapse = new Collapse({
-    type: 'checkbox',
-    checkbox: headerSetting.control.greeting.show,
-    target: [{
-      content: headerSetting.control.greeting.area
-    }]
-  });
-
-  parent.appendChild(
-    node('div', [
-      headerSetting.control.greeting.show.wrap(),
-      form.wrap({
-        children: [
-          form.indent({
-            children: [
-              headerSetting.control.greeting.collapse.collapse()
-            ]
-          })
-        ]
-      })
-    ])
-  );
-
-};
-
-headerSetting.transitional = (parent) => {
-
-  headerSetting.edge.transitional.size = new Edge({ primary: header.element.transitional.transitional(), secondary: [header.element.area] });
-
-  headerSetting.control.transitional.show = new Control_checkbox({
-    object: state.get.current(),
-    path: 'header.transitional.show',
-    id: 'header-transitional-show',
-    labelText: message.get('menuContentHeaderTransitionalShowLabel'),
-    action: () => {
-      header.item.mod.order();
-      header.item.clear();
-      header.item.render();
-      layout.area.assemble();
-      headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
-      headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
-      headerSetting.edge.date.size.update.primary(header.element.date.date());
-      headerSetting.edge.search.size.update.primary(header.element.search.search());
-      headerSetting.control.transitional.collapse.update();
-      data.save();
-    }
-  });
-
-  headerSetting.control.transitional.showHelper = new Control_helperText({
-    text: [message.get('menuContentHeaderTransitionalShowHelperPara1')]
-  });
-
-  headerSetting.control.transitional.type = new Control_radio({
-    object: state.get.current(),
-    label: message.get('menuContentHeaderTransitionalTypeLabel'),
-    radioGroup: [
-      { id: 'header-transitional-type-time-and-date', labelText: message.get('menuContentHeaderTransitionalTypeTimeAndDate'), value: 'time-and-date' },
-      { id: 'header-transitional-type-its', labelText: message.get('menuContentHeaderTransitionalTypeIts'), value: 'its' }
-    ],
-    groupName: 'header-transitional-type',
-    path: 'header.transitional.type',
-    action: () => {
-      header.element.transitional.update();
-      headerSetting.disable();
-      data.save();
-    }
-  });
-
-  headerSetting.control.transitional.size = new Control_sliderSlim({
-    object: state.get.current(),
-    path: 'header.transitional.size',
-    id: 'header-transitional-size',
-    labelText: message.get('menuContentHeaderTransitionalSize'),
-    value: state.get.current().header.transitional.size,
-    defaultValue: state.get.default().header.transitional.size,
-    min: state.get.minMax().header.transitional.size.min,
-    max: state.get.minMax().header.transitional.size.max,
-    action: () => {
-      applyCSSVar('header.transitional.size');
-      headerSetting.edge.transitional.size.track();
-      data.save();
-    },
-    mouseDownAction: () => {
-      headerSetting.edge.transitional.size.show();
-    },
-    mouseUpAction: () => {
-      headerSetting.edge.transitional.size.hide();
-    }
-  });
-
-  headerSetting.control.transitional.newLine = new Control_checkbox({
-    object: state.get.current(),
-    path: 'header.transitional.newLine',
-    id: 'header-transitional-newLine',
-    labelText: message.get('menuContentHeaderTransitionalNewLineLabel'),
-    description: message.get('menuContentHeaderTransitionalNewLineDescription'),
-    action: () => {
-      applyCSSState('header.transitional.newLine');
-      data.save();
-    }
-  });
-
-  headerSetting.control.transitional.area = node('div', [
-    headerSetting.control.transitional.type.wrap(),
-    node('hr'),
-    headerSetting.control.transitional.size.wrap(),
-    node('hr'),
-    headerSetting.control.transitional.newLine.wrap()
-  ]);
-
-  headerSetting.control.transitional.collapse = new Collapse({
-    type: 'checkbox',
-    checkbox: headerSetting.control.transitional.show,
-    target: [{
-      content: headerSetting.control.transitional.area
-    }]
-  });
-
-  parent.appendChild(
-    node('div', [
-      headerSetting.control.transitional.show.wrap(),
-      headerSetting.control.transitional.showHelper.wrap(),
-      form.wrap({
-        children: [
-          form.indent({
-            children: [
-              headerSetting.control.transitional.collapse.collapse()
-            ]
-          })
-        ]
-      })
-    ])
-  );
-
-};
-
 headerSetting.clock = (parent) => {
 
   headerSetting.edge.clock.size = new Edge({ primary: header.element.clock.clock(), secondary: [header.element.area] });
@@ -760,8 +409,6 @@ headerSetting.clock = (parent) => {
       header.item.render();
       layout.area.assemble();
       headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -810,8 +457,6 @@ headerSetting.clock = (parent) => {
       header.item.render();
       layout.area.assemble();
       headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -860,8 +505,6 @@ headerSetting.clock = (parent) => {
       header.item.render();
       layout.area.assemble();
       headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1092,8 +735,6 @@ headerSetting.date = (parent) => {
       header.item.render();
       layout.area.assemble();
       headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1117,8 +758,6 @@ headerSetting.date = (parent) => {
       header.item.render();
       layout.area.assemble();
       headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1140,8 +779,6 @@ headerSetting.date = (parent) => {
       header.item.clear();
       header.item.render();
       layout.area.assemble();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1163,8 +800,6 @@ headerSetting.date = (parent) => {
       header.item.clear();
       header.item.render();
       layout.area.assemble();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1200,8 +835,6 @@ headerSetting.date = (parent) => {
       header.item.render();
       layout.area.assemble();
       headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1224,8 +857,6 @@ headerSetting.date = (parent) => {
       header.item.clear();
       header.item.render();
       layout.area.assemble();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1270,8 +901,6 @@ headerSetting.date = (parent) => {
       header.item.render();
       layout.area.assemble();
       headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1295,8 +924,6 @@ headerSetting.date = (parent) => {
       header.item.render();
       layout.area.assemble();
       headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1318,8 +945,6 @@ headerSetting.date = (parent) => {
       header.item.clear();
       header.item.render();
       layout.area.assemble();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1366,8 +991,6 @@ headerSetting.date = (parent) => {
       header.item.render();
       layout.area.assemble();
       headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1390,8 +1013,6 @@ headerSetting.date = (parent) => {
       header.item.clear();
       header.item.render();
       layout.area.assemble();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1422,8 +1043,6 @@ headerSetting.date = (parent) => {
       header.element.date.update();
       headerSetting.control.date.separator.collapse.update();
       headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1473,8 +1092,6 @@ headerSetting.date = (parent) => {
       header.item.clear();
       header.item.render();
       layout.area.assemble();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1641,8 +1258,6 @@ headerSetting.search = (parent) => {
       header.item.render();
       layout.area.assemble();
       headerSetting.disable();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1761,8 +1376,6 @@ headerSetting.search = (parent) => {
         header.item.render();
         layout.area.assemble();
         headerSetting.disable();
-        headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-        headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
         headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
         headerSetting.edge.date.size.update.primary(header.element.date.date());
         headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1783,8 +1396,6 @@ headerSetting.search = (parent) => {
           header.item.clear();
           header.item.render();
           layout.area.assemble();
-          headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-          headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
           headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
           headerSetting.edge.date.size.update.primary(header.element.date.date());
           headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1803,8 +1414,6 @@ headerSetting.search = (parent) => {
           header.item.clear();
           header.item.render();
           layout.area.assemble();
-          headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-          headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
           headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
           headerSetting.edge.date.size.update.primary(header.element.date.date());
           headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1829,8 +1438,6 @@ headerSetting.search = (parent) => {
           header.item.clear();
           header.item.render();
           layout.area.assemble();
-          headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-          headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
           headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
           headerSetting.edge.date.size.update.primary(header.element.date.date());
           headerSetting.edge.search.size.update.primary(header.element.search.search());
@@ -1892,8 +1499,6 @@ headerSetting.search = (parent) => {
       header.item.clear();
       header.item.render();
       layout.area.assemble();
-      headerSetting.edge.greeting.size.update.primary(header.element.greeting.greeting());
-      headerSetting.edge.transitional.size.update.primary(header.element.transitional.transitional());
       headerSetting.edge.clock.size.update.primary(header.element.clock.clock());
       headerSetting.edge.date.size.update.primary(header.element.date.date());
       headerSetting.edge.search.size.update.primary(header.element.search.search());

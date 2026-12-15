@@ -6,8 +6,7 @@ import { toolbar } from '../toolbar';
 import { Clock } from '../clock';
 import { Date } from '../date';
 import { showDate, showTime } from '../date/locale.mjs';
-import { Greeting } from '../greeting';
-import { Transitional } from '../transitional';
+import { moveVisibleHeaderItem, visibleHeaderOrder } from './order.mjs';
 import { Search } from '../search';
 import { HeaderItem } from '../headerItem';
 
@@ -26,8 +25,6 @@ const header = {};
 header.element = {
   header: node('header|class:header'),
   area: node('div|class:header-area'),
-  greeting: false,
-  transitional: false,
   clock: false,
   date: false,
   search: false,
@@ -40,16 +37,9 @@ header.element = {
 header.item = {};
 
 header.item.mod = {
-  move: (origin, destination) => {
-
-    const itemToMove = state.get.current().header.order.splice(origin, 1);
-
-    state.get.current().header.order.splice(destination, 0, itemToMove[0]);
-
-  },
   order: () => {
 
-    const headerItems = ['greeting', 'transitional', 'clock', 'date', 'search', 'toolbar'];
+    const headerItems = ['clock', 'date', 'search', 'toolbar'];
 
     headerItems.reverse().forEach((item) => {
 
@@ -71,14 +61,6 @@ header.item.mod = {
                 state.get.current().header.date.year.show) {
 
                 position = state.get.current().header.order.indexOf('date');
-
-              } else if (state.get.current().header.transitional.show) {
-
-                position = state.get.current().header.order.indexOf('transitional') + 1;
-
-              } else if (state.get.current().header.greeting.show) {
-
-                position = state.get.current().header.order.indexOf('greeting') + 1;
 
               }
 
@@ -113,74 +95,9 @@ header.item.mod = {
 
                 position = state.get.current().header.order.indexOf('clock') + 1;
 
-              } else if (state.get.current().header.transitional.show) {
-
-                position = state.get.current().header.order.indexOf('transitional') + 1;
-
-              } else if (state.get.current().header.greeting.show) {
-
-                position = state.get.current().header.order.indexOf('greeting') + 1;
-
               }
 
               state.get.current().header.order.splice(position, 0, item);
-
-            }
-
-          } else {
-
-            if (state.get.current().header.order.includes(item)) {
-              state.get.current().header.order.splice(state.get.current().header.order.indexOf(item), 1);
-            }
-
-          }
-
-          break;
-
-        case 'transitional':
-
-          if (state.get.current().header.transitional.show) {
-
-            if (!state.get.current().header.order.includes(item)) {
-
-              let position = 0;
-
-              if (state.get.current().header.clock.second.show ||
-                state.get.current().header.clock.minute.show ||
-                state.get.current().header.clock.hour.show) {
-
-                position = state.get.current().header.order.indexOf('clock');
-
-              } else if (state.get.current().header.date.day.show ||
-                state.get.current().header.date.date.show ||
-                state.get.current().header.date.month.show ||
-                state.get.current().header.date.year.show) {
-
-                position = state.get.current().header.order.indexOf('date');
-
-              }
-
-              state.get.current().header.order.splice(position, 0, item);
-
-            }
-
-          } else {
-
-            if (state.get.current().header.order.includes(item)) {
-              state.get.current().header.order.splice(state.get.current().header.order.indexOf(item), 1);
-            }
-
-          }
-
-          break;
-
-        case 'greeting':
-
-          if (state.get.current().header.greeting.show) {
-
-            if (!state.get.current().header.order.includes(item)) {
-
-              state.get.current().header.order.unshift(item);
 
             }
 
@@ -268,16 +185,12 @@ header.item.render = () => {
   const settings = state.get.current().header;
   const localeMode = settings.date.localization.mode === 'locale';
   const combined = localeMode && showDate(settings.date) && showTime(settings.clock);
-  const order = combined ? settings.order.filter(item => item !== 'clock') : settings.order;
+  const order = visibleHeaderOrder(settings.order, combined);
   header.item.current = [];
 
   header.element.clock = new Clock();
 
   header.element.date = new Date();
-
-  header.element.greeting = new Greeting();
-
-  header.element.transitional = new Transitional();
 
   header.element.search = new Search();
 
@@ -311,51 +224,6 @@ header.item.render = () => {
           const headerItem = new HeaderItem({
             name: item,
             child: header.element.date.date()
-          });
-
-          header.item.current.push(headerItem);
-
-          header.element.header.appendChild(headerItem.item());
-
-        }
-
-        break;
-
-      case 'greeting':
-
-        if (state.get.current().header.greeting.show) {
-
-          const headerItem = new HeaderItem({
-            name: item,
-            child: header.element.greeting.greeting()
-          });
-
-          header.item.current.push(headerItem);
-
-          header.element.header.appendChild(headerItem.item());
-
-        }
-
-        break;
-
-      case 'transitional':
-
-        if (
-          ((
-            state.get.current().header.clock.second.show ||
-            state.get.current().header.clock.minute.show ||
-            state.get.current().header.clock.hour.show ||
-            state.get.current().header.date.day.show ||
-            state.get.current().header.date.date.show ||
-            state.get.current().header.date.month.show ||
-            state.get.current().header.date.year.show
-          )) &&
-          state.get.current().header.transitional.show
-        ) {
-
-          const headerItem = new HeaderItem({
-            name: item,
-            child: header.element.transitional.transitional()
           });
 
           header.item.current.push(headerItem);
@@ -421,14 +289,7 @@ header.item.render = () => {
       // console.log(event);
       // console.log('item:', 'origin', event.oldIndex, 'destination', event.newIndex);
 
-      if (combined) {
-        const visibleOrder = settings.order.filter(item => item !== 'clock');
-        const [moved] = visibleOrder.splice(event.oldIndex, 1);
-        visibleOrder.splice(event.newIndex, 0, moved);
-        settings.order = settings.order.map(item => item === 'clock' ? item : visibleOrder.shift());
-      } else {
-        header.item.mod.move(event.oldIndex, event.newIndex);
-      }
+      settings.order = moveVisibleHeaderItem(settings.order, event.oldIndex, event.newIndex, combined);
 
       data.save();
 
@@ -437,7 +298,7 @@ header.item.render = () => {
 
   const html = document.querySelector('html');
 
-  if (state.get.current().header.order.length > 0) {
+  if (order.length > 0) {
     html.classList.add('is-header-show');
   } else {
     html.classList.remove('is-header-show');
@@ -512,8 +373,6 @@ header.init = () => {
   header.edit.render();
   header.item.render();
   applyCSSVar([
-    'header.greeting.size',
-    'header.transitional.size',
     'header.clock.size',
     'header.date.size',
     'header.search.size',
@@ -525,9 +384,7 @@ header.init = () => {
     'header.search.text.justify'
   ]);
   applyCSSState([
-    'header.greeting.newLine',
     'header.clock.newLine',
-    'header.transitional.newLine',
     'header.date.newLine',
     'header.search.newLine'
   ]);
