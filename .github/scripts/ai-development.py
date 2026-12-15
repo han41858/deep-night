@@ -1194,47 +1194,60 @@ def inspect_sources(requests, files, budget, *, search_context=False):
             continue
         lines = files[path].splitlines()
         operation = query.get("op")
-        matches = None
+        search = {}
         if operation == "search":
             needle = query.get("text")
             if not isinstance(needle, str) or not 1 <= len(needle) <= 200 or "\n" in needle:
                 results.append({"path": path, "error": "Use a single literal search term (1–200 characters)."})
                 continue
             matches = [index for index, line in enumerate(lines, 1) if needle in line]
-            if not search_context or len(matches) != 1:
-                results.append({"path": path, "matches": matches[:30], "more": len(matches) > 30})
+            search = {"matches": matches[:30], "more": len(matches) > 30}
+            if not search_context or not matches:
+                results.append({"path": path, **search})
                 continue
-            # A unique result already identifies the source needed for the edit.
-            start, stop = max(1, matches[0] - 8), matches[0] + 8
-        else:
+            # Keep nearby hits in one excerpt and cap the number of separate excerpts.
+            ranges = []
+            for line in matches:
+                start, stop = max(1, line - 8), min(len(lines), line + 8)
+                if ranges and start <= ranges[-1][1] and stop - ranges[-1][0] < 80:
+                    ranges[-1] = (ranges[-1][0], stop)
+                elif len(ranges) < 3:
+                    ranges.append((max(start, ranges[-1][1] + 1) if ranges else start, stop))
+                else:
+                    break
+        elif operation == "read":
             start = query.get("start")
-            stop = query.get("end", start + 79) if type(start) is int else None
-        if operation not in {"read", "search"} or type(start) is not int or not 1 <= start <= len(lines):
+            if type(start) is not int or not 1 <= start <= len(lines):
+                results.append({"path": path, "error": "Read requires a valid 1-based start line."})
+                continue
+            stop = query.get("end", start + 79)
+            if type(stop) is not int or stop < start:
+                results.append({"path": path, "error": "Read end must be an integer at or after start."})
+                continue
+            ranges = [(start, stop)]
+        else:
             results.append({"path": path, "error": "Read requires a valid 1-based start line."})
             continue
-        if type(stop) is not int or stop < start:
-            results.append({"path": path, "error": "Read end must be an integer at or after start."})
-            continue
-        end = min(stop, start + 79, len(lines))
-        excerpt = []
-        next_line = start
-        note = {}
-        for line in lines[start - 1:end]:
-            size = len(line.encode("utf-8")) + 1
-            if size > INSPECTION_BYTES:
-                note = {"skipped_line": next_line, "reason": "Line exceeds the per-round byte limit."}
+        for start, stop in ranges:
+            end = min(stop, start + 79, len(lines))
+            excerpt = []
+            next_line = start
+            note = {}
+            for line in lines[start - 1:end]:
+                size = len(line.encode("utf-8")) + 1
+                if size > INSPECTION_BYTES:
+                    note = {"skipped_line": next_line, "reason": "Line exceeds the per-round byte limit."}
+                    next_line += 1
+                    break
+                if size > budget:
+                    note = {"reason": "Read budget exhausted; resume on the next inspection round."}
+                    break
+                budget -= size
+                excerpt.append(line)
                 next_line += 1
-                break
-            if size > budget:
-                note = {"reason": "Read budget exhausted; resume on the next inspection round."}
-                break
-            budget -= size
-            excerpt.append(line)
-            next_line += 1
-        results.append({"path": path, "start": start, "lines": excerpt, **note,
-                        **({"matches": matches} if matches is not None else {}),
-                        "next": next_line if next_line <= len(lines) else None,
-                        "limited": bool(note) or end < min(stop, len(lines))})
+            results.append({"path": path, "start": start, "lines": excerpt, **note, **search,
+                            "next": next_line if next_line <= len(lines) else None,
+                            "limited": bool(note) or end < min(stop, len(lines))})
     return results
 
 
@@ -1289,7 +1302,7 @@ def explore(provider, role, instructions, content, files, output_limit, recheck,
         )
         if development:
             if can_inspect:
-                options += " A unique search match includes nearby source lines within the same read budget."
+                options += " Search can include up to three nearby source excerpts within the same read budget. Use explicit read ranges for other matches."
             else:
                 options += (
                     " If only a specific source range or symbol is missing, return "

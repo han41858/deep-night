@@ -1026,6 +1026,32 @@ class PilotTests(unittest.TestCase):
         self.assertTrue(first["limited"])
         self.assertIn("error", protected)
 
+    def test_development_search_provides_bounded_excerpts_for_repeated_symbols(self):
+        path = "src/a.js"
+        hits = [5, 8, 45, 70, 95]
+        files = {path: "\n".join("needle" if i in hits else "x" for i in range(1, 101))}
+        query = {"path": path, "op": "search", "text": "needle"}
+        results = pilot.inspect_sources([query], files, 100, search_context=True)
+        self.assertEqual([entry["start"] for entry in results], [1, 37, 62])
+        self.assertEqual(results[0]["matches"], hits)
+        self.assertLessEqual(sum(len(line.encode()) + 1 for entry in results for line in entry["lines"]), 100)
+        self.assertTrue(results[-1]["limited"])
+        self.assertEqual(pilot.inspect_sources([query], files, 100), [
+            {"path": path, "matches": hits, "more": False},
+        ])
+
+    def test_final_targeted_lookup_can_recover_a_repeated_symbol(self):
+        path = "src/a.js"
+        files = {path: "needle\n" + "x\n" * 30 + "needle\n"}
+        inspect = {"status": "inspect", "requests": [{"op": "read", "path": path, "start": 17, "end": 17}]}
+        targeted = {"status": "in_progress", "requests": [{"op": "search", "path": path, "text": "needle"}]}
+        completed = {"status": "completed", "edits": []}
+        with patch.object(pilot, "ask_model", side_effect=[inspect, inspect, targeted, completed]) as ask:
+            result, context = pilot.explore("codex", "development", "Rules.", {}, files, 100, Mock())
+        self.assertEqual(result, completed)
+        self.assertEqual(ask.call_count, 4)
+        self.assertEqual(sum("needle" in item["lines"] for item in context["inspection_results"]), 2)
+
     def test_isolated_check_exposes_only_fixed_diagnostics(self):
         command = [sys.executable, "-c", "print('private candidate output: ERR_ASSERTION'); raise SystemExit(1)"]
         self.assertEqual(pilot.isolated_check(command), (1, "test assertion failed"))
