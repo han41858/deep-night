@@ -49,3 +49,9 @@ jobs:
           VERSION: ${{ steps.candidate.outputs.version }}
           BUILD_RUN_ID: ${{ steps.candidate.outputs.run-id }}
         run: python3 .github/scripts/store-release.py update-release "$PUBLISHED_SHA" "$VERSION" "$BUILD_RUN_ID"
+      - name: 이전 Release와 Tag 정리
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_SHA: ${{ steps.candidate.outputs.published-sha }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+        run: python3 .github/scripts/store-release.py cleanup-releases "$PUBLISHED_SHA" "$VERSION"

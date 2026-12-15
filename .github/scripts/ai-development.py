@@ -17,7 +17,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 REPOSITORY_ID = "1483678334"
-BASE = os.environ.get("AI_BASE_BRANCH", "main")
+BASE = os.environ.get("AI_BASE_BRANCH", "")
 DEVELOP = "ai:develop"
 CLAUDE_DEVELOP = "ai:develop:claude"
 SEQUENTIAL = "ai:sequential"
@@ -25,6 +25,12 @@ STOP = "ai:stop"
 PREVIEW = "preview"
 MANUAL_MERGE = "ai:manual-merge"
 SYNC_LIMIT = 2
+DEVELOPMENT_RUN_LIMIT = 3
+COMPLETION_WRITE_LIMIT = 2
+BUDGET_PREFIX = "<!-- deepnight-ai-budget:v1 "
+# Seconds after which a completion run starts no further PR; the job itself stops at 10 minutes.
+COMPLETION_BUDGET = 420
+PAGE_SIZE = 100
 CI_WORKFLOW_ID = 441101019
 ACTIONS_BOT_ID = 41898282
 MAX_SOURCE = 24_000
@@ -59,6 +65,14 @@ STATE_FILE = STATE / "state.json"
 class PilotError(Exception):
     code = "policy_or_configuration"
     retryable = False
+
+
+class BaseBranchError(PilotError):
+    code = "ai_base_branch_missing"
+
+
+class GitHubRateLimitError(PilotError):
+    code = "github_api_rate_limited"
 
 
 class ModelAPIError(PilotError):
@@ -113,6 +127,13 @@ class ReviewError(PilotError):
         return "리뷰 입력 한도 확인 필요"
 
 
+def require_base():
+    # The base branch decides where candidates are compared, published and merged.
+    # A missing value must stop the run instead of silently targeting another branch.
+    if not BASE.strip():
+        raise BaseBranchError("AI_BASE_BRANCH가 비어 있습니다. 워크플로가 기준 브랜치를 전달하는지 확인하세요.")
+
+
 def repository():
     name = os.environ.get("GITHUB_REPOSITORY", "")
     if os.environ.get("GITHUB_REPOSITORY_ID") != REPOSITORY_ID:
@@ -132,13 +153,22 @@ def run(*args, cwd=ROOT, capture=True, verify=True, token=None):
 
 
 def api(path, *, token=None):
-    result = run("gh", "api", path, verify=False, token=token)
-    if result.returncode:
-        status = re.search(r"\(HTTP ([1-5][0-9]{2})\)", result.stderr)
-        if status:
-            raise PilotError(f"GitHub API read failed (HTTP {status[1]}). Check the token permissions for this stage.")
+    result = run("gh", "api", "--include", path, verify=False, token=token)
+    header, _, body = result.stdout.partition("\n\n")
+    response = re.match(r"HTTP/\S+ ([1-5][0-9]{2})(?:[ \n]|$)", header)
+    if not result.returncode:
+        return json.loads(body)
+    status = response or re.search(r"\(HTTP ([1-5][0-9]{2})\)", result.stderr)
+    if not status:
         raise PilotError("GitHub API read failed. Check CLI authentication and connectivity for this stage.")
-    return json.loads(result.stdout)
+    code = status[1]
+    headers = dict(re.findall(r"(?mi)^(x-ratelimit-remaining|retry-after):[ \t]*([0-9]{1,10})[ \t]*$",
+                              header.lower())) if response else {}
+    if code == "429" or (code == "403" and (
+        headers.get("x-ratelimit-remaining") == "0" or "retry-after" in headers
+    )):
+        raise GitHubRateLimitError(f"GitHub API 한도에 도달했습니다 (HTTP {code}). 한도가 풀린 뒤 다시 실행하세요.")
+    raise PilotError(f"GitHub API read failed (HTTP {code}). Check the token permissions for this stage.")
 
 
 def labels_for(item):
@@ -524,9 +554,7 @@ def sequence_topology(parent):
 
 
 def read_plan(parent, bot):
-    result = run("gh", "api", "--paginate", "--slurp",
-                 f"repos/{repository()}/issues/{parent}/comments?per_page=100")
-    comments = [entry for page in json.loads(result.stdout) for entry in page]
+    comments = paginated(f"repos/{repository()}/issues/{parent}/comments?per_page={PAGE_SIZE}")
     matches = [comment for comment in comments if comment["user"]["id"] == bot
                and comment["body"].startswith(PLAN_PREFIX)]
     if len(matches) > 1:
@@ -688,6 +716,8 @@ def check_publishing_token(publishing_token):
         raise PublishingTokenError("ai_github_token_missing", "환경의 AI_GITHUB_TOKEN을 설정하세요.")
     try:
         metadata = api(f"repos/{repo}", token=publishing_token)
+    except GitHubRateLimitError:
+        raise
     except PilotError as error:
         raise PublishingTokenError("ai_github_token_access", str(error)) from error
     if str(metadata.get("id")) != REPOSITORY_ID or metadata.get("default_branch") != BASE:
@@ -779,17 +809,75 @@ STATUS_TEXT = {
     "needs_human": "유지보수자 확인 필요",
     "failed": "실행 실패 또는 취소",
 }
+# Project status -> (recommended status, default phase) of the shared state record.
+COMMON_STATUS = {
+    "developing": ("developing", "development"),
+    "revising": ("developing", "development"),
+    "queued": ("developing", "validation"),
+    "reviewing": ("reviewing", "review"),
+    "waiting_ci": ("waiting_ci", "ci"),
+    "needs_human": ("needs_human", None),
+    "failed": ("failed", None),
+}
+STAGE_PHASE = {
+    "prepare": "preflight",
+    "develop": "development",
+    "validate": "validation",
+    "review": "review",
+    "repair-review": "revision",
+    "publish": "publication",
+}
+# Used when a run fails or is cancelled without a structured reason code.
+UNSPECIFIED_FAILURE = "run_failed_or_cancelled"
+# A run that a person or a newer run cancelled is recorded as stopped, not as an automation error.
+RUN_CANCELLED = "run_cancelled"
 
 
-def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=None, diagnostics=()):
+def common_record(state, status, run_id, attempt, *, pull_number=None, head=None, phase=None,
+                  reason_code=None, reason=None):
+    developer = state["request"]["developer"]
+    common_status, default_phase = COMMON_STATUS[status]
+    if status == "failed" and reason_code == RUN_CANCELLED:
+        common_status = "stopped"
+    common = {
+        "version": 1,
+        "issue": int(state["issue"]),
+        "status": common_status,
+        "runId": run_id,
+        "attempt": attempt,
+        "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    # Conditional fields are written only once their value is known.
+    if pull_number is not None:
+        common["pullNumber"] = pull_number
+    if re.fullmatch(r"[0-9a-f]{40}", str(state.get("sha", ""))):
+        common["base"] = state["sha"]
+    if re.fullmatch(r"[0-9a-f]{40}", str(head or "")):
+        common["head"] = head
+    if phase or default_phase:
+        common["phase"] = phase or default_phase
+    common["developer"] = developer
+    common["reviewer"] = "claude" if developer == "codex" else "codex"
+    if common_status in {"needs_human", "failed", "stopped"}:
+        common["reasonCode"] = reason_code or UNSPECIFIED_FAILURE
+        if reason:
+            common["reason"] = reason
+    return common
+
+
+def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=None, diagnostics=(),
+                      phase=None, reason_code=None, reason=None):
     developer = state["request"]["developer"]
     reviewer = "claude" if developer == "codex" else "codex"
     record = {"issue": int(state["issue"]), "runId": run_id, "attempt": attempt,
-              "status": status, "developer": developer, "reviewer": reviewer}
+              "status": status, "developer": developer, "reviewer": reviewer,
+              "budgetVersion": 1}
     if pull_number is not None:
         record.update(pullNumber=pull_number, head=head)
         if status == "waiting_ci" and state.get("sha") and state.get("issue_hash"):
             record.update(base=state["sha"], issueHash=state["issue_hash"])
+    record["common"] = common_record(state, status, run_id, attempt, pull_number=pull_number, head=head,
+                                     phase=phase, reason_code=reason_code, reason=reason)
     marker = b64encode(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode()).decode()
     repo = repository()
     link = attempt_url(repo, run_id, attempt)
@@ -807,7 +895,8 @@ def agentopia_comment(state, status, run_id, attempt, *, pull_number=None, head=
     return "\n".join([*lines, "", f"<!-- deep-night-ai-state:{marker} -->"])
 
 
-def record_agentopia(state, status, *, pull_number=None, head=None, diagnostics=()):
+def record_agentopia(state, status, *, pull_number=None, head=None, diagnostics=(),
+                     phase=None, reason_code=None, reason=None):
     token = os.environ.get("AI_STATUS_TOKEN")
     if not token:
         return
@@ -816,7 +905,7 @@ def record_agentopia(state, status, *, pull_number=None, head=None, diagnostics=
         previous = state.get("agentopia", {})
         comment = previous.get("comment") if previous.get("attempt") == [run_id, attempt] else None
         body = agentopia_comment(state, status, run_id, attempt, pull_number=pull_number, head=head,
-                                 diagnostics=diagnostics)
+                                 diagnostics=diagnostics, phase=phase, reason_code=reason_code, reason=reason)
         issues = f"repos/{repository()}/issues"
         endpoint = f"{issues}/comments/{comment}" if comment else f"{issues}/{state['issue']}/comments"
         env = {**os.environ, "GH_TOKEN": token}
@@ -837,12 +926,13 @@ def record_agentopia(state, status, *, pull_number=None, head=None, diagnostics=
         model_diagnostic(f"Agentopia 상태 댓글 갱신 실패: {detail}")
 
 
-def record_agentopia_failure(terminal="failed", *, diagnostics=()):
+def record_agentopia_failure(terminal="failed", *, diagnostics=(), phase=None, reason_code=None, reason=None):
     if not os.environ.get("AI_STATUS_TOKEN") or not STATE_FILE.exists():
         return
     state = load_state()
     if state.get("agentopia", {}).get("status") not in {"waiting_ci", "needs_human", "failed"}:
-        record_agentopia(state, terminal, diagnostics=diagnostics)
+        record_agentopia(state, terminal, diagnostics=diagnostics, phase=phase, reason_code=reason_code,
+                         reason=reason)
 
 
 def model_diagnostic(message):
@@ -877,6 +967,30 @@ def provider_error_code(error):
     except (OSError, HTTPException, ValueError):
         pass
     return ""
+
+
+def usage_counters(usage):
+    """Token counts for the log. A value the provider did not send stays unknown instead of becoming 0."""
+    if not isinstance(usage, dict):
+        return ""
+    counters = [
+        f"{key}={usage[key]}" for key in (
+            "input_tokens", "output_tokens", "total_tokens",
+            "cache_creation_input_tokens", "cache_read_input_tokens",
+        ) if type(usage.get(key)) is int
+    ]
+    if "input_tokens_details" in usage:
+        # The Responses API reports cache reads and writes one level down.
+        details = usage["input_tokens_details"]
+        details = details if isinstance(details, dict) else {}
+        for key in ("cached_tokens", "cache_write_tokens"):
+            value = details.get(key)
+            counters.append(f"{key}={value if type(value) is int else '미확인'}")
+    if "output_tokens_details" in usage:
+        details = usage["output_tokens_details"]
+        value = details.get("reasoning_tokens") if isinstance(details, dict) else None
+        counters.append(f"reasoning_tokens={value if type(value) is int else '미확인'}")
+    return ", ".join(counters)
 
 
 def invoke(endpoint, headers, payload, role, *, retry=True):
@@ -928,17 +1042,15 @@ def invoke(endpoint, headers, payload, role, *, retry=True):
             model_diagnostic(f"{role}: {retry_skip} · 자동 재시도 생략")
         raise ModelAPIError(f"{role} API: {failure} after {time.monotonic() - start:.1f}s.",
                             retryable, f"{role} · {failure}") from None
-    usage = data.get("usage") or {}
-    counters = ", ".join(
-        f"{key}={value}" for key, value in (usage.items() if isinstance(usage, dict) else ())
-        if type(value) is int and key in {
-            "input_tokens", "output_tokens", "total_tokens",
-            "cache_creation_input_tokens", "cache_read_input_tokens"
-        }
-    )
+    counters = usage_counters(data.get("usage"))
     model = data.get("model", "")
-    model = model if isinstance(model, str) and re.fullmatch(r"[\w.-]+", model) else "미확인"
-    model_diagnostic(f"{role}: 모델 `{model}`, {time.monotonic() - start:.1f}초, {counters or '사용량 미확인'}")
+    if isinstance(model, str) and re.fullmatch(r"[\w.-]+", model):
+        model_label = f"모델 `{model}`"
+    else:
+        requested = payload.get("model", "")
+        requested = requested if isinstance(requested, str) and re.fullmatch(r"[\w.-]+", requested) else "미확인"
+        model_label = f"요청 모델 `{requested}` (응답 모델 미확인)"
+    model_diagnostic(f"{role}: {model_label}, {time.monotonic() - start:.1f}초, {counters or '사용량 미확인'}")
     return data
 
 
@@ -1074,6 +1186,9 @@ def model_name(provider):
 def inspect_sources(requests, files, budget, *, search_context=False):
     if not isinstance(requests, list) or not 1 <= len(requests) <= 6:
         return [{"error": "Request between 1 and 6 inspections."}]
+    if search_context:
+        # A search excerpt is optional. Give explicitly requested ranges the shared budget first.
+        requests = sorted(requests, key=lambda query: not (isinstance(query, dict) and query.get("op") == "read"))
     results = []
     for query in requests:
         path = query.get("path") if isinstance(query, dict) else None
@@ -1082,47 +1197,60 @@ def inspect_sources(requests, files, budget, *, search_context=False):
             continue
         lines = files[path].splitlines()
         operation = query.get("op")
-        matches = None
+        search = {}
         if operation == "search":
             needle = query.get("text")
             if not isinstance(needle, str) or not 1 <= len(needle) <= 200 or "\n" in needle:
                 results.append({"path": path, "error": "Use a single literal search term (1–200 characters)."})
                 continue
             matches = [index for index, line in enumerate(lines, 1) if needle in line]
-            if not search_context or len(matches) != 1:
-                results.append({"path": path, "matches": matches[:30], "more": len(matches) > 30})
+            search = {"matches": matches[:30], "more": len(matches) > 30}
+            if not search_context or not matches:
+                results.append({"path": path, **search})
                 continue
-            # A unique result already identifies the source needed for the edit.
-            start, stop = max(1, matches[0] - 8), matches[0] + 8
-        else:
+            # Keep nearby hits in one excerpt and cap the number of separate excerpts.
+            ranges = []
+            for line in matches:
+                start, stop = max(1, line - 8), min(len(lines), line + 8)
+                if ranges and start <= ranges[-1][1] and stop - ranges[-1][0] < 80:
+                    ranges[-1] = (ranges[-1][0], stop)
+                elif len(ranges) < 3:
+                    ranges.append((max(start, ranges[-1][1] + 1) if ranges else start, stop))
+                else:
+                    break
+        elif operation == "read":
             start = query.get("start")
-            stop = query.get("end", start + 79) if type(start) is int else None
-        if operation not in {"read", "search"} or type(start) is not int or not 1 <= start <= len(lines):
+            if type(start) is not int or not 1 <= start <= len(lines):
+                results.append({"path": path, "error": "Read requires a valid 1-based start line."})
+                continue
+            stop = query.get("end", start + 79)
+            if type(stop) is not int or stop < start:
+                results.append({"path": path, "error": "Read end must be an integer at or after start."})
+                continue
+            ranges = [(start, stop)]
+        else:
             results.append({"path": path, "error": "Read requires a valid 1-based start line."})
             continue
-        if type(stop) is not int or stop < start:
-            results.append({"path": path, "error": "Read end must be an integer at or after start."})
-            continue
-        end = min(stop, start + 79, len(lines))
-        excerpt = []
-        next_line = start
-        note = {}
-        for line in lines[start - 1:end]:
-            size = len(line.encode("utf-8")) + 1
-            if size > INSPECTION_BYTES:
-                note = {"skipped_line": next_line, "reason": "Line exceeds the per-round byte limit."}
+        for start, stop in ranges:
+            end = min(stop, start + 79, len(lines))
+            excerpt = []
+            next_line = start
+            note = {}
+            for line in lines[start - 1:end]:
+                size = len(line.encode("utf-8")) + 1
+                if size > INSPECTION_BYTES:
+                    note = {"skipped_line": next_line, "reason": "Line exceeds the per-round byte limit."}
+                    next_line += 1
+                    break
+                if size > budget:
+                    note = {"reason": "Read budget exhausted; resume on the next inspection round."}
+                    break
+                budget -= size
+                excerpt.append(line)
                 next_line += 1
-                break
-            if size > budget:
-                note = {"reason": "Read budget exhausted; resume on the next inspection round."}
-                break
-            budget -= size
-            excerpt.append(line)
-            next_line += 1
-        results.append({"path": path, "start": start, "lines": excerpt, **note,
-                        **({"matches": matches} if matches is not None else {}),
-                        "next": next_line if next_line <= len(lines) else None,
-                        "limited": bool(note) or end < min(stop, len(lines))})
+            results.append({"path": path, "start": start, "lines": excerpt, **note, **search,
+                            "next": next_line if next_line <= len(lines) else None,
+                            "limited": bool(note) or end < min(stop, len(lines))})
     return results
 
 
@@ -1149,9 +1277,10 @@ def explore(provider, role, instructions, content, files, output_limit, recheck,
     development = role == "development"
     repaired_response = False
 
-    def submit(options):
+    def submit(options, request_type):
         nonlocal repaired_response
         recheck()
+        model_diagnostic(f"{role}: 요청 유형 `{request_type}`")
         try:
             return ask_model(provider, role, instructions + options, {**content, **context}, output_limit)
         except ModelResultError as error:
@@ -1160,6 +1289,7 @@ def explore(provider, role, instructions, content, files, output_limit, recheck,
             repaired_response = True
             model_diagnostic(f"development: {error.code}, 응답 형식 교정 1회")
             recheck()
+            model_diagnostic("development: 요청 유형 `format_correction`")
             return ask_model(provider, role, instructions + options + (
                 " The prior response was unusable. Return one complete JSON object. "
                 "Use short, unique anchors and keep the full set of edits concise."
@@ -1175,20 +1305,23 @@ def explore(provider, role, instructions, content, files, output_limit, recheck,
         )
         if development:
             if can_inspect:
-                options += " A unique search match includes nearby source lines within the same read budget."
+                options += (
+                    " Search can include up to three nearby source excerpts after explicit reads use the shared budget."
+                    " Use explicit read ranges for other matches."
+                )
             else:
                 options += (
                     " If only a specific source range or symbol is missing, return "
                     "{status: in_progress, requests: [...]} for one final targeted lookup."
                 )
         model_diagnostic(f"{role}: 탐색·제출 {attempt + 1}/3회차, 누적 조회 결과 {len(evidence)}개")
-        result = submit(options)
+        result = submit(options, "exploration" if can_inspect else "final_submission")
         if development and not can_inspect and result.get("status") in ("inspect", "in_progress"):
             recovery = inspect_sources(result.get("requests"), files, INSPECTION_BYTES, search_context=True)
             if any(item.get("lines") and item not in evidence for item in recovery):
                 evidence.extend(item for item in recovery if item not in evidence)
                 model_diagnostic("development: 문맥 보완 후 최종 제출 1회")
-                result = submit(" Submit the final result now.")
+                result = submit(" Submit the final result now.", "final_submission")
             if result.get("status") in ("inspect", "in_progress"):
                 raise ModelResultError("Development still lacks evidence after the targeted lookup.",
                                        code="insufficient_context")
@@ -1317,11 +1450,22 @@ def development_instructions():
     )
 
 
+def reserve_development(state):
+    provider = state["request"]["developer"]
+    names = ("OPENAI_API_KEY", "OPENAI_MODEL") if provider == "codex" else (
+        "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL")
+    missing = [name for name in names if not os.environ.get(name, "").strip()]
+    if missing:
+        raise ProviderConfigError("Missing AI environment settings: " + ", ".join(missing))
+    reserve_budget("development", int(state["issue"]), 0, state["sha"], DEVELOPMENT_RUN_LIMIT)
+
+
 def develop():
     state = load_state()
     check_request(state)
     if remote_branch(state["branch"]) or remote_prs(state["branch"]):
         raise PilotError("An Issue branch or PR already exists.")
+    reserve_development(state)
     record_agentopia(state, "developing")
     if state.get("discover_paths"):
         state["paths"] = select_edit_paths(state)
@@ -1523,7 +1667,7 @@ def repair_review():
     state.pop("pending_repair")
     state.pop("validated")
     save_state(state)
-    record_agentopia(state, "revising")
+    record_agentopia(state, "revising", phase="revision")
 
     # Keep the correction within the files already changed by the first candidate.
     files = {path: (WORK / path).read_bytes().decode("utf-8") for path in state["edits"]}
@@ -1617,7 +1761,7 @@ def review():
     state["review_count"] = len(findings)
     save_state(state)
     summary(f"- 독립 리뷰 통과. 비차단 의견 {len(findings)}건.")
-    record_agentopia(state, "queued")
+    record_agentopia(state, "queued", phase="publication")
 
 
 def publishing_author(account):
@@ -1668,22 +1812,35 @@ def publish():
     title = change_title(state["request"]["title"])[:72].rstrip()
     developer = model_name(state["request"]["developer"])
     address = {"Codex": "noreply@openai.com", "Claude": "noreply@anthropic.com"}[developer]
-    author = publishing_author(api("user"))
+    account = api("user")
+    author = publishing_author(account)
     run("git", "-c", "user.name=deepNight AI", "-c", f"user.email={author}",
         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
         "commit", "-m", title, "-m", f"Refs #{issue}\n\nCo-authored-by: {developer} <{address}>", "--", *state["edits"], cwd=WORK)
     sha = run("git", "rev-parse", "HEAD", cwd=WORK).stdout.strip()
     summary(f"- 게시 예정: Issue #{issue}, 브랜치 `{state['branch']}`, 후보 커밋 `{sha}`")
-    push_candidate(state["branch"], cwd=WORK)
+    try:
+        push_candidate(state["branch"], cwd=WORK)
+    except subprocess.CalledProcessError:
+        expected_ref = f"{sha}\trefs/heads/{state['branch']}"
+        if remote_branch(state["branch"]) != expected_ref:
+            raise PilotError("게시할 브랜치가 검증한 커밋인지 확인할 수 없습니다.") from None
     check_request(state)
     # Refs links the Issue without changing the existing close flow.
     body = published_pr_body(state, sha, developer)
-    run("gh", "pr", "create", "--repo", repository(), "--base", BASE, "--head", state["branch"],
-        "--title", title, "--body", body)
+    creation = run("gh", "pr", "create", "--repo", repository(), "--base", BASE, "--head", state["branch"],
+                   "--title", title, "--body", body, verify=False)
     matches = [pr for pr in remote_prs(state["branch"]) if pr["state"] == "open"
                and not pr["draft"] and pr["head"]["sha"] == sha]
     if len(matches) != 1:
         raise PilotError("Could not verify an open, ready-for-review PR at the published commit.")
+    if creation.returncode and (
+        (matches[0].get("user") or {}).get("id") != account["id"]
+        or matches[0].get("title") != title
+        or not isinstance(matches[0].get("body"), str)
+        or matches[0]["body"].rstrip() != body.rstrip()
+    ):
+        raise PilotError("PR 생성 응답과 원격 PR의 작성자 또는 내용이 일치하지 않습니다.")
     record_agentopia(state, "waiting_ci", pull_number=matches[0]["number"], head=sha)
     context = state.get("sequence")
     if context:
@@ -1696,8 +1853,102 @@ def publish():
 
 
 def paginated(path):
-    result = run("gh", "api", "--paginate", "--slurp", path)
-    return [item for page in json.loads(result.stdout) for item in page]
+    # Each page goes through api() so a rate limit here is reported the same way as on single reads.
+    if not path.endswith(f"per_page={PAGE_SIZE}"):
+        raise ValueError("paginated path must end with the page size")
+    items, seen_ids, page = [], set(), 1
+    while True:
+        batch = api(f"{path}&page={page}")
+        if not isinstance(batch, list):
+            raise ValueError("paginated response must be a list")
+        for item in batch:
+            item_id = item.get("id") if isinstance(item, dict) else None
+            if type(item_id) is not int or item_id <= 0 or item_id in seen_ids:
+                raise PilotError("GitHub 목록에 양의 정수 ID가 없거나 같은 ID가 반복된 항목이 있습니다.")
+            seen_ids.add(item_id)
+        items.extend(batch)
+        if len(batch) < PAGE_SIZE:
+            return items
+        page += 1
+
+
+def budget_history(issue):
+    """Read bot-authored reservations and prior development attempts, never Issue text."""
+    records = []
+    legacy_runs = set()
+    for comment in paginated(f"repos/{repository()}/issues/{issue}/comments?per_page=100"):
+        if (comment.get("user") or {}).get("id") != ACTIONS_BOT_ID:
+            continue
+        body = comment.get("body") or ""
+        for line in body.splitlines():
+            if line.startswith(BUDGET_PREFIX):
+                match = re.fullmatch(
+                    r"<!-- deepnight-ai-budget:v1 (development|base_sync|merge|issue_close) "
+                    r"([1-9][0-9]*) ([0-9]+) ([1-9][0-9]*) ([1-9][0-9]*) ([0-9a-f]{40}) ([0-9]+) -->",
+                    line,
+                )
+                if not match or int(match[2]) != issue:
+                    raise PilotError("자동화 누적 한도 기록의 형식을 확인할 수 없습니다.")
+                kind, number, pull, run_id, attempt, head, floor = match.groups()
+                records.append((kind, int(number), int(pull), int(run_id), int(attempt), head, int(floor)))
+            elif line.startswith("<!-- deep-night-ai-state:") and line.endswith(" -->"):
+                try:
+                    state = json.loads(b64decode(line.removeprefix("<!-- deep-night-ai-state:").removesuffix(" -->"),
+                                                validate=True))
+                except (ValueError, UnicodeError):
+                    continue
+                # Current-format status comments are diagnostic only. A blocked or
+                # preflight-failed run with no reservation must not consume the budget.
+                if (isinstance(state, dict) and state.get("issue") == issue
+                        and "budgetVersion" not in state
+                        and type(state.get("runId")) is int and state["runId"] > 0
+                        and type(state.get("attempt")) is int and state["attempt"] > 0):
+                    legacy_runs.add((state["runId"], state["attempt"]))
+    return records, legacy_runs
+
+
+def reserve_budget(kind, issue, pull, head, limit, historical_count=0):
+    """Reserve before side effects; a failed or ambiguous write still consumes the reservation."""
+    run_id, attempt = (os.environ.get(key, "") for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"))
+    token = os.environ.get("AI_BUDGET_TOKEN", "").strip()
+    if (not token or not all(re.fullmatch(r"[1-9][0-9]*", value) for value in (run_id, attempt))
+            or not re.fullmatch(r"[0-9a-f]{40}", head)):
+        raise PilotError("누적 한도 기록에 필요한 실행 식별자 또는 토큰이 없습니다.")
+    run_id, attempt = int(run_id), int(attempt)
+    records, legacy_runs = budget_history(issue)
+    scoped = [record for record in records if record[:3] == (kind, issue, pull)]
+    if kind == "development":
+        # State comments for reserved runs are not extra attempts.
+        historical_count = len(legacy_runs - {record[3:5] for record in scoped})
+    floor = max(historical_count if not scoped else 0,
+                max((record[6] for record in scoped), default=0))
+    used = max(historical_count + len(scoped) if kind == "development" else historical_count,
+               floor + len(scoped))
+    if any(record[3:5] == (run_id, attempt) for record in scoped):
+        raise Waiting("현재 실행에서 이미 시도를 기록했습니다. 실제 상태를 확인해 주세요.")
+    explicit = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and attempt == 1
+    if kind != "development":
+        explicit = explicit and os.environ.get("COMPLETION_PR") == str(pull)
+    extra = (kind == "development" and explicit
+             and os.environ.get("APPROVE_EXTRA_ATTEMPT") == "true"
+             and os.environ.get("REQUESTED_ISSUE") == str(issue))
+    if used >= limit and not extra:
+        raise Waiting(f"{kind} 누적 상한({limit}회)에 도달했습니다. 유지보수자 확인이 필요합니다.")
+    if extra and used >= limit:
+        summary("- 유지보수자가 이번 개발 실행 1회를 명시적으로 추가 승인했습니다.")
+    if used and (kind == "development" or any(record[5] == head for record in scoped)) and not explicit:
+        raise Waiting("이전 시도의 결과를 확인한 뒤 유지보수자가 수동으로 다시 실행해 주세요.")
+    record = (kind, issue, pull, run_id, attempt, head, floor)
+    marker = BUDGET_PREFIX + " ".join(map(str, record)) + " -->"
+    body = f"자동화 시도 예약 · {kind} · {used + 1}/{limit}\n\n{marker}"
+    # The development and completion workflows already serialize their respective scopes.
+    # Never retry an uncertain comment write; confirm the exact bot-authored record first.
+    run("gh", "api", "--method", "POST", f"repos/{repository()}/issues/{issue}/comments",
+        "-f", f"body={body}", verify=False, token=token)
+    confirmed, _ = budget_history(issue)
+    if confirmed.count(record) != 1:
+        raise PilotError("누적 한도 기록을 확인하지 못했습니다. 추가 작업을 실행하지 않습니다.")
+    summary(f"- 누적 시도 예약: {kind} {used + 1}/{limit}")
 
 
 def completion_proof(issue, pr, synced=False):
@@ -1836,20 +2087,26 @@ def base_enforced():
                for rule in rules)
 
 
-def sync_with_base(pr_path, head):
+def sync_with_base(pr_path, head, issue):
     cursor = head
+    historical_count = 0
     for _ in range(SYNC_LIMIT):
         parents = api(f"repos/{repository()}/commits/{cursor}")["parents"]
         if len(parents) != 2:
             break
         cursor = parents[0]["sha"]
+        historical_count += 1
     else:
         raise Waiting(f"dev 반영 상한({SYNC_LIMIT}회)에 도달했습니다. 유지보수자 확인이 필요합니다.")
+    reserve_budget("base_sync", issue, int(pr_path.rsplit("/", 1)[1]), head, SYNC_LIMIT, historical_count)
     result = run("gh", "api", "--method", "PUT", f"{pr_path}/update-branch",
                  "-f", f"expected_head_sha={head}", verify=False)
     if result.returncode:
-        raise Waiting("dev 변경을 작업 브랜치에 반영하지 못했습니다. 충돌 여부를 확인해 주세요.")
-    raise Waiting("dev 변경을 작업 브랜치에 반영했습니다. 새 HEAD는 필수 CI와 독립 리뷰 기록을 확인한 뒤 머지합니다.")
+        updated = api(pr_path)
+        if updated["head"]["sha"] != head:
+            raise Waiting("dev 반영 요청 후 HEAD가 변경됐습니다. 실제 반영 여부와 새 HEAD를 확인해 주세요.")
+        raise Waiting("dev 반영 요청을 확인하지 못했습니다. 충돌 또는 처리 중 여부를 확인해 주세요.")
+    raise Waiting("dev 반영 요청을 접수했습니다. 실제 새 HEAD의 필수 CI와 독립 리뷰 기록을 확인한 뒤 머지합니다.")
 
 
 def completion_commit_message(issue, title, number, commit, developer):
@@ -1864,21 +2121,16 @@ def completion_commit_message(issue, title, number, commit, developer):
     return title[:72 - len(suffix)].rstrip() + suffix, body
 
 
-def complete_issue():
+def require_no_change_request(pr_path):
+    reviews = paginated(f"{pr_path}/reviews?per_page=100")
+    decisions = {review["user"]["id"]: review["state"] for review in reviews
+                 if review.get("user") and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}}
+    if "CHANGES_REQUESTED" in decisions.values():
+        raise Waiting("현재 PR에 변경 요청 리뷰가 남아 있습니다.")
+
+
+def complete_issue(number, event_head=None, previewed=False):
     repo = repository()
-    if BASE != "dev" or os.environ.get("GITHUB_REF") != "refs/heads/dev":
-        raise Waiting("자동 머지는 기본 브랜치 dev에서만 실행합니다.")
-    check_publishing_token(os.environ.get("GH_TOKEN", "").strip())
-    event = os.environ["GITHUB_EVENT_NAME"]
-    payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-    candidate = completion_candidate(event, payload)
-    if not candidate:
-        return
-    number, event_head = candidate
-    # completion_candidate already limits manual runs to maintainers, so their confirmation replaces the label removal.
-    # A re-run would reuse an old confirmation for whatever the PR has become since, so only a first attempt counts.
-    previewed = (event == "workflow_dispatch" and os.environ.get("PREVIEW_CONFIRMED") == "true"
-                 and os.environ.get("GITHUB_RUN_ATTEMPT") == "1")
     pr_path = f"repos/{repo}/pulls/{number}"
     pr = api(pr_path)
     branch = re.fullmatch(r"ai/issue-([1-9][0-9]{0,8})", pr["head"]["ref"])
@@ -1891,20 +2143,26 @@ def complete_issue():
     item = issue_metadata(issue)
     if item["state"] == "closed" and item.get("state_reason") == "completed" and pr["merged"]:
         return
+    if item["state"] != "open":
+        # A non-completed closure is a human decision, even if the PR was merged.
+        raise Waiting("이슈가 닫혀 있어 자동 완료하지 않습니다. 이슈를 다시 열거나 PR을 확인해 주세요.")
     if not pr["merged"]:
         require_auto_merge(item)
     completion_approval(issue, item)
     proof = completion_proof(issue, pr, True)
     head, base = pr["head"]["sha"], proof["base"]
+    request = issue_body(issue)
+    if fingerprint(request) != proof["issueHash"]:
+        raise Waiting("이슈 내용 또는 개발 승인이 바뀌어 재검토가 필요합니다.")
     if head != proof["head"]:
         # The review covered the candidate on its original base; the head that merged dev needs its own record.
         synced = synced_base(proof["head"], head)
         if not pr["merged"] and base_enforced() and current_base() != synced:
-            sync_with_base(pr_path, head)
+            # A held PR must not receive another dev merge just because an unrelated PR moved dev.
+            completion_preview(issue, item, previewed, pr["created_at"])
+            require_no_change_request(pr_path)
+            sync_with_base(pr_path, head, issue)
         raise Waiting("dev를 반영한 새 HEAD의 독립 리뷰 기록을 기다립니다.")
-    request = issue_body(issue)
-    if fingerprint(request) != proof["issueHash"]:
-        raise Waiting("이슈 내용 또는 개발 승인이 바뀌어 재검토가 필요합니다.")
     ci_runs = api(f"repos/{repo}/actions/workflows/cloud-sync-checks.yml/runs"
                   f"?head_sha={head}&event=pull_request&per_page=20")["workflow_runs"]
     ci = next((entry for entry in ci_runs if ci_matches_predecessor(
@@ -1923,14 +2181,11 @@ def complete_issue():
             raise Waiting("게시 기록과 후보 커밋의 기준이 일치하지 않습니다.")
         if not base_enforced():
             raise Waiting("dev 룰셋의 필수 검사에 최신 기준 요구가 꺼져 있습니다. 설정을 켠 뒤 다시 실행해 주세요.")
+        # Checked before any dev merge is pushed to the branch, so a blocked PR keeps its reviewed head.
+        require_no_change_request(pr_path)
         if current_base() != base:
-            sync_with_base(pr_path, head)
+            sync_with_base(pr_path, head, issue)
         wait_for_mergeability(pr_path, pr, head)
-        reviews = paginated(f"{pr_path}/reviews?per_page=100")
-        decisions = {review["user"]["id"]: review["state"] for review in reviews
-                     if review.get("user") and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}}
-        if "CHANGES_REQUESTED" in decisions.values():
-            raise Waiting("현재 PR에 변경 요청 리뷰가 남아 있습니다.")
         latest = issue_metadata(issue)
         require_auto_merge(latest)
         completion_approval(issue, latest)
@@ -1938,17 +2193,20 @@ def complete_issue():
         if fingerprint(issue_body(issue)) != proof["issueHash"]:
             raise Waiting("머지 직전 이슈가 변경됐습니다.")
         if current_base() != base:
-            sync_with_base(pr_path, head)
+            sync_with_base(pr_path, head, issue)
         title, message = completion_commit_message(issue, request["title"], number, status, proof["developer"])
+        reserve_budget("merge", issue, number, head, COMPLETION_WRITE_LIMIT)
         merge = run("gh", "api", "--method", "PUT", f"{pr_path}/merge",
                     "-f", "merge_method=squash", "-f", f"sha={head}",
                     "-f", f"commit_title={title}", "-f", f"commit_message={message}", verify=False)
-        if merge.returncode:
-            # GitHub refuses the request when dev moved after the last check; bring it in and retry after CI.
-            if current_base() != base:
-                sync_with_base(pr_path, head)
-            raise PilotError("GitHub가 머지 요청을 거부했습니다. PR의 머지 조건을 확인해 주세요.")
         pr = api(pr_path)
+        if merge.returncode and not pr["merged"]:
+            # Only update the branch if the failed request left the same open PR in place.
+            if pr["state"] != "open" or pr["base"]["ref"] != BASE or pr["head"]["sha"] != head:
+                raise Waiting("머지 요청 후 PR 상태나 HEAD가 변경됐습니다. 현재 PR을 다시 확인해 주세요.")
+            if current_base() != base:
+                sync_with_base(pr_path, head, issue)
+            raise PilotError("GitHub가 머지 요청을 거부했습니다. PR의 머지 조건을 확인해 주세요.")
 
     if (not pr["merged"] or pr["base"]["ref"] != BASE or pr["head"]["sha"] != head
             or not re.fullmatch(r"[0-9a-f]{40}", pr.get("merge_commit_sha") or "")):
@@ -1961,8 +2219,9 @@ def complete_issue():
         completion_approval(issue, item)
         if fingerprint(issue_body(issue)) != proof["issueHash"]:
             raise Waiting("머지 뒤 이슈 내용이 달라졌습니다. 종료 전 확인이 필요합니다.")
+        reserve_budget("issue_close", issue, number, head, COMPLETION_WRITE_LIMIT)
         run("gh", "api", "--method", "PATCH", f"repos/{repo}/issues/{issue}",
-            "-f", "state=closed", "-f", "state_reason=completed")
+            "-f", "state=closed", "-f", "state_reason=completed", verify=False)
         item = issue_metadata(issue)
     if item["state"] != "closed" or item.get("state_reason") != "completed":
         raise PilotError("머지 후 이슈가 완료로 닫혔는지 확인할 수 없습니다.")
@@ -1970,8 +2229,94 @@ def complete_issue():
                    reason=f"dev 머지 커밋 `{pr['merge_commit_sha']}`")
 
 
+def record_stage_failure(stage, error):
+    """Record why a stage stopped, with its phase and reason code. Returns the review diagnostics."""
+    phase = STAGE_PHASE.get(stage)
+    if isinstance(error, ReviewError):
+        diagnostics = error.diagnostic_lines()
+        record_agentopia_failure(error.terminal, diagnostics=diagnostics, phase=phase,
+                                 reason_code=error.code, reason=str(error))
+        return diagnostics
+    if error.code in NEEDS_HUMAN_REASONS:
+        record_agentopia_failure("needs_human", phase=phase, reason_code=error.code,
+                                 reason=NEEDS_HUMAN_REASONS[error.code])
+    elif phase and re.fullmatch(r"[a-z_]+", error.code):
+        record_agentopia_failure("failed", phase=phase, reason_code=error.code)
+    return ()
+
+
+def completion_targets(skip=None):
+    """Open pilot PRs read from the repository, so an event dropped from the single pending slot loses nothing."""
+    pulls = paginated(f"repos/{repository()}/pulls?state=open&base={BASE}&per_page=100")
+    return sorted(pr["number"] for pr in pulls
+                  if re.fullmatch(r"ai/issue-[1-9][0-9]{0,8}", pr["head"]["ref"]) and pr["base"]["ref"] == BASE
+                  and str((pr["head"].get("repo") or {}).get("id")) == REPOSITORY_ID
+                  and not pr["draft"] and pr["number"] != skip)
+
+
+def completion_notice(level, title, message):
+    message = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::{level} title={title}::{message}", flush=True)
+
+
+def complete_issues():
+    repository()
+    if BASE != "dev" or os.environ.get("GITHUB_REF") != "refs/heads/dev":
+        raise Waiting("자동 머지는 기본 브랜치 dev에서만 실행합니다.")
+    check_publishing_token(os.environ.get("GH_TOKEN", "").strip())
+    started = time.monotonic()
+    event = os.environ["GITHUB_EVENT_NAME"]
+    payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    candidate = completion_candidate(event, payload)
+    # completion_candidate already limits manual runs to maintainers, so their confirmation replaces the label removal.
+    # A re-run would reuse an old confirmation for whatever the PR has become since, so only a first attempt counts.
+    previewed = (event == "workflow_dispatch" and os.environ.get("PREVIEW_CONFIRMED") == "true"
+                 and os.environ.get("GITHUB_RUN_ATTEMPT") == "1")
+    failed = []
+
+    def attempt(number, *event_only):
+        # One PR that waits or fails must not keep the others from being checked.
+        try:
+            complete_issue(number, *event_only)
+        except Waiting as error:
+            result_summary("대기", "complete", reason=str(error), state={}, pull_number=number)
+            completion_notice("notice", "자동 완료 대기", f"PR #{number}: {error}")
+        except GitHubRateLimitError as error:
+            # The remaining reads share the limited token, so the run ends here with the rate-limit guidance.
+            completion_notice("error", "자동 완료 실패", f"PR #{number}: {error}")
+            raise
+        except PilotError as error:
+            failed.append(number)
+            result_summary("실패", "complete", reason=f"{error.code} · {error}", action="원인 확인 후 재실행",
+                           state={}, pull_number=number)
+            completion_notice("error", "자동 완료 실패", f"PR #{number}: {error}")
+        except (KeyError, IndexError, TypeError, AttributeError, OSError, ValueError,
+                subprocess.CalledProcessError):
+            failed.append(number)
+            result_summary("실패", "complete", reason="설정 또는 명령 실행 실패", action="실행 로그에서 실패 단계 확인",
+                           state={}, pull_number=number)
+            completion_notice("error", "자동 완료 실패", f"PR #{number}: command_or_config")
+
+    if candidate:
+        # The event's head and the maintainer's preview confirmation belong to this PR alone.
+        attempt(candidate[0], candidate[1], previewed)
+    # A failed listing ends the run through the stage error handling, after the event's PR was reported above.
+    remaining = completion_targets(candidate[0] if candidate else None)
+    while remaining and time.monotonic() - started < COMPLETION_BUDGET:
+        attempt(remaining.pop(0))
+    problems = []
+    if failed:
+        problems.append("완료 처리 실패: " + ", ".join(f"PR #{number}" for number in failed))
+    if remaining:
+        problems.append("시간 상한으로 확인하지 못함: " + ", ".join(f"PR #{number}" for number in remaining))
+    if problems:
+        raise PilotError(" / ".join(problems) + ". PR별 실행 주석을 확인한 뒤 PR 번호로 다시 실행해 주세요.")
+
+
 def record_failure():
-    record_agentopia_failure()
+    # Stage errors are already recorded with their reason; this covers cancellation and crashes.
+    cancelled = os.environ.get("AI_JOB_STATUS") == "cancelled"
+    record_agentopia_failure(reason_code=RUN_CANCELLED if cancelled else None)
     if not STATE_FILE.exists():
         return
     state = load_state()
@@ -1989,8 +2334,9 @@ if __name__ == "__main__":
     stages = {"route": route, "prepare": prepare, "check-model-settings": check_model_settings,
               "develop": develop, "validate": validate,
               "review": review, "repair-review": repair_review, "publish": publish, "record-failure": record_failure,
-              "complete": complete_issue}
+              "complete": complete_issues}
     try:
+        require_base()
         stages[sys.argv[1]]()
     except Waiting as error:
         result_summary("대기", sys.argv[1], reason=str(error))
@@ -1999,15 +2345,14 @@ if __name__ == "__main__":
         elif sys.argv[1] != "prepare":
             sys.exit(str(error))
     except PilotError as error:
-        if isinstance(error, ReviewError):
-            diagnostics = error.diagnostic_lines()
-            record_agentopia_failure(error.terminal, diagnostics=diagnostics)
-            for line in diagnostics[1:]:
-                summary(f"- {line}")
-        elif error.code in NEEDS_HUMAN_REASONS:
-            record_agentopia_failure("needs_human")
+        diagnostics = record_stage_failure(sys.argv[1], error)
+        for line in diagnostics[1:]:
+            summary(f"- {line}")
         stage = sys.argv[1]
-        retry = "재실행 가능" if error.retryable else "원인 확인 후 재실행"
+        retry = ("원인과 누적 한도 확인 후 Run workflow에서 수동 재실행"
+                 if error.retryable else "원인 확인 후 재실행")
+        if isinstance(error, GitHubRateLimitError):
+            retry = "GitHub API 한도가 풀린 뒤 재실행"
         if stage == "develop" and error.code == "model_output_limit":
             retry = "독립적으로 검증할 수 있는 하위 이슈로 나눈 뒤 실행"
         detail = f" / {error.detail}" if isinstance(error, ModelAPIError) and error.detail else ""
@@ -2017,7 +2362,7 @@ if __name__ == "__main__":
         result = "유지보수자 확인 필요" if (error.code in NEEDS_HUMAN_REASONS
                                                or isinstance(error, ReviewError) and error.terminal == "needs_human") else "실패"
         result_summary(result, stage, reason=f"{error.code} · {error}", action=retry)
-        if stage == "prepare" or isinstance(error, (PublishingTokenError, ModelResultError)):
+        if stage == "prepare" or isinstance(error, (BaseBranchError, PublishingTokenError, ModelResultError)):
             # Escape annotation syntax. Messages may reference approved Issue paths;
             # raw command output and credentials are never included here.
             message = str(error).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")

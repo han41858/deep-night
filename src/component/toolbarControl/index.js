@@ -6,10 +6,8 @@ import { data } from '../data';
 import { bookmark } from '../bookmark';
 import { group } from '../group';
 import { header } from '../header';
-import { saveTabGroup } from '../savedTabGroup';
 import { composeSavedTabGroup } from '../savedTabGroup/compose';
 import { canOpenChromeTabs } from '../groupArea/chromeGroup.mjs';
-import { canSaveTabGroup } from '../savedTabGroup/model.mjs';
 
 import * as form from '../form';
 
@@ -48,11 +46,6 @@ export const ToolbarControl = function() {
           text: message.get('composeTabHeading'),
           iconName: 'group',
           action: () => { composeSavedTabGroup(globalThis.chrome); }
-        }] : []),
-        ...(canSaveTabGroup(globalThis.chrome) ? [{
-          text: message.get('savedTabGroupAdd'),
-          iconName: 'group',
-          action: () => { saveTabGroup(globalThis.chrome); }
         }] : [])
       ]
     }),

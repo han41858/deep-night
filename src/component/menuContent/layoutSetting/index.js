@@ -3,6 +3,7 @@ import { message } from '../../message';
 import { state } from '../../state';
 import { data } from '../../data';
 import { header } from '../../header';
+import { visibleHeaderOrder } from '../../header/order.mjs';
 import { bookmark } from '../../bookmark';
 import { layout } from '../../layout';
 import { theme } from '../../theme';
@@ -50,7 +51,7 @@ layoutSetting.disable = () => {
 
   }
 
-  if (state.get.current().header.order.length > 0) {
+  if (visibleHeaderOrder(state.get.current().header.order).length > 0) {
 
     layoutSetting.control.area.header.width.enable();
     layoutSetting.control.area.header.justify.enable();

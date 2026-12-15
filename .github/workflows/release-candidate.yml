@@ -8,6 +8,12 @@ permissions:
   contents: read
   actions: read
 
+# A newer request for the same PR, including an edited PR body, replaces the
+# earlier run so only the latest candidate reference is verified.
+concurrency:
+  group: release-candidate-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     name: 검증된 개발 ZIP 확인

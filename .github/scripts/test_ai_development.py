@@ -73,7 +73,7 @@ class PilotTests(unittest.TestCase):
              patch.object(pilot, "api", side_effect=pilot.PilotError("GitHub API read failed (HTTP 401).")), \
              patch.object(pilot, "completion_candidate") as candidate:
             with self.assertRaises(pilot.PublishingTokenError) as failure:
-                pilot.complete_issue()
+                pilot.complete_issues()
             self.assertEqual(failure.exception.code, "ai_github_token_access")
             candidate.assert_not_called()
 
@@ -108,13 +108,56 @@ class PilotTests(unittest.TestCase):
             stack.enter_context(patch.object(pilot, "remote_branch", return_value=""))
             stack.enter_context(patch.object(pilot, "remote_prs", side_effect=[[], [pull]]))
             stack.enter_context(patch.object(pilot, "api", return_value={"login": "bot", "id": 1}))
-            stack.enter_context(patch.object(pilot, "run", return_value=Mock(stdout="head")))
+            stack.enter_context(patch.object(pilot, "run", return_value=Mock(stdout="head", returncode=0)))
             pilot.publish()
             result = path.read_text(encoding="utf-8")
         self.assertTrue(result.startswith("## 실행 결과 · PR 게시 완료"))
         for expected in ("검증한 HEAD `head`", "/issues/78", "/pull/81", "/actions/runs/1234/attempts/2"):
             self.assertIn(expected, result)
         self.assertNotIn("다음 조치", result)
+
+    def test_publish_reconciles_lost_write_responses_without_repeating_them(self):
+        head = "a" * 40
+        state = {"issue": "78", "branch": "ai/issue-78", "edits": ["src/a.js"],
+                 "sha": "b" * 40, "candidate_hash": "candidate", "validated": "candidate",
+                 "reviewed": "candidate", "review_count": 0,
+                 "request": {"title": "파비콘 개선", "developer": "codex"}}
+        expected = {"state": "open", "draft": False, "head": {"sha": head}, "number": 81,
+                    "user": {"id": 1}, "title": "🔧 변경: 파비콘 개선", "body": "expected body"}
+        for ref, pulls, message in (
+            (f"{head}\trefs/heads/ai/issue-78", [expected], None),
+            ("", [expected], "브랜치"),
+            (f"{head}\trefs/heads/ai/issue-78", [], "Could not verify"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "head": {"sha": "c" * 40}}], "Could not verify"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "user": {"id": 2}}], "일치하지"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "body": "other run"}], "일치하지"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "title": "다른 제목"}], "일치하지"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "body": None}], "일치하지"),
+        ):
+            with self.subTest(ref=ref, pulls=pulls), ExitStack() as stack:
+                for name in ("attest", "check_request", "summary", "result_summary"):
+                    stack.enter_context(patch.object(pilot, name))
+                record = stack.enter_context(patch.object(pilot, "record_agentopia"))
+                stack.enter_context(patch.object(pilot, "repository", return_value="han41858/deep-night"))
+                stack.enter_context(patch.object(pilot, "load_state", return_value=state))
+                stack.enter_context(patch.object(pilot, "remote_branch", side_effect=["", ref]))
+                stack.enter_context(patch.object(pilot, "remote_prs", side_effect=[[], pulls]))
+                stack.enter_context(patch.object(pilot, "api", return_value={"login": "bot", "id": 1}))
+                stack.enter_context(patch.object(pilot, "published_pr_body", return_value="expected body"))
+                push = stack.enter_context(patch.object(
+                    pilot, "push_candidate", side_effect=subprocess.CalledProcessError(1, ["git", "push"])))
+                command = stack.enter_context(patch.object(
+                    pilot, "run", side_effect=[Mock(), Mock(stdout=head), Mock(returncode=1)]))
+                if message:
+                    with self.assertRaisesRegex(pilot.PilotError, message):
+                        pilot.publish()
+                    record.assert_not_called()
+                else:
+                    pilot.publish()
+                    record.assert_called_once_with(state, "waiting_ci", pull_number=81, head=head)
+                push.assert_called_once_with(state["branch"], cwd=pilot.WORK)
+                self.assertEqual(sum(call.args[:3] == ("gh", "pr", "create")
+                                     for call in command.call_args_list), int(bool(ref)))
 
     def test_generated_pull_keeps_issue_open_and_distinguishes_verification(self):
         state = {"issue": "78", "edits": ["src/component/bookmarkTile/favicon.mjs"],
@@ -139,13 +182,165 @@ class PilotTests(unittest.TestCase):
             self.assertTrue(marker.endswith(" -->"))
             return json.loads(b64decode(marker.removeprefix("<!-- deep-night-ai-state:").removesuffix(" -->")))
 
-        self.assertEqual(record(body), {
+        published = record(body)
+        published.pop("common")
+        self.assertEqual(published, {
             "issue": 43, "runId": 1234, "attempt": 2, "status": "waiting_ci",
-            "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40
+            "developer": "codex", "reviewer": "claude", "pullNumber": 50, "head": "a" * 40,
+            "budgetVersion": 1
         })
         self.assertIn("/actions/runs/1234/attempts/2", body)
         self.assertNotIn("pullNumber", record(local_review))
         self.assertNotIn("reviewInProgress", record(local_review))
+
+    def agentopia_record(self, state, status, **options):
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"):
+            body = pilot.agentopia_comment(state, status, 1234, 2, **options)
+        markers = pilot.re.findall(r"^<!-- deep-night-ai-state:([A-Za-z0-9+/=]+) -->$", body, pilot.re.M)
+        self.assertEqual(len(markers), 1)
+        return json.loads(b64decode(markers[0], validate=True))
+
+    def test_agentopia_marker_adds_common_fields_and_keeps_engine_fields(self):
+        state = {"issue": "43", "sha": "b" * 40, "issue_hash": "c" * 64, "request": {"developer": "codex"}}
+        utc = datetime(2026, 12, 10, 11, 0, 7, 123456, tzinfo=timezone.utc)
+        with patch.object(pilot, "datetime") as clock:
+            clock.now.return_value = utc
+            record = self.agentopia_record(state, "waiting_ci", pull_number=50, head="a" * 40)
+        common = record.pop("common")
+        self.assertEqual(record, {
+            "issue": 43, "runId": 1234, "attempt": 2, "status": "waiting_ci",
+            "developer": "codex", "reviewer": "claude", "budgetVersion": 1,
+            "pullNumber": 50, "head": "a" * 40, "base": "b" * 40, "issueHash": "c" * 64
+        })
+        self.assertEqual(common, {
+            "version": 1, "issue": 43, "status": "waiting_ci", "runId": 1234, "attempt": 2,
+            "updatedAt": "2026-12-10T11:00:07Z", "pullNumber": 50, "base": "b" * 40, "head": "a" * 40,
+            "phase": "ci", "developer": "codex", "reviewer": "claude"
+        })
+
+    def test_agentopia_common_maps_project_statuses_and_phases(self):
+        state = {"issue": "43", "sha": "b" * 40, "request": {"developer": "claude"}}
+        cases = [
+            ("developing", {}, "developing", "development"),
+            ("revising", {}, "developing", "development"),
+            ("revising", {"phase": "revision"}, "developing", "revision"),
+            ("queued", {}, "developing", "validation"),
+            ("queued", {"phase": "publication"}, "developing", "publication"),
+            ("reviewing", {}, "reviewing", "review"),
+            ("waiting_ci", {"pull_number": 50, "head": "a" * 40}, "waiting_ci", "ci"),
+            ("needs_human", {"phase": "review", "reason_code": "review_blocked"}, "needs_human", "review"),
+            ("failed", {}, "failed", None),
+        ]
+        self.assertEqual({case[0] for case in cases}, set(pilot.STATUS_TEXT))
+        for status, options, expected, phase in cases:
+            with self.subTest(status=status, options=options):
+                record = self.agentopia_record(state, status, **options)
+                common = record["common"]
+                self.assertEqual(record["status"], status)
+                self.assertEqual(common["status"], expected)
+                self.assertEqual(common.get("phase"), phase)
+                self.assertEqual("phase" in common, phase is not None)
+                for key in ("version", "issue", "runId", "attempt"):
+                    self.assertIs(type(common[key]), int)
+                    self.assertGreater(common[key], 0)
+                self.assertRegex(common["updatedAt"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+                for key in ("status", "phase", "reasonCode"):
+                    if key in common:
+                        self.assertRegex(common[key], r"^[a-z_]+$")
+                self.assertEqual((common["developer"], common["reviewer"]), ("claude", "codex"))
+                self.assertEqual("reasonCode" in common, expected in {"needs_human", "failed"})
+        for phase in pilot.STAGE_PHASE.values():
+            self.assertRegex(phase, r"^[a-z_]+$")
+
+    def test_agentopia_common_omits_unknown_conditional_fields(self):
+        state = {"issue": "43", "request": {"developer": "codex"}}
+        common = self.agentopia_record(state, "reviewing")["common"]
+        self.assertEqual(set(common), {"version", "issue", "status", "runId", "attempt", "updatedAt",
+                                       "phase", "developer", "reviewer"})
+        failed = self.agentopia_record({**state, "sha": "base"}, "failed")["common"]
+        self.assertEqual(failed["reasonCode"], pilot.UNSPECIFIED_FAILURE)
+        for key in ("pullNumber", "base", "head", "phase", "model", "reason", "resumable"):
+            self.assertNotIn(key, failed)
+        stopped = self.agentopia_record(state, "needs_human", phase="development",
+                                        reason_code="unsafe_change",
+                                        reason=pilot.NEEDS_HUMAN_REASONS["unsafe_change"])["common"]
+        self.assertEqual(stopped["reasonCode"], "unsafe_change")
+        self.assertEqual(stopped["reason"], pilot.NEEDS_HUMAN_REASONS["unsafe_change"])
+        for record in (common, failed, stopped):
+            self.assertTrue(all(value is not None and value != "" for value in record.values()))
+
+    def test_agentopia_failure_passes_reason_and_phase_to_the_record(self):
+        state = {"issue": "43", "request": {"developer": "codex"}, "agentopia": {"status": "reviewing"}}
+        with TemporaryDirectory() as folder, patch.object(pilot, "STATE_FILE", Path(folder) / "state.json"), \
+                patch.dict(os.environ, {"AI_STATUS_TOKEN": "actions-test-token"}), \
+                patch.object(pilot, "record_agentopia") as record:
+            pilot.save_state(state)
+            pilot.record_agentopia_failure("needs_human", phase="review", reason_code="review_blocked",
+                                           reason="사유")
+            record.assert_called_once_with(state, "needs_human", diagnostics=(), phase="review",
+                                           reason_code="review_blocked", reason="사유")
+
+    def test_agentopia_record_posts_phase_and_reason_in_utc(self):
+        state = {"issue": "43", "sha": "b" * 40, "request": {"developer": "codex"}}
+        posted = []
+
+        def run(command, **_options):
+            posted.append(command)
+            return Mock(stdout='{"id": 7}')
+
+        with TemporaryDirectory() as folder, patch.object(pilot, "STATE_FILE", Path(folder) / "state.json"), \
+                patch.dict(os.environ, {"AI_STATUS_TOKEN": "actions-test-token", "GITHUB_RUN_ID": "1234",
+                                        "GITHUB_RUN_ATTEMPT": "2", "GITHUB_REPOSITORY": "han41858/deep-night"}), \
+                patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+                patch.object(pilot.subprocess, "run", side_effect=run), \
+                patch.object(pilot, "datetime", wraps=datetime) as clock:
+            pilot.record_agentopia(state, "needs_human", phase="revision", reason_code="review_blocked",
+                                   reason="사유")
+            clock.now.assert_any_call(timezone.utc)
+        body = posted[0][-1]
+        marker = pilot.re.search(r"<!-- deep-night-ai-state:([A-Za-z0-9+/=]+) -->", body)[1]
+        common = json.loads(b64decode(marker))["common"]
+        self.assertEqual((common["status"], common["phase"], common["reasonCode"], common["reason"]),
+                         ("needs_human", "revision", "review_blocked", "사유"))
+        self.assertRegex(common["updatedAt"], r"Z$")
+
+    def test_stage_failure_records_phase_and_reason_code(self):
+        cases = [
+            ("validate", pilot.PilotError("검증 실패"), ("failed",),
+             {"phase": "validation", "reason_code": pilot.PilotError.code}),
+            ("develop", self.needs_human_error(), ("needs_human",),
+             {"phase": "development", "reason_code": "unsafe_change",
+              "reason": pilot.NEEDS_HUMAN_REASONS["unsafe_change"]}),
+        ]
+        for stage, error, arguments, options in cases:
+            with self.subTest(stage=stage), patch.object(pilot, "record_agentopia_failure") as record:
+                self.assertEqual(pilot.record_stage_failure(stage, error), ())
+                record.assert_called_once_with(*arguments, **options)
+        # Stages without a state record, such as route and complete, write nothing.
+        with patch.object(pilot, "record_agentopia_failure") as record:
+            pilot.record_stage_failure("complete", pilot.PilotError("중단"))
+            record.assert_not_called()
+
+    def needs_human_error(self):
+        error = pilot.PilotError("사람 확인 필요")
+        error.code = "unsafe_change"
+        return error
+
+    def test_cancelled_run_is_recorded_as_stopped(self):
+        state = {"issue": "43", "request": {"developer": "codex"}}
+        cancelled = self.agentopia_record(state, "failed", reason_code=pilot.RUN_CANCELLED)
+        self.assertEqual(cancelled["status"], "failed")
+        self.assertEqual((cancelled["common"]["status"], cancelled["common"]["reasonCode"]),
+                         ("stopped", "run_cancelled"))
+        for job_status, reason_code in (("cancelled", pilot.RUN_CANCELLED), ("failure", None)):
+            with self.subTest(job_status=job_status), TemporaryDirectory() as folder, \
+                    patch.object(pilot, "STATE_FILE", Path(folder) / "state.json"), \
+                    patch.dict(os.environ, {"AI_JOB_STATUS": job_status}), \
+                    patch.object(pilot, "record_agentopia_failure") as record:
+                pilot.record_failure()
+                record.assert_called_once_with(reason_code=reason_code)
+        workflow = (Path(pilot.__file__).parents[1] / "workflows" / "ai-development.yml").read_text(encoding="utf-8")
+        self.assertIn("AI_JOB_STATUS: ${{ job.status }}", workflow)
 
     def test_agentopia_updates_one_comment_per_attempt_using_actions_token(self):
         state = {"issue": "43", "request": {"developer": "claude"}}
@@ -205,6 +400,113 @@ class PilotTests(unittest.TestCase):
         )):
             with self.assertRaisesRegex(pilot.PilotError, r"^GitHub API read failed \(HTTP 403\)\."):
                 pilot.api("user")
+
+    def test_github_api_parses_json_after_response_headers(self):
+        response = "HTTP/2.0 200 OK\nX-Ratelimit-Remaining: 0\n\n{\"id\": 1}"
+        with patch.object(pilot, "run", return_value=subprocess.CompletedProcess([], 0, response, "")):
+            self.assertEqual(pilot.api("user"), {"id": 1})
+
+    def test_github_api_handles_crlf_from_the_cli(self):
+        response = b'HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n{"id": 1}'
+        run_process = subprocess.run
+
+        def emit_response(args, **kwargs):
+            self.assertEqual(args, ("gh", "api", "--include", "user"))
+            return run_process(
+                [sys.executable, "-c", f"import sys; sys.stdout.buffer.write({response!r})"], **kwargs
+            )
+
+        with patch.object(pilot.subprocess, "run", side_effect=emit_response):
+            self.assertEqual(pilot.api("user"), {"id": 1})
+
+    def test_github_api_distinguishes_rate_limits_from_access_failures(self):
+        for status, headers, limited in (
+            (403, "X-RateLimit-Remaining: 0", True),
+            (403, "Retry-After: 30", True),
+            (403, "X-RateLimit-Remaining: 5", False),
+            (403, "Retry-After: private", False),
+            (429, "", True),
+            (401, "X-RateLimit-Remaining: 0", False),
+        ):
+            with self.subTest(status=status, headers=headers):
+                response = f"HTTP/2.0 {status} Error\n{headers}\n\nprivate body"
+                command = subprocess.CompletedProcess([], 1, response, "private stderr")
+                with patch.object(pilot, "run", return_value=command) as run:
+                    with self.assertRaises(pilot.PilotError) as failure:
+                        pilot.api("user", token="private token")
+                self.assertEqual(isinstance(failure.exception, pilot.GitHubRateLimitError), limited)
+                self.assertNotIn("private", str(failure.exception))
+                run.assert_called_once_with("gh", "api", "--include", "user", verify=False, token="private token")
+
+    def test_paginated_reads_every_page_through_the_classified_reader(self):
+        full = [{"id": number + 1} for number in range(pilot.PAGE_SIZE)]
+        with patch.object(pilot, "api", side_effect=[full, [{"id": pilot.PAGE_SIZE + 1}]]) as api:
+            items = pilot.paginated("repos/han41858/deep-night/issues/1/comments?per_page=100")
+        self.assertEqual(items, [*full, {"id": pilot.PAGE_SIZE + 1}])
+        self.assertEqual([call.args[0] for call in api.call_args_list], [
+            "repos/han41858/deep-night/issues/1/comments?per_page=100&page=1",
+            "repos/han41858/deep-night/issues/1/comments?per_page=100&page=2",
+        ])
+        with patch.object(pilot, "api", side_effect=[full, []]) as api:
+            self.assertEqual(pilot.paginated("repos/han41858/deep-night/pulls?state=open&per_page=100"), full)
+        self.assertEqual(api.call_count, 2)
+
+    def test_paginated_stops_on_a_repeated_page_or_missing_id(self):
+        path = "repos/han41858/deep-night/issues/1/comments?per_page=100"
+        full = [{"id": number + 1} for number in range(pilot.PAGE_SIZE)]
+        for next_page in (full, [{}]):
+            with self.subTest(next_page_size=len(next_page)), \
+                    patch.object(pilot, "api", side_effect=[full, next_page]) as api:
+                with self.assertRaisesRegex(pilot.PilotError, "양의 정수 ID"):
+                    pilot.paginated(path)
+                self.assertEqual(api.call_count, 2)
+
+    def test_paginated_preserves_the_rate_limit_code_on_any_page(self):
+        full = [{"id": number + 1} for number in range(pilot.PAGE_SIZE)]
+        response = "HTTP/2.0 403 Forbidden\nX-RateLimit-Remaining: 0\n\nprivate body"
+        limited = subprocess.CompletedProcess([], 1, response, "private stderr")
+        first = subprocess.CompletedProcess([], 0, "HTTP/2.0 200 OK\n\n" + json.dumps(full), "")
+        with patch.object(pilot, "run", side_effect=[first, limited]):
+            with self.assertRaises(pilot.GitHubRateLimitError) as failure:
+                pilot.paginated("repos/han41858/deep-night/issues/1/events?per_page=100")
+        self.assertEqual(failure.exception.code, "github_api_rate_limited")
+        self.assertNotIn("private", str(failure.exception))
+
+    def test_paginated_rejects_paths_and_responses_it_cannot_page(self):
+        with patch.object(pilot, "api") as api:
+            with self.assertRaises(ValueError):
+                pilot.paginated("repos/han41858/deep-night/pulls?per_page=30")
+        api.assert_not_called()
+        with patch.object(pilot, "api", return_value={"message": "not a list"}):
+            with self.assertRaises(ValueError):
+                pilot.paginated("repos/han41858/deep-night/pulls?per_page=100")
+
+    def test_sequence_plan_read_preserves_the_rate_limit_code(self):
+        response = "HTTP/2.0 429 Too Many Requests\n\nprivate body"
+        limited = subprocess.CompletedProcess([], 1, response, "private stderr")
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+                patch.object(pilot, "run", return_value=limited) as run:
+            with self.assertRaises(pilot.GitHubRateLimitError) as failure:
+                pilot.read_plan(7, 1)
+        self.assertEqual(failure.exception.code, "github_api_rate_limited")
+        self.assertNotIn("private", str(failure.exception))
+        run.assert_called_once_with(
+            "gh", "api", "--include", "repos/han41858/deep-night/issues/7/comments?per_page=100&page=1",
+            verify=False, token=None)
+        plan = {"order": [8], "dependencies": {"8": []}, "active": 8}
+        marker = pilot.PLAN_PREFIX + json.dumps(plan, separators=(",", ":")) + pilot.PLAN_SUFFIX
+        comments = [{"id": 5, "user": {"id": 2}, "body": marker}, {"id": 6, "user": {"id": 1}, "body": marker}]
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+                patch.object(pilot, "paginated", return_value=comments):
+            self.assertEqual(pilot.read_plan(7, 1), (6, plan))
+
+    def test_publishing_preflight_preserves_the_rate_limit_code(self):
+        error = pilot.GitHubRateLimitError("API limit")
+        with patch.object(pilot, "repository", return_value="han41858/deep-night"), \
+             patch.object(pilot, "api", side_effect=error):
+            with self.assertRaises(pilot.GitHubRateLimitError) as failure:
+                pilot.check_publishing_token("publishing-test-token")
+        self.assertEqual(failure.exception.code, "github_api_rate_limited")
 
     def test_different_repository_id_stops_execution(self):
         with patch.dict(os.environ, {"GITHUB_REPOSITORY_ID": "1"}):
@@ -724,6 +1026,47 @@ class PilotTests(unittest.TestCase):
         self.assertTrue(first["limited"])
         self.assertIn("error", protected)
 
+    def test_development_search_provides_bounded_excerpts_for_repeated_symbols(self):
+        path = "src/a.js"
+        hits = [5, 8, 45, 70, 95]
+        files = {path: "\n".join("needle" if i in hits else "x" for i in range(1, 101))}
+        query = {"path": path, "op": "search", "text": "needle"}
+        results = pilot.inspect_sources([query], files, 100, search_context=True)
+        self.assertEqual([entry["start"] for entry in results], [1, 37, 62])
+        self.assertEqual(results[0]["matches"], hits)
+        self.assertLessEqual(sum(len(line.encode()) + 1 for entry in results for line in entry["lines"]), 100)
+        self.assertTrue(results[-1]["limited"])
+        self.assertEqual(pilot.inspect_sources([query], files, 100), [
+            {"path": path, "matches": hits, "more": False},
+        ])
+
+    def test_explicit_read_has_priority_over_broad_search_excerpts(self):
+        source = "src/large.js"
+        target = "src/target.js"
+        target_lines = ["requested line"] * 20
+        files = {source: ("needle " + "x" * 100 + "\n") * 600, target: "\n".join(target_lines)}
+        requests = [
+            {"op": "search", "path": source, "text": "needle"},
+            {"op": "read", "path": target, "start": 1, "end": 20},
+        ]
+        results = pilot.inspect_sources(requests, files, pilot.INSPECTION_BYTES, search_context=True)
+        explicit = next(result for result in results if result["path"] == target)
+        self.assertEqual(explicit["lines"], target_lines)
+        self.assertLessEqual(sum(len(line.encode()) + 1 for item in results for line in item["lines"]),
+                             pilot.INSPECTION_BYTES)
+
+    def test_final_targeted_lookup_can_recover_a_repeated_symbol(self):
+        path = "src/a.js"
+        files = {path: "needle\n" + "x\n" * 30 + "needle\n"}
+        inspect = {"status": "inspect", "requests": [{"op": "read", "path": path, "start": 17, "end": 17}]}
+        targeted = {"status": "in_progress", "requests": [{"op": "search", "path": path, "text": "needle"}]}
+        completed = {"status": "completed", "edits": []}
+        with patch.object(pilot, "ask_model", side_effect=[inspect, inspect, targeted, completed]) as ask:
+            result, context = pilot.explore("codex", "development", "Rules.", {}, files, 100, Mock())
+        self.assertEqual(result, completed)
+        self.assertEqual(ask.call_count, 4)
+        self.assertEqual(sum("needle" in item["lines"] for item in context["inspection_results"]), 2)
+
     def test_isolated_check_exposes_only_fixed_diagnostics(self):
         command = [sys.executable, "-c", "print('private candidate output: ERR_ASSERTION'); raise SystemExit(1)"]
         self.assertEqual(pilot.isolated_check(command), (1, "test assertion failed"))
@@ -853,6 +1196,33 @@ class PilotTests(unittest.TestCase):
                 self.assertEqual(pilot.completion_proof(90, moved, True), recorded)
                 with self.assertRaises(pilot.Waiting):
                     pilot.completion_proof(90, {"number": 92, "head": {"sha": "d" * 40}}, True)
+
+    def test_completion_reads_markers_with_and_without_common(self):
+        pr = {"number": 91, "head": {"sha": "a" * 40}}
+        legacy = {"issue": 90, "runId": 1234, "attempt": 2, "status": "waiting_ci",
+                  "developer": "codex", "reviewer": "claude", "pullNumber": 91, "head": "a" * 40,
+                  "base": "b" * 40, "issueHash": "c" * 64}
+        state = {"issue": "90", "sha": "b" * 40, "issue_hash": "c" * 64, "request": {"developer": "codex"}}
+        with patch.object(pilot, "repository", return_value="owner/repo"):
+            current = pilot.agentopia_comment(state, "waiting_ci", 1234, 2, pull_number=91, head="a" * 40)
+            old = "<!-- deep-night-ai-state:" + pilot.b64encode(
+                json.dumps(legacy, separators=(",", ":")).encode()).decode() + " -->"
+            for name, body in (("legacy", old), ("common", current)):
+                with self.subTest(marker=name), patch.object(pilot, "paginated", return_value=[{
+                    "user": {"id": pilot.ACTIONS_BOT_ID}, "body": body
+                }]):
+                    proof = pilot.completion_proof(90, pr)
+                    self.assertEqual("common" in proof, name == "common")
+                    proof.pop("common", None)
+                    # Only current markers carry the field that keeps them out of the legacy run count.
+                    self.assertEqual(proof.pop("budgetVersion", None), 1 if name == "common" else None)
+                    self.assertEqual(proof, legacy)
+            # Completion reads the engine fields; a common object alone is not a proof.
+            only_common = pilot.agentopia_comment(state, "reviewing", 1234, 2)
+            with patch.object(pilot, "paginated", return_value=[{
+                "user": {"id": pilot.ACTIONS_BOT_ID}, "body": only_common
+            }]), self.assertRaises(pilot.Waiting):
+                pilot.completion_proof(90, pr)
 
     def test_synced_head_is_accepted_only_when_it_adds_dev_to_the_reviewed_commit(self):
         reviewed, head, dev = "a" * 40, "b" * 40, "c" * 40
@@ -991,12 +1361,136 @@ class PilotTests(unittest.TestCase):
                 stack.enter_context(patch.object(pilot, "run"))
                 pilot.api.return_value = dict(pilot.api.return_value, workflow_runs=[{
                     "status": "completed", "conclusion": "success",
-                    "pull_requests": [{"number": 91, "base": {"sha": "a" * 40}}]}])
-                with self.assertRaises(pilot.Waiting):
-                    pilot.complete_issue()
-                preview.assert_called_once()
-                self.assertIs(preview.call_args.args[2], expected)
-                self.assertEqual(preview.call_args.args[3], "2026-12-08T01:00:00Z")
+                    "pull_requests": [{"number": number, "base": {"sha": "a" * 40}} for number in (91, 92)]}])
+                # Another open pilot PR is checked in the same run and must never inherit the confirmation.
+                stack.enter_context(patch.object(pilot, "completion_targets", return_value=[92]))
+                notice = stack.enter_context(patch.object(pilot, "completion_notice"))
+                pilot.complete_issues()
+                self.assertEqual([call.args[0] for call in notice.call_args_list], ["notice", "notice"])
+                self.assertEqual([call.args[2] for call in preview.call_args_list], [expected, False])
+                self.assertEqual(preview.call_args_list[0].args[3], "2026-12-08T01:00:00Z")
+
+    def completion_sweep(self, stack, *, event="workflow_run", candidate=(91, "b" * 40), targets=(), env=None):
+        path = Path(stack.enter_context(TemporaryDirectory())) / "event.json"
+        path.write_text("{}", encoding="utf-8")
+        stack.enter_context(patch.dict(os.environ, {
+            "GITHUB_REF": "refs/heads/dev", "GITHUB_EVENT_NAME": event, "GITHUB_EVENT_PATH": str(path),
+            "PREVIEW_CONFIRMED": "", "GITHUB_RUN_ATTEMPT": "1", **(env or {})}))
+        stack.enter_context(patch.object(pilot, "BASE", "dev"))
+        stack.enter_context(patch.object(pilot, "repository", return_value="owner/repo"))
+        stack.enter_context(patch.object(pilot, "check_publishing_token"))
+        stack.enter_context(patch.object(pilot, "completion_candidate", return_value=candidate))
+        listing = stack.enter_context(patch.object(pilot, "completion_targets", return_value=list(targets)))
+        summary = stack.enter_context(patch.object(pilot, "result_summary"))
+        notice = stack.enter_context(patch.object(pilot, "completion_notice"))
+        return listing, summary, notice
+
+    def test_completion_lists_only_open_same_repository_pilot_prs_on_the_base(self):
+        def pull(number, ref, *, base="dev", repo=int(pilot.REPOSITORY_ID), draft=False):
+            return {"number": number, "draft": draft, "base": {"ref": base},
+                    "head": {"ref": ref, "repo": {"id": repo} if repo else None}}
+        pulls = [pull(95, "ai/issue-94"), pull(91, "ai/issue-90"), pull(93, "ai/issue-92"),
+                 pull(96, "feature/issue-1"), pull(97, "ai/issue-96x"), pull(98, "ai/issue-97", base="main"),
+                 pull(99, "ai/issue-98", repo=1), pull(100, "ai/issue-99", repo=None),
+                 pull(101, "ai/issue-100", draft=True)]
+        with patch.object(pilot, "repository", return_value="owner/repo"), patch.object(pilot, "BASE", "dev"), \
+                patch.object(pilot, "paginated", return_value=pulls) as listed:
+            self.assertEqual(pilot.completion_targets(), [91, 93, 95])
+            self.assertEqual(pilot.completion_targets(93), [91, 95])
+            listed.assert_called_with("repos/owner/repo/pulls?state=open&base=dev&per_page=100")
+
+    def test_one_run_completes_every_pilot_pr_whose_ci_finished_back_to_back(self):
+        head = "b" * 40
+        # The run for PR 93 was replaced in the pending slot, so only the event of PR 91 arrives.
+        with ExitStack() as stack:
+            listing, _, notice = self.completion_sweep(stack, candidate=(91, head), targets=[93, 95])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue"))
+            pilot.complete_issues()
+            # The event's PR goes first with its head; the rest follow one at a time from the repository state.
+            self.assertEqual([call.args for call in complete.call_args_list], [(91, head, False), (93,), (95,)])
+            listing.assert_called_once_with(91)
+            notice.assert_not_called()
+        # An event that names no PR still checks every open pilot PR.
+        with ExitStack() as stack:
+            listing, _, _ = self.completion_sweep(stack, event="issues", candidate=None, targets=[91, 93])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue"))
+            pilot.complete_issues()
+            self.assertEqual([call.args for call in complete.call_args_list], [(91,), (93,)])
+            listing.assert_called_once_with(None)
+
+    def test_a_held_or_failed_pr_does_not_block_the_others_and_failures_still_fail_the_run(self):
+        outcomes = {91: pilot.Waiting("프리뷰 확인을 기다립니다."), 93: pilot.PilotError("GitHub가 머지 요청을 거부했습니다."),
+                    95: subprocess.CalledProcessError(1, ["gh", "api"], stderr="secret-output")}
+
+        def process(number, *_):
+            if number in outcomes:
+                raise outcomes[number]
+
+        with ExitStack() as stack:
+            _, summary, notice = self.completion_sweep(stack, candidate=(91, "b" * 40), targets=[93, 95, 97])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue", side_effect=process))
+            with self.assertRaisesRegex(pilot.PilotError, "완료 처리 실패: PR #93, PR #95") as failure:
+                pilot.complete_issues()
+            self.assertNotIsInstance(failure.exception, pilot.Waiting)
+            self.assertEqual([call.args[0] for call in complete.call_args_list], [91, 93, 95, 97])
+            self.assertEqual([call.args for call in notice.call_args_list], [
+                ("notice", "자동 완료 대기", "PR #91: 프리뷰 확인을 기다립니다."),
+                ("error", "자동 완료 실패", "PR #93: GitHub가 머지 요청을 거부했습니다."),
+                ("error", "자동 완료 실패", "PR #95: command_or_config")])
+            self.assertEqual([(call.args[0], call.kwargs["pull_number"]) for call in summary.call_args_list],
+                             [("대기", 91), ("실패", 93), ("실패", 95)])
+        # Holds alone leave the run green, as before.
+        with ExitStack() as stack:
+            self.completion_sweep(stack, candidate=(91, "b" * 40), targets=[93])
+            stack.enter_context(patch.object(pilot, "complete_issue", side_effect=pilot.Waiting("대기")))
+            pilot.complete_issues()
+
+    def test_a_rate_limited_pr_ends_the_run_before_any_further_read(self):
+        limited = pilot.GitHubRateLimitError("API limit")
+        # The event's PR hits the limit: neither the listing nor another PR is read with the same token.
+        with ExitStack() as stack:
+            listing, summary, notice = self.completion_sweep(stack, candidate=(91, "b" * 40), targets=[93, 95])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue", side_effect=limited))
+            with self.assertRaises(pilot.GitHubRateLimitError) as failure:
+                pilot.complete_issues()
+            self.assertIs(failure.exception, limited)
+            complete.assert_called_once_with(91, "b" * 40, False)
+            listing.assert_not_called()
+            summary.assert_not_called()
+            notice.assert_called_once_with("error", "자동 완료 실패", "PR #91: API limit")
+        # A listed PR hits the limit: the PRs after it are not started.
+        with ExitStack() as stack:
+            self.completion_sweep(stack, candidate=None, targets=[91, 93, 95])
+            complete = stack.enter_context(patch.object(pilot, "complete_issue", side_effect=[None, limited]))
+            with self.assertRaises(pilot.GitHubRateLimitError):
+                pilot.complete_issues()
+            self.assertEqual([call.args for call in complete.call_args_list], [(91,), (93,)])
+
+    def test_event_confirmation_and_head_apply_only_to_the_pr_the_event_names(self):
+        env = {"PREVIEW_CONFIRMED": "true"}
+        with ExitStack() as stack:
+            self.completion_sweep(stack, event="workflow_dispatch", candidate=(91, None), targets=[93, 95], env=env)
+            complete = stack.enter_context(patch.object(pilot, "complete_issue"))
+            pilot.complete_issues()
+            self.assertEqual([call.args for call in complete.call_args_list], [(91, None, True), (93,), (95,)])
+        # A rejected manual run touches no PR at all.
+        with ExitStack() as stack:
+            listing, _, _ = self.completion_sweep(stack, event="workflow_dispatch", env=env)
+            pilot.completion_candidate.side_effect = pilot.PilotError("관리자 또는 유지보수자가 실행해야 합니다.")
+            complete = stack.enter_context(patch.object(pilot, "complete_issue"))
+            with self.assertRaises(pilot.PilotError):
+                pilot.complete_issues()
+            complete.assert_not_called()
+            listing.assert_not_called()
+
+    def test_completion_stops_starting_prs_at_the_time_budget_and_reports_the_rest(self):
+        with ExitStack() as stack:
+            self.completion_sweep(stack, candidate=None, targets=[91, 93, 95])
+            stack.enter_context(patch.object(pilot.time, "monotonic", side_effect=[0, 1, pilot.COMPLETION_BUDGET]))
+            complete = stack.enter_context(patch.object(pilot, "complete_issue"))
+            with self.assertRaisesRegex(pilot.PilotError, "확인하지 못함: PR #93, PR #95"):
+                pilot.complete_issues()
+            complete.assert_called_once_with(91)
 
     def completion_run(self, stack, *, pr, proof, request, api, current, synced=None):
         path = Path(stack.enter_context(TemporaryDirectory())) / "event.json"
@@ -1008,6 +1502,7 @@ class PilotTests(unittest.TestCase):
         stack.enter_context(patch.object(pilot, "check_publishing_token"))
         stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, pr["head"]["sha"])))
         stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
+        stack.enter_context(patch.object(pilot, "reserve_budget"))
         stack.enter_context(patch.object(pilot, "completion_approval"))
         stack.enter_context(patch.object(pilot, "completion_preview"))
         stack.enter_context(patch.object(pilot, "completion_sequence"))
@@ -1034,7 +1529,7 @@ class PilotTests(unittest.TestCase):
             # dev is unchanged since the sync: nothing to do until the new head is reviewed.
             ([dev], [opened], "독립 리뷰 기록", 0),
             # dev moved again: bring it in once more, still without merging.
-            ([newer], [opened, merge, single], "반영했습니다", 1),
+            ([newer], [opened, merge, single], "반영 요청을 접수했습니다", 1),
             # The branch already took dev twice.
             ([newer], [opened, merge, merge], "상한", 0),
         )
@@ -1045,11 +1540,64 @@ class PilotTests(unittest.TestCase):
                                                current=current, synced=dev, api=responses)
                 commands.return_value.returncode = 0
                 with self.assertRaisesRegex(pilot.Waiting, error):
-                    pilot.complete_issue()
+                    pilot.complete_issue(91, head)
                 pilot.synced_base.assert_called_once_with(reviewed, head)
                 self.assertEqual(commands.call_count, calls)
                 self.assertFalse(any("merge" in str(call.args) and "/merge" in call.args[4]
                                      for call in commands.call_args_list))
+
+    def test_held_pr_is_not_synced_with_dev(self):
+        base, reviewed, dev, head, newer = "a" * 40, "b" * 40, "d" * 40, "e" * 40, "f" * 40
+        repo_id = int(pilot.REPOSITORY_ID)
+
+        def opened(sha):
+            return {"number": 91, "state": "open", "draft": False, "merged": False, "mergeable_state": "clean",
+                    "created_at": "2026-12-08T01:00:00Z", "base": {"ref": "dev"},
+                    "head": {"sha": sha, "ref": "ai/issue-90", "repo": {"id": repo_id}}}
+
+        request = {"title": "🎨 북마크: 아이콘 정렬 개선", "body": "", "developer": "codex"}
+        changes = [{"user": {"id": 1}, "state": "CHANGES_REQUESTED"}]
+        ci = {"head_sha": reviewed, "head_branch": "ai/issue-90", "head_repository": {"id": repo_id},
+              "event": "pull_request", "created_at": "2026-12-08T02:00:00Z", "status": "completed",
+              "conclusion": "success", "pull_requests": [{"number": 91, "base": {"ref": "dev", "sha": base}}]}
+        single = {"parents": [{"sha": base}], "files": []}
+        cases = (
+            # Reviewed head, dev moved by another PR: a change request keeps the branch untouched.
+            ("변경 요청", reviewed, reviewed, [opened(reviewed), {"workflow_runs": [ci]}, single], changes, None),
+            # Head that already merged dev once, dev moved again: both holds are checked before the second sync.
+            ("변경 요청", head, reviewed, [opened(head)], changes, None),
+            ("프리뷰", head, reviewed, [opened(head)], [], pilot.Waiting("프리뷰 확인을 기다립니다.")),
+        )
+        for error, current_head, proof_head, responses, reviews, preview in cases:
+            with self.subTest(error=error, head=current_head), ExitStack() as stack:
+                stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open", "labels": []}))
+                proof = {"head": proof_head, "base": base, "issueHash": pilot.fingerprint(request), "developer": "codex"}
+                commands = self.completion_run(stack, pr=opened(current_head), proof=proof, request=request,
+                                               current=[newer], synced=dev, api=responses)
+                stack.enter_context(patch.object(pilot, "paginated", return_value=reviews))
+                if preview and current_head == head:
+                    pilot.completion_preview.side_effect = preview
+                with self.assertRaisesRegex(pilot.Waiting, error):
+                    pilot.complete_issue(91)
+                commands.assert_not_called()
+
+    def test_open_pr_of_a_closed_issue_waits_instead_of_failing(self):
+        pr = {"number": 91, "state": "open", "draft": False, "merged": False, "base": {"ref": "dev"},
+              "head": {"sha": "a" * 40, "ref": "ai/issue-90", "repo": {"id": int(pilot.REPOSITORY_ID)}}}
+        with patch.object(pilot, "repository", return_value="owner/repo"), patch.object(pilot, "BASE", "dev"), \
+                patch.object(pilot, "api", return_value=pr), patch.object(pilot, "run") as commands, \
+                patch.object(pilot, "issue_metadata", return_value={"state": "closed", "state_reason": "not_planned"}):
+            with self.assertRaisesRegex(pilot.Waiting, "이슈가 닫혀"):
+                pilot.complete_issue(91)
+            commands.assert_not_called()
+
+    def test_sweep_reports_an_unexpected_response_shape_and_continues(self):
+        with ExitStack() as stack:
+            self.completion_sweep(stack, candidate=(91, "b" * 40), targets=[93])
+            stack.enter_context(patch.object(pilot, "complete_issue", side_effect=[IndexError("parents"), None]))
+            with self.assertRaisesRegex(pilot.PilotError, "PR #91"):
+                pilot.complete_issues()
+            self.assertEqual(pilot.complete_issue.call_count, 2)
 
     def test_refused_merge_syncs_the_branch_when_dev_moved_during_the_request(self):
         base, head, newer = "a" * 40, "b" * 40, "c" * 40
@@ -1063,27 +1611,197 @@ class PilotTests(unittest.TestCase):
               "event": "pull_request", "created_at": "2026-12-08T02:00:00Z", "status": "completed",
               "conclusion": "success", "pull_requests": [{"number": 91, "base": {"ref": "dev", "sha": base}}]}
         commit = {"parents": [{"sha": base}], "files": []}
-        for moved, error in ((True, "반영했습니다"), (False, "거부")):
+        for moved, error in ((True, "반영 요청을 접수했습니다"), (False, "거부")):
             with self.subTest(moved=moved), ExitStack() as stack:
                 stack.enter_context(patch.object(pilot, "issue_metadata", return_value={"state": "open", "labels": []}))
                 commands = self.completion_run(
                     stack, pr=opened, proof=proof, request=request,
                     current=[base, base, newer if moved else base],
-                    api=[opened, {"workflow_runs": [ci]}, commit, commit])
+                    api=[opened, {"workflow_runs": [ci]}, commit, opened, commit])
                 refused, synced = MagicMock(returncode=1), MagicMock(returncode=0)
                 commands.side_effect = [refused, synced]
                 with self.assertRaisesRegex(pilot.PilotError, error):
-                    pilot.complete_issue()
+                    pilot.complete_issue(91, head)
                 paths = [call.args[4] for call in commands.call_args_list]
                 self.assertEqual(paths, ["repos/owner/repo/pulls/91/merge"] + (
                     ["repos/owner/repo/pulls/91/update-branch"] if moved else []))
 
+        merged = {**opened, "state": "closed", "merged": True, "merge_commit_sha": newer}
+        for result, merge_parent, error in (
+            (merged, base, None),
+            (merged, newer, "머지 커밋의 기준"),
+            ({**opened, "head": {**opened["head"], "sha": newer}}, base, "HEAD가 변경"),
+        ):
+            with self.subTest(result=result, merge_parent=merge_parent), ExitStack() as stack:
+                stack.enter_context(patch.object(pilot, "issue_metadata", side_effect=[
+                    {"state": "open", "labels": []},
+                    {"state": "open", "labels": []},
+                    {"state": "open", "labels": []},
+                    {"state": "closed", "state_reason": "completed"},
+                ]))
+                commands = self.completion_run(
+                    stack, pr=opened, proof=proof, request=request, current=[base, base],
+                    api=[opened, {"workflow_runs": [ci]}, commit, result, {"parents": [{"sha": merge_parent}]}])
+                commands.side_effect = [MagicMock(returncode=1), MagicMock(returncode=1)]
+                if error:
+                    with self.assertRaisesRegex(pilot.Waiting, error):
+                        pilot.complete_issue(91, head)
+                else:
+                    pilot.complete_issue(91, head)
+                paths = [call.args[4] for call in commands.call_args_list]
+                self.assertEqual(paths, ["repos/owner/repo/pulls/91/merge"]
+                                 + ([] if error else ["repos/owner/repo/issues/90"]))
+
+    def test_durable_budget_counts_failed_attempts_across_runs_and_heads(self):
+        records = []
+        head = "a" * 40
+
+        def write(*args, **kwargs):
+            marker = next(arg for arg in args if arg.startswith("body=")).splitlines()[-1]
+            fields = marker.removeprefix(pilot.BUDGET_PREFIX).removesuffix(" -->").split()
+            records.append((fields[0], *map(int, fields[1:5]), fields[5], int(fields[6])))
+            return MagicMock(returncode=1)  # Lost response, but the record exists remotely.
+
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "10", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_run", "COMPLETION_PR": ""}
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "budget_history", side_effect=lambda issue: (list(records), set())), \
+                patch.object(pilot, "run", side_effect=write) as command, patch.object(pilot, "summary"):
+            pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            with self.assertRaisesRegex(pilot.Waiting, "이미"):
+                pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ["GITHUB_RUN_ID"] = "11"
+            with self.assertRaisesRegex(pilot.Waiting, "수동"):
+                pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", COMPLETION_PR="92")
+            with self.assertRaisesRegex(pilot.Waiting, "수동"):
+                pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ["COMPLETION_PR"] = "91"
+            pilot.reserve_budget("base_sync", 90, 91, head, 2)
+            os.environ["GITHUB_RUN_ID"] = "12"
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("base_sync", 90, 91, "b" * 40, 2)
+            self.assertEqual(command.call_count, 2)
+
+    def test_development_budget_counts_legacy_and_allows_only_explicit_extra_attempt(self):
+        records = []
+        legacy = {(7, 1), (8, 1)}
+        head = "a" * 40
+
+        def write(*args, **kwargs):
+            fields = next(arg for arg in args if arg.startswith("body=")).splitlines()[-1]
+            fields = fields.removeprefix(pilot.BUDGET_PREFIX).removesuffix(" -->").split()
+            records.append((fields[0], *map(int, fields[1:5]), fields[5], int(fields[6])))
+            return MagicMock(returncode=0)
+
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "10", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_dispatch", "REQUESTED_ISSUE": "90",
+               "APPROVE_EXTRA_ATTEMPT": "false"}
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "budget_history", side_effect=lambda issue: (list(records), legacy)), \
+                patch.object(pilot, "run", side_effect=write) as command, patch.object(pilot, "summary"):
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            legacy.add((10, 1))  # Status of a reserved run must not be counted again.
+            os.environ["GITHUB_RUN_ID"] = "11"
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            os.environ.update(APPROVE_EXTRA_ATTEMPT="true", REQUESTED_ISSUE="91")
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            os.environ.update(REQUESTED_ISSUE="90", GITHUB_RUN_ATTEMPT="2")
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            os.environ["GITHUB_RUN_ATTEMPT"] = "1"
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertEqual(command.call_count, 2)
+
+    def test_development_reserves_before_model_and_not_for_missing_settings(self):
+        state = {"issue": "90", "sha": "a" * 40, "branch": "ai/issue-90",
+                 "request": {"developer": "codex"}}
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_MODEL": ""}), \
+                patch.object(pilot, "reserve_budget") as reserve:
+            with self.assertRaises(pilot.ProviderConfigError):
+                pilot.reserve_development(state)
+            reserve.assert_not_called()
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "mock", "OPENAI_MODEL": "mock"}), \
+                patch.object(pilot, "load_state", return_value=state), \
+                patch.object(pilot, "check_request"), patch.object(pilot, "remote_branch", return_value=""), \
+                patch.object(pilot, "remote_prs", return_value=[]), \
+                patch.object(pilot, "reserve_budget", side_effect=pilot.Waiting("limit")) as reserve, \
+                patch.object(pilot, "record_agentopia") as record:
+            with self.assertRaisesRegex(pilot.Waiting, "limit"):
+                pilot.develop()
+            reserve.assert_called_once_with("development", 90, 0, state["sha"], 3)
+            record.assert_not_called()
+
+    def test_durable_budget_does_not_execute_without_confirmed_bot_record(self):
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "10", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_dispatch"}
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "budget_history", return_value=([], set())), \
+                patch.object(pilot, "run", return_value=MagicMock(returncode=1)) as command:
+            with self.assertRaisesRegex(pilot.PilotError, "기록을 확인하지 못했습니다"):
+                pilot.reserve_budget("development", 90, 0, "a" * 40, 2)
+            command.assert_called_once()
+
+    def test_budget_history_ignores_user_markers_and_counts_legacy_bot_runs(self):
+        marker = f"{pilot.BUDGET_PREFIX}development 90 0 10 1 {'a' * 40} 0 -->"
+        legacy = pilot.b64encode(json.dumps({"issue": 90, "runId": 9, "attempt": 1}).encode()).decode()
+        comments = [{"user": {"id": 1}, "body": marker},
+                    {"user": {"id": pilot.ACTIONS_BOT_ID}, "body": marker},
+                    {"user": {"id": pilot.ACTIONS_BOT_ID}, "body": f"<!-- deep-night-ai-state:{legacy} -->"}]
+        with patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "paginated", return_value=comments):
+            records, legacy_runs = pilot.budget_history(90)
+        self.assertEqual(records, [("development", 90, 0, 10, 1, "a" * 40, 0)])
+        self.assertEqual(legacy_runs, {(9, 1)})
+
+    def test_blocked_runs_do_not_consume_development_budget(self):
+        head = "a" * 40
+        state = {"issue": "90", "sha": head, "request": {"developer": "codex"}}
+        bot = {"id": pilot.ACTIONS_BOT_ID}
+        comments = [{"user": bot, "body":
+                     f"{pilot.BUDGET_PREFIX}development 90 0 10 1 {head} 0 -->"}]
+        env = {"AI_BUDGET_TOKEN": "mock", "GITHUB_RUN_ID": "13", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_EVENT_NAME": "workflow_dispatch", "REQUESTED_ISSUE": "90",
+               "APPROVE_EXTRA_ATTEMPT": "false"}
+
+        def write(*args, **kwargs):
+            body = next(arg.removeprefix("body=") for arg in args if arg.startswith("body="))
+            comments.append({"user": bot, "body": body})
+            return MagicMock(returncode=0)
+
+        with patch.dict(os.environ, env), patch.object(pilot, "repository", return_value="owner/repo"), \
+                patch.object(pilot, "paginated", side_effect=lambda path: list(comments)), \
+                patch.object(pilot, "run", side_effect=write) as command, patch.object(pilot, "summary"):
+            # Real status serialization is used for a reserved failure and two blocked
+            # executions (no reservation), as produced by record_agentopia_failure.
+            for run_id in (10, 11, 12):
+                comments.append({"user": bot, "body":
+                                 pilot.agentopia_comment(state, "failed", run_id, 1)})
+            records, legacy = pilot.budget_history(90)
+            self.assertEqual(len(records), 1)
+            self.assertEqual(legacy, set())
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertIn("2/3", command.call_args.args[-1])
+            os.environ["GITHUB_RUN_ID"] = "14"
+            pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertIn("3/3", command.call_args.args[-1])
+            os.environ["GITHUB_RUN_ID"] = "15"
+            with self.assertRaisesRegex(pilot.Waiting, "누적 상한"):
+                pilot.reserve_budget("development", 90, 0, head, 3)
+            self.assertEqual(command.call_count, 2)
+
     def test_sync_reports_a_conflict_and_base_enforcement_reads_the_ruleset(self):
         with patch.object(pilot, "run", return_value=MagicMock(returncode=1)), \
                 patch.object(pilot, "repository", return_value="owner/repo"), \
-                patch.object(pilot, "api", return_value={"parents": [{"sha": "b" * 40}]}):
+                patch.object(pilot, "reserve_budget") as reserve, \
+                patch.object(pilot, "api", side_effect=[
+                    {"parents": [{"sha": "b" * 40}]}, {"head": {"sha": "a" * 40}},
+                ]):
             with self.assertRaisesRegex(pilot.Waiting, "충돌"):
-                pilot.sync_with_base("repos/owner/repo/pulls/91", "a" * 40)
+                pilot.sync_with_base("repos/owner/repo/pulls/91", "a" * 40, 90)
+            reserve.assert_called_once_with("base_sync", 90, 91, "a" * 40, pilot.SYNC_LIMIT, 0)
         rule = {"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": True}}
         with patch.object(pilot, "repository", return_value="owner/repo"), patch.object(pilot, "BASE", "dev"):
             with patch.object(pilot, "api", return_value=[{"type": "deletion"}, rule]) as api:
@@ -1124,6 +1842,7 @@ class PilotTests(unittest.TestCase):
                     stack.enter_context(patch.object(pilot, "check_publishing_token"))
                     stack.enter_context(patch.object(pilot, "completion_candidate", return_value=(91, head)))
                     stack.enter_context(patch.object(pilot, "completion_proof", return_value=proof))
+                    reserve = stack.enter_context(patch.object(pilot, "reserve_budget"))
                     stack.enter_context(patch.object(pilot, "completion_approval"))
                     preview = stack.enter_context(patch.object(pilot, "completion_preview"))
                     stack.enter_context(patch.object(pilot, "completion_sequence"))
@@ -1152,22 +1871,22 @@ class PilotTests(unittest.TestCase):
                     commands.return_value.returncode = 0
                     if manual_hold is not None and not already_merged:
                         with self.assertRaisesRegex(pilot.Waiting, "수동 머지"):
-                            pilot.complete_issue()
+                            pilot.complete_issue(91, head)
                         commands.assert_not_called()
                         self.assertEqual(preview.call_count, manual_hold)
                     elif stale and enforced:
                         # A newer dev is merged into the work branch; the merge is retried after its CI.
-                        with self.assertRaisesRegex(pilot.Waiting, "반영했습니다"):
-                            pilot.complete_issue()
+                        with self.assertRaisesRegex(pilot.Waiting, "반영 요청을 접수했습니다"):
+                            pilot.complete_issue(91, head)
                         commands.assert_called_once()
                         self.assertIn("repos/owner/repo/pulls/91/update-branch", commands.call_args.args)
                         self.assertIn(f"expected_head_sha={head}", commands.call_args.args)
                     elif ci_failed or not enforced:
                         with self.assertRaises(pilot.Waiting):
-                            pilot.complete_issue()
+                            pilot.complete_issue(91, head)
                         commands.assert_not_called()
                     else:
-                        pilot.complete_issue()
+                        pilot.complete_issue(91, head)
                         methods = [call.args[3] for call in commands.call_args_list]
                         self.assertEqual(methods, ["PATCH"] if already_merged else ["PUT", "PATCH"])
                         # The hold is checked on entry and again right before the merge request.
@@ -1182,6 +1901,10 @@ class PilotTests(unittest.TestCase):
                             self.assertIn("Refs #90", message)
                             self.assertIn("Co-authored-by: Codex <noreply@openai.com>", message)
                         self.assertIn("state_reason=completed", commands.call_args_list[-1].args)
+                        expected = [] if already_merged else [
+                            ("merge", 90, 91, head, pilot.COMPLETION_WRITE_LIMIT)]
+                        expected.append(("issue_close", 90, 91, head, pilot.COMPLETION_WRITE_LIMIT))
+                        self.assertEqual([call.args for call in reserve.call_args_list], expected)
 
     def test_mergeability_refresh_retries_and_stops_if_head_changes(self):
         pr = {"head": {"sha": "reviewed"}, "base": {"ref": "dev"}, "state": "open",
@@ -1294,6 +2017,53 @@ class PilotTests(unittest.TestCase):
                                      {"max_output_tokens": 80}, "Codex development")
                     self.assertIn("80", diagnostic.call_args_list[0].args[0])
                     self.assertNotIn("private", diagnostic.call_args.args[0] + str(caught.exception))
+
+    def test_usage_log_reads_nested_cache_counts_and_keeps_missing_ones_unknown(self):
+        cases = [
+            # Responses API: cache reads and writes sit inside input_tokens_details.
+            ({"input_tokens": 15000, "output_tokens": 900, "total_tokens": 15900,
+              "input_tokens_details": {"cached_tokens": 12000, "cache_write_tokens": 3000}},
+             "input_tokens=15000, output_tokens=900, total_tokens=15900, cached_tokens=12000, cache_write_tokens=3000"),
+            ({"input_tokens": 10, "input_tokens_details": {"cached_tokens": 0}},
+             "input_tokens=10, cached_tokens=0, cache_write_tokens=미확인"),
+            ({"input_tokens": 10, "input_tokens_details": {"cached_tokens": True, "cache_write_tokens": "3"}},
+             "input_tokens=10, cached_tokens=미확인, cache_write_tokens=미확인"),
+            ({"input_tokens": 10, "input_tokens_details": None},
+             "input_tokens=10, cached_tokens=미확인, cache_write_tokens=미확인"),
+            # Messages API: top-level cache fields, no nested block to report.
+            ({"input_tokens": 7, "output_tokens": 3, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 5},
+             "input_tokens=7, output_tokens=3, cache_creation_input_tokens=0, cache_read_input_tokens=5"),
+            ({"input_tokens": 7, "output_tokens_details": {"reasoning_tokens": 2}, "private": "원문"},
+             "input_tokens=7, reasoning_tokens=2"),
+            ({"output_tokens_details": {"reasoning_tokens": True}}, "reasoning_tokens=미확인"),
+            ({"output_tokens_details": None}, "reasoning_tokens=미확인"),
+            ({}, ""), (None, ""), (["input_tokens"], ""),
+        ]
+        for usage, expected in cases:
+            with self.subTest(usage=usage):
+                self.assertEqual(pilot.usage_counters(usage), expected)
+
+    def test_model_call_logs_cache_usage_to_the_log_and_job_summary(self):
+        usage = {"input_tokens": 15000, "output_tokens": 900,
+                 "input_tokens_details": {"cached_tokens": 12000, "cache_write_tokens": 3000}}
+        for body, expected in (
+            ({"model": "gpt-test", "usage": usage}, "cached_tokens=12000, cache_write_tokens=3000"),
+            ({"model": "gpt-test", "usage": {"input_tokens": 5, "input_tokens_details": {}}},
+             "cached_tokens=미확인, cache_write_tokens=미확인"),
+            ({"model": "gpt-test"}, "사용량 미확인"),
+        ):
+            with self.subTest(expected=expected), \
+                    patch.object(pilot, "urlopen", return_value=BytesIO(json.dumps(body).encode())), \
+                    patch.object(pilot, "summary") as summary, patch("builtins.print"):
+                pilot.invoke("https://example.com", {}, {"max_output_tokens": 80}, "Codex development")
+                self.assertIn(expected, summary.call_args.args[0])
+                self.assertIn("Codex development: 모델 `gpt-test`", summary.call_args.args[0])
+
+    def test_missing_response_model_is_distinguished_from_requested_model(self):
+        with patch.object(pilot, "urlopen", return_value=BytesIO(b'{}')), \
+                patch.object(pilot, "model_diagnostic") as diagnostic:
+            pilot.invoke("https://example.com", {}, {"model": "gpt-requested"}, "Codex review")
+        self.assertIn("요청 모델 `gpt-requested` (응답 모델 미확인)", diagnostic.call_args.args[0])
 
     def test_provider_preflight_reports_missing_setting_names_only(self):
         with patch.dict(os.environ, {"AI_OPENAI_API_KEY": "secret value", "AI_OPENAI_MODEL": "codex"}, clear=True):
