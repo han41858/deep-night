@@ -143,7 +143,11 @@
     margin: 0;
     padding-top: 0;
     padding-bottom: 0;
-    padding-left: calc(((var(--menu-nav-space) / 4) + (var(--theme-radius) * 0.0025)) * 1em);
+    /* Keep the original inset when the panel is too narrow for extra indentation. */
+    padding-left: calc(
+      ((var(--menu-nav-space) / 4) + (var(--theme-radius) * 0.0025)) * 1em +
+      clamp(0em, 100% - 14em, (var(--menu-nav-space) / 8) * 1em)
+    );
     border-radius: 0;
     height: calc((var(--menu-nav-space) / 4) * 1em);
     min-height: 3em;
