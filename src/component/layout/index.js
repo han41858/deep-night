@@ -72,7 +72,6 @@ layout.area = {
         state.get.current().header.date.date.show ||
         state.get.current().header.date.month.show ||
         state.get.current().header.date.year.show) ||
-      state.get.current().header.greeting.show ||
       state.get.current().header.search.show ||
       state.get.current().toolbar.location === 'header'
     ) {
