@@ -16,18 +16,17 @@ jobs:
     environment: ai-development
     timeout-minutes: 5
     steps:
-      - name: 설정 이름과 게시·머지 토큰 분리 확인
+      - name: 필수 설정과 단일 GitHub 토큰 확인
         env:
           AI_STATE_KEY: ${{ secrets.AI_STATE_KEY }}
-          AI_PUBLISH_TOKEN: ${{ secrets.AI_PUBLISH_TOKEN }}
-          AI_MERGE_TOKEN: ${{ secrets.AI_MERGE_TOKEN }}
+          AI_GITHUB_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           AI_CODEX_MODEL: ${{ vars.AI_CODEX_MODEL }}
           AI_CLAUDE_MODEL: ${{ vars.AI_CLAUDE_MODEL }}
         run: |
           status=0
-          for name in AI_STATE_KEY AI_PUBLISH_TOKEN AI_MERGE_TOKEN OPENAI_API_KEY ANTHROPIC_API_KEY AI_CODEX_MODEL AI_CLAUDE_MODEL; do
+          for name in AI_STATE_KEY AI_GITHUB_TOKEN OPENAI_API_KEY ANTHROPIC_API_KEY AI_CODEX_MODEL AI_CLAUDE_MODEL; do
             if [[ -z "${!name}" ]]; then
               printf '::error::환경 설정 %s 누락\n' "$name"
               status=1
@@ -35,8 +34,4 @@ jobs:
               printf '환경 설정 %s 확인\n' "$name"
             fi
           done
-          if [[ -n "$AI_PUBLISH_TOKEN" && "$AI_PUBLISH_TOKEN" == "$AI_MERGE_TOKEN" ]]; then
-            printf '::error::AI_PUBLISH_TOKEN과 AI_MERGE_TOKEN에 별도 자격 증명이 필요합니다.\n'
-            status=1
-          fi
           exit "$status"

@@ -2,7 +2,9 @@
   "version": 2,
   "repository": "han41858/deep-night",
   "base": "dev",
-  "preview": { "artifact": "deepNight-preview.zip" },
+  "preview": {
+    "artifact": "deepNight-preview.zip"
+  },
   "allow": [
     "docs/",
     "src/component/",
@@ -28,7 +30,7 @@
     "src/manifest.json",
     "test/cloudSyncStorageBench.mjs"
   ],
-  "image": null,
+  "image": "ghcr.io/han41858/deep-night-ai-validation@sha256:f0a79fc22be82c4a4490a7a22613e928c9cd3afc310ec0202c3471bbc6df7404",
   "format": {
     "name": "changed-source-lint",
     "command": "for file do case \"$file\" in *.js|*.mjs) /opt/deep-night/node_modules/.bin/eslint -- \"$file\" || exit $? ;; esac; done",
@@ -53,7 +55,9 @@
   ],
   "ci": {
     "workflow": "cloud-sync-checks.yml",
-    "jobs": ["동기화 테스트 및 빌드"]
+    "jobs": [
+      "동기화 테스트 및 빌드"
+    ]
   },
   "sequential": true,
   "closeParent": true,

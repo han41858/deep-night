@@ -1,6 +1,6 @@
 # 공통 엔진 v2 전환
 
-전환 작업은 [설정 확인](https://github.com/han41858/deep-night/issues/169)과 [PR 설치 ZIP 검증](https://github.com/han41858/deep-night/issues/170) 이후 진행합니다. `.github/ai-v2/`에는 검토용 정책, 이미지 빌드 정의와 공통 엔진 호출부를 둡니다. 호출부 세 파일은 [ai-dev-workflows v2](https://github.com/han41858/ai-dev-workflows/tree/90a27fae1bdfde24d7dc300ac78f9eb54f72169800964aba32ab2d244586b65d)의 같은 커밋을 사용합니다. 프로젝트 정책의 CI 이름과 ZIP 아티팩트는 #170의 연동과 일치해야 합니다.
+전환 작업은 [설정 확인](https://github.com/han41858/deep-night/issues/169)과 [PR 설치 ZIP 검증](https://github.com/han41858/deep-night/issues/170) 이후 진행합니다. `.github/ai-v2/`에는 검토용 정책, 이미지 빌드 정의와 공통 엔진 호출부를 둡니다. 호출부 세 파일은 [ai-dev-workflows v2](https://github.com/han41858/ai-dev-workflows/tree/46c266ea2d6ab3bc1511c9e19bf09ddd3c46f2c8590befa7a80b7f3470ae26c5)의 같은 커밋을 사용합니다. 프로젝트 정책의 CI 이름과 ZIP 아티팩트는 #170의 연동과 일치해야 합니다.
 
 ## 활성화 전 검증
 
