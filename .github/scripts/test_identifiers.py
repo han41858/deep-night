@@ -17,7 +17,7 @@ KINDS = {
     "workflow-name", "workflow-run-target", "required-check", "workflow-path",
     "repository-id", "workflow-id", "ruleset-id", "bot-user-id", "check-app-id",
     "label", "environment", "deployment-environment", "secret", "variable",
-    "branch-prefix", "artifact-prefix", "zip-prefix", "pr-body-marker",
+    "branch-prefix", "artifact-prefix", "artifact-name", "zip-prefix", "pr-body-marker",
 }
 LOCATED_BY_FILE = {"workflow-path", "workflow-id", "ruleset-id"}
 PATH = re.compile(r"`((?:\.github|docs)/[^`]+|AGENTS\.md)`")

@@ -168,3 +168,27 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 - 모델 결제·할당량 오류는 해당 요청에서 자동 재시도하지 않습니다. 다른 이슈의 독립 실행이나 다른 공급자 자격 증명은 이 예약과 공유하지 않습니다. 공급자 계정 전체의 자동 차단·재개 기능은 도입하지 않습니다.
 
 로컬 검증은 `python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'`로 실행합니다. 환경 보호, 토큰 권한, 모델 호출, PR 이후 PR CI와 순차 재개는 환경 설정 후 작은 승인 작업에서 종단간 확인합니다.
+
+## 공통 엔진 v2 전환 전 확인
+
+이 절은 차기 v2 전환 준비를 다룹니다. 위의 공통 엔진 적용 범위는 현재 운영 중인 자체 실행기 기준입니다.
+
+2026-12-16 KST 기준으로 기본 브랜치는 `dev`입니다. 활성 Ruleset `28919192`는 필수 검사 `동기화 테스트 및 빌드`와 최신 기준 브랜치 반영을 강제하고 squash를 허용합니다. 우회 주체는 빈 목록입니다. `ai-development` 환경의 배포 브랜치는 `dev` 한 개입니다. 다음 여섯 라벨이 등록되어 있습니다.
+
+- `ai:develop`, `ai:develop:claude`, `ai:sequential`
+- `preview`, `ai:manual-merge`, `ai:stop`
+
+전환 전에 관리자가 `ai-development` 환경에 v2용 설정을 등록합니다. 복구 가능 기간 동안 기존 설정도 유지합니다.
+
+| 용도 | 기존 실행기 | v2 신규 등록 |
+| --- | --- | --- |
+| 게시·머지 | `AI_GITHUB_TOKEN` | `AI_PUBLISH_TOKEN`, `AI_MERGE_TOKEN` |
+| 상태 서명 | 해당 없음 | `AI_STATE_KEY` |
+| OpenAI 비밀·모델 | `AI_OPENAI_API_KEY`, `AI_OPENAI_MODEL` | `OPENAI_API_KEY`, `AI_CODEX_MODEL` |
+| Anthropic 비밀·모델 | `AI_ANTHROPIC_API_KEY`, `AI_ANTHROPIC_MODEL` | `ANTHROPIC_API_KEY`, `AI_CLAUDE_MODEL` |
+
+서명 키는 저장소 전용으로 생성합니다. 게시·머지 토큰은 별도 자격 증명으로 설정하고 대상 저장소에만 권한을 부여합니다. 브랜치 보호 우회 권한은 부여하지 않습니다.
+
+환경 비밀·변수의 실제 등록 여부는 GitHub API에서 403이 반환되어 미확인입니다. 관리자는 등록 상태와 외부 Action 실행 허용 여부를 확인합니다.
+
+[공통 엔진 v2 권한 및 설정](https://github.com/han41858/ai-dev-workflows/blob/90a27fae1bdfde24d7dc300ac78f9eb54f72169800964aba32ab2d244586b65d/docs/adoption.md)
