@@ -171,18 +171,24 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 
 ## 공통 엔진 v2 전환 전 확인
 
-`dev`는 기본 브랜치입니다. 활성 Ruleset의 필수 검사 `동기화 테스트 및 빌드`는 최신 기준 브랜치 반영을 강제하고 squash를 허용합니다. `ai-development` 환경의 배포 브랜치는 `dev` 한 개입니다. 아래 여섯 라벨이 등록되어 있습니다.
+이 절은 차기 v2 전환 준비를 다룹니다. 위의 공통 엔진 적용 범위는 현재 운영 중인 자체 실행기 기준입니다.
+
+2026-12-16 KST 기준으로 기본 브랜치는 `dev`입니다. 활성 Ruleset `28919192`는 필수 검사 `동기화 테스트 및 빌드`와 최신 기준 브랜치 반영을 강제하고 squash를 허용합니다. 우회 주체는 빈 목록입니다. `ai-development` 환경의 배포 브랜치는 `dev` 한 개입니다. 다음 여섯 라벨이 등록되어 있습니다.
 
 - `ai:develop`, `ai:develop:claude`, `ai:sequential`
 - `preview`, `ai:manual-merge`, `ai:stop`
 
-공통 엔진 활성화 전 관리자가 `ai-development` 환경에서 다음 설정을 확인합니다.
+전환 전에 관리자가 `ai-development` 환경에 v2용 설정을 등록합니다. 복구 가능 기간 동안 기존 설정도 유지합니다.
 
-- `AI_STATE_KEY`는 이 저장소 전용 서명 키를 사용합니다.
-- `AI_PUBLISH_TOKEN`과 `AI_MERGE_TOKEN`은 별도 자격 증명으로 설정합니다. 대상 저장소로 범위를 제한하고 브랜치 보호 우회 권한을 주지 않습니다.
-- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` 비밀과 `AI_CODEX_MODEL`, `AI_CLAUDE_MODEL` 변수를 확인합니다. 기존 실행기의 설정명은 위 운영 절차를 따릅니다.
-- Ruleset의 우회 주체와 승인된 외부 Action의 실행 허용 여부를 확인합니다.
+| 용도 | 기존 실행기 | v2 신규 등록 |
+| --- | --- | --- |
+| 게시·머지 | `AI_GITHUB_TOKEN` | `AI_PUBLISH_TOKEN`, `AI_MERGE_TOKEN` |
+| 상태 서명 | 해당 없음 | `AI_STATE_KEY` |
+| OpenAI 비밀·모델 | `AI_OPENAI_API_KEY`, `AI_OPENAI_MODEL` | `OPENAI_API_KEY`, `AI_CODEX_MODEL` |
+| Anthropic 비밀·모델 | `AI_ANTHROPIC_API_KEY`, `AI_ANTHROPIC_MODEL` | `ANTHROPIC_API_KEY`, `AI_CLAUDE_MODEL` |
 
-GitHub API가 환경의 비밀·변수 목록 조회에 403을 반환했습니다. 따라서 위 비밀·변수의 설정 및 토큰 분리는 미확인입니다. 비밀값이나 토큰을 검증 기록에 남기지 않습니다. 기존 보호 규칙을 유지합니다.
+서명 키는 저장소 전용으로 생성합니다. 게시·머지 토큰은 별도 자격 증명으로 설정하고 대상 저장소에만 권한을 부여합니다. 브랜치 보호 우회 권한은 부여하지 않습니다.
 
-[공통 엔진 권한 및 설정](https://github.com/han41858/ai-dev-workflows/blob/90a27fae1bdfde24d7dc300ac78f9eb54f72169800964aba32ab2d244586b65d/docs/adoption.md)
+환경 비밀·변수의 실제 등록 여부는 GitHub API에서 403이 반환되어 미확인입니다. 관리자는 등록 상태와 외부 Action 실행 허용 여부를 확인합니다.
+
+[공통 엔진 v2 권한 및 설정](https://github.com/han41858/ai-dev-workflows/blob/90a27fae1bdfde24d7dc300ac78f9eb54f72169800964aba32ab2d244586b65d/docs/adoption.md)
