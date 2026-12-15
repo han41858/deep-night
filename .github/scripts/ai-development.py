@@ -1793,22 +1793,35 @@ def publish():
     title = change_title(state["request"]["title"])[:72].rstrip()
     developer = model_name(state["request"]["developer"])
     address = {"Codex": "noreply@openai.com", "Claude": "noreply@anthropic.com"}[developer]
-    author = publishing_author(api("user"))
+    account = api("user")
+    author = publishing_author(account)
     run("git", "-c", "user.name=deepNight AI", "-c", f"user.email={author}",
         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
         "commit", "-m", title, "-m", f"Refs #{issue}\n\nCo-authored-by: {developer} <{address}>", "--", *state["edits"], cwd=WORK)
     sha = run("git", "rev-parse", "HEAD", cwd=WORK).stdout.strip()
     summary(f"- 게시 예정: Issue #{issue}, 브랜치 `{state['branch']}`, 후보 커밋 `{sha}`")
-    push_candidate(state["branch"], cwd=WORK)
+    try:
+        push_candidate(state["branch"], cwd=WORK)
+    except subprocess.CalledProcessError:
+        expected_ref = f"{sha}\trefs/heads/{state['branch']}"
+        if remote_branch(state["branch"]) != expected_ref:
+            raise PilotError("게시할 브랜치가 검증한 커밋인지 확인할 수 없습니다.") from None
     check_request(state)
     # Refs links the Issue without changing the existing close flow.
     body = published_pr_body(state, sha, developer)
-    run("gh", "pr", "create", "--repo", repository(), "--base", BASE, "--head", state["branch"],
-        "--title", title, "--body", body)
+    creation = run("gh", "pr", "create", "--repo", repository(), "--base", BASE, "--head", state["branch"],
+                   "--title", title, "--body", body, verify=False)
     matches = [pr for pr in remote_prs(state["branch"]) if pr["state"] == "open"
                and not pr["draft"] and pr["head"]["sha"] == sha]
     if len(matches) != 1:
         raise PilotError("Could not verify an open, ready-for-review PR at the published commit.")
+    if creation.returncode and (
+        (matches[0].get("user") or {}).get("id") != account["id"]
+        or matches[0].get("title") != title
+        or not isinstance(matches[0].get("body"), str)
+        or matches[0]["body"].rstrip() != body.rstrip()
+    ):
+        raise PilotError("PR 생성 응답과 원격 PR의 작성자 또는 내용이 일치하지 않습니다.")
     record_agentopia(state, "waiting_ci", pull_number=matches[0]["number"], head=sha)
     context = state.get("sequence")
     if context:
@@ -1824,11 +1837,16 @@ def paginated(path):
     # Each page goes through api() so a rate limit here is reported the same way as on single reads.
     if not path.endswith(f"per_page={PAGE_SIZE}"):
         raise ValueError("paginated path must end with the page size")
-    items, page = [], 1
+    items, seen_ids, page = [], set(), 1
     while True:
         batch = api(f"{path}&page={page}")
         if not isinstance(batch, list):
             raise ValueError("paginated response must be a list")
+        for item in batch:
+            item_id = item.get("id") if isinstance(item, dict) else None
+            if type(item_id) is not int or item_id <= 0 or item_id in seen_ids:
+                raise PilotError("GitHub 목록에 양의 정수 ID가 없거나 같은 ID가 반복된 항목이 있습니다.")
+            seen_ids.add(item_id)
         items.extend(batch)
         if len(batch) < PAGE_SIZE:
             return items

@@ -108,13 +108,56 @@ class PilotTests(unittest.TestCase):
             stack.enter_context(patch.object(pilot, "remote_branch", return_value=""))
             stack.enter_context(patch.object(pilot, "remote_prs", side_effect=[[], [pull]]))
             stack.enter_context(patch.object(pilot, "api", return_value={"login": "bot", "id": 1}))
-            stack.enter_context(patch.object(pilot, "run", return_value=Mock(stdout="head")))
+            stack.enter_context(patch.object(pilot, "run", return_value=Mock(stdout="head", returncode=0)))
             pilot.publish()
             result = path.read_text(encoding="utf-8")
         self.assertTrue(result.startswith("## 실행 결과 · PR 게시 완료"))
         for expected in ("검증한 HEAD `head`", "/issues/78", "/pull/81", "/actions/runs/1234/attempts/2"):
             self.assertIn(expected, result)
         self.assertNotIn("다음 조치", result)
+
+    def test_publish_reconciles_lost_write_responses_without_repeating_them(self):
+        head = "a" * 40
+        state = {"issue": "78", "branch": "ai/issue-78", "edits": ["src/a.js"],
+                 "sha": "b" * 40, "candidate_hash": "candidate", "validated": "candidate",
+                 "reviewed": "candidate", "review_count": 0,
+                 "request": {"title": "파비콘 개선", "developer": "codex"}}
+        expected = {"state": "open", "draft": False, "head": {"sha": head}, "number": 81,
+                    "user": {"id": 1}, "title": "🔧 변경: 파비콘 개선", "body": "expected body"}
+        for ref, pulls, message in (
+            (f"{head}\trefs/heads/ai/issue-78", [expected], None),
+            ("", [expected], "브랜치"),
+            (f"{head}\trefs/heads/ai/issue-78", [], "Could not verify"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "head": {"sha": "c" * 40}}], "Could not verify"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "user": {"id": 2}}], "일치하지"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "body": "other run"}], "일치하지"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "title": "다른 제목"}], "일치하지"),
+            (f"{head}\trefs/heads/ai/issue-78", [{**expected, "body": None}], "일치하지"),
+        ):
+            with self.subTest(ref=ref, pulls=pulls), ExitStack() as stack:
+                for name in ("attest", "check_request", "summary", "result_summary"):
+                    stack.enter_context(patch.object(pilot, name))
+                record = stack.enter_context(patch.object(pilot, "record_agentopia"))
+                stack.enter_context(patch.object(pilot, "repository", return_value="han41858/deep-night"))
+                stack.enter_context(patch.object(pilot, "load_state", return_value=state))
+                stack.enter_context(patch.object(pilot, "remote_branch", side_effect=["", ref]))
+                stack.enter_context(patch.object(pilot, "remote_prs", side_effect=[[], pulls]))
+                stack.enter_context(patch.object(pilot, "api", return_value={"login": "bot", "id": 1}))
+                stack.enter_context(patch.object(pilot, "published_pr_body", return_value="expected body"))
+                push = stack.enter_context(patch.object(
+                    pilot, "push_candidate", side_effect=subprocess.CalledProcessError(1, ["git", "push"])))
+                command = stack.enter_context(patch.object(
+                    pilot, "run", side_effect=[Mock(), Mock(stdout=head), Mock(returncode=1)]))
+                if message:
+                    with self.assertRaisesRegex(pilot.PilotError, message):
+                        pilot.publish()
+                    record.assert_not_called()
+                else:
+                    pilot.publish()
+                    record.assert_called_once_with(state, "waiting_ci", pull_number=81, head=head)
+                push.assert_called_once_with(state["branch"], cwd=pilot.WORK)
+                self.assertEqual(sum(call.args[:3] == ("gh", "pr", "create")
+                                     for call in command.call_args_list), int(bool(ref)))
 
     def test_generated_pull_keeps_issue_open_and_distinguishes_verification(self):
         state = {"issue": "78", "edits": ["src/component/bookmarkTile/favicon.mjs"],
@@ -396,10 +439,10 @@ class PilotTests(unittest.TestCase):
                 run.assert_called_once_with("gh", "api", "--include", "user", verify=False, token="private token")
 
     def test_paginated_reads_every_page_through_the_classified_reader(self):
-        full = [{"id": number} for number in range(pilot.PAGE_SIZE)]
-        with patch.object(pilot, "api", side_effect=[full, [{"id": "last"}]]) as api:
+        full = [{"id": number + 1} for number in range(pilot.PAGE_SIZE)]
+        with patch.object(pilot, "api", side_effect=[full, [{"id": pilot.PAGE_SIZE + 1}]]) as api:
             items = pilot.paginated("repos/han41858/deep-night/issues/1/comments?per_page=100")
-        self.assertEqual(items, [*full, {"id": "last"}])
+        self.assertEqual(items, [*full, {"id": pilot.PAGE_SIZE + 1}])
         self.assertEqual([call.args[0] for call in api.call_args_list], [
             "repos/han41858/deep-night/issues/1/comments?per_page=100&page=1",
             "repos/han41858/deep-night/issues/1/comments?per_page=100&page=2",
@@ -408,8 +451,18 @@ class PilotTests(unittest.TestCase):
             self.assertEqual(pilot.paginated("repos/han41858/deep-night/pulls?state=open&per_page=100"), full)
         self.assertEqual(api.call_count, 2)
 
+    def test_paginated_stops_on_a_repeated_page_or_missing_id(self):
+        path = "repos/han41858/deep-night/issues/1/comments?per_page=100"
+        full = [{"id": number + 1} for number in range(pilot.PAGE_SIZE)]
+        for next_page in (full, [{}]):
+            with self.subTest(next_page_size=len(next_page)), \
+                    patch.object(pilot, "api", side_effect=[full, next_page]) as api:
+                with self.assertRaisesRegex(pilot.PilotError, "양의 정수 ID"):
+                    pilot.paginated(path)
+                self.assertEqual(api.call_count, 2)
+
     def test_paginated_preserves_the_rate_limit_code_on_any_page(self):
-        full = [{"id": number} for number in range(pilot.PAGE_SIZE)]
+        full = [{"id": number + 1} for number in range(pilot.PAGE_SIZE)]
         response = "HTTP/2.0 403 Forbidden\nX-RateLimit-Remaining: 0\n\nprivate body"
         limited = subprocess.CompletedProcess([], 1, response, "private stderr")
         first = subprocess.CompletedProcess([], 0, "HTTP/2.0 200 OK\n\n" + json.dumps(full), "")
