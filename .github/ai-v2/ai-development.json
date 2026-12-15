@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "repository": "han41858/deep-night",
+  "base": "dev",
+  "preview": { "artifact": "deepNight-preview.zip" },
+  "allow": [
+    "docs/",
+    "src/component/",
+    "src/constant/",
+    "src/index.html",
+    "src/index.js",
+    "src/initialBackground.js",
+    "src/locale/en_GB/messages.json",
+    "src/locale/ko/messages.json",
+    "src/style/",
+    "src/utility/",
+    "test/cloudSync.test.mjs"
+  ],
+  "protect": [
+    ".github/",
+    "AGENTS.md",
+    "package.json",
+    "package-lock.json",
+    "src/manifest.json",
+    "test/cloudSyncStorageBench.mjs"
+  ],
+  "image": null,
+  "format": {
+    "name": "changed-source-lint",
+    "command": "for file do case \"$file\" in *.js|*.mjs) /opt/deep-night/node_modules/.bin/eslint -- \"$file\" || exit $? ;; esac; done",
+    "timeoutSeconds": 20
+  },
+  "checks": [
+    {
+      "name": "cloud-sync-lint",
+      "command": "ln -s /opt/deep-night/node_modules node_modules && npm run lint -- src/component/cloudSync test",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "cloud-sync-test",
+      "command": "ln -s /opt/deep-night/node_modules node_modules && npm test && node test/cloudSyncStorageBench.mjs --check",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "extension-build",
+      "command": "ln -s /opt/deep-night/node_modules node_modules && npm run build",
+      "timeoutSeconds": 240
+    }
+  ],
+  "ci": {
+    "workflow": "cloud-sync-checks.yml",
+    "jobs": ["동기화 테스트 및 빌드"]
+  },
+  "sequential": true,
+  "closeParent": true,
+  "limits": {
+    "turns": 3,
+    "reviewTurns": 3,
+    "outputTokens": 16000,
+    "inputBytes": 512000,
+    "edits": 8,
+    "idleTimeout": 90000,
+    "requestTimeout": 150000,
+    "requests": 30,
+    "repairs": 2,
+    "stageRepairs": 1,
+    "refreshes": 2,
+    "attempts": 3,
+    "minutes": 52
+  }
+}
