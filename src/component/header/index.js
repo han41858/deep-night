@@ -6,6 +6,7 @@ import { toolbar } from '../toolbar';
 import { Clock } from '../clock';
 import { Date } from '../date';
 import { showDate, showTime } from '../date/locale.mjs';
+import { moveVisibleHeaderItem, visibleHeaderOrder } from './order.mjs';
 import { Search } from '../search';
 import { HeaderItem } from '../headerItem';
 
@@ -20,10 +21,6 @@ import Sortable from 'sortablejs';
 import './index.css';
 
 const header = {};
-
-function removeLegacyHeaderItems(settings) {
-  settings.order = settings.order.filter(item => item !== 'greeting' && item !== 'transitional');
-}
 
 header.element = {
   header: node('header|class:header'),
@@ -40,16 +37,8 @@ header.element = {
 header.item = {};
 
 header.item.mod = {
-  move: (origin, destination) => {
-
-    const itemToMove = state.get.current().header.order.splice(origin, 1);
-
-    state.get.current().header.order.splice(destination, 0, itemToMove[0]);
-
-  },
   order: () => {
 
-    removeLegacyHeaderItems(state.get.current().header);
     const headerItems = ['clock', 'date', 'search', 'toolbar'];
 
     headerItems.reverse().forEach((item) => {
@@ -194,10 +183,9 @@ header.item.current = [];
 header.item.render = () => {
 
   const settings = state.get.current().header;
-  removeLegacyHeaderItems(settings);
   const localeMode = settings.date.localization.mode === 'locale';
   const combined = localeMode && showDate(settings.date) && showTime(settings.clock);
-  const order = combined ? settings.order.filter(item => item !== 'clock') : settings.order;
+  const order = visibleHeaderOrder(settings.order, combined);
   header.item.current = [];
 
   header.element.clock = new Clock();
@@ -301,14 +289,7 @@ header.item.render = () => {
       // console.log(event);
       // console.log('item:', 'origin', event.oldIndex, 'destination', event.newIndex);
 
-      if (combined) {
-        const visibleOrder = settings.order.filter(item => item !== 'clock');
-        const [moved] = visibleOrder.splice(event.oldIndex, 1);
-        visibleOrder.splice(event.newIndex, 0, moved);
-        settings.order = settings.order.map(item => item === 'clock' ? item : visibleOrder.shift());
-      } else {
-        header.item.mod.move(event.oldIndex, event.newIndex);
-      }
+      settings.order = moveVisibleHeaderItem(settings.order, event.oldIndex, event.newIndex, combined);
 
       data.save();
 
@@ -317,7 +298,7 @@ header.item.render = () => {
 
   const html = document.querySelector('html');
 
-  if (state.get.current().header.order.length > 0) {
+  if (order.length > 0) {
     html.classList.add('is-header-show');
   } else {
     html.classList.remove('is-header-show');
