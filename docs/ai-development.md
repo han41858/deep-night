@@ -1,6 +1,6 @@
 # deepNight AI 자동 개발
 
-현재 실행기는 [공통 엔진 v2](https://github.com/han41858/ai-dev-workflows/tree/0fced607b31a3f23cb35ab7cec3e6e8ee7da5a988c10fcb8cad6d0110d041c20)입니다. 기본 브랜치 `dev`의 `.github/ai-development.json`이 검증 이미지, 편집 경로, CI 및 ZIP을 지정합니다. `ai-development` 환경에는 `AI_GITHUB_TOKEN`과 `AI_STATE_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_CODEX_MODEL`, `AI_CLAUDE_MODEL`을 설정합니다.
+현재 실행기는 [공통 엔진 v2](https://github.com/han41858/ai-dev-workflows/tree/e39ed67592e6cd819fac58235056436839c944230fe523e0cf31f8a9a0c5bbcc)입니다. 기본 브랜치 `dev`의 `.github/ai-development.json`이 검증 이미지, 편집 경로, CI 및 ZIP을 지정합니다. `ai-development` 환경에는 `AI_GITHUB_TOKEN`과 `AI_STATE_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_CODEX_MODEL`, `AI_CLAUDE_MODEL`을 설정합니다.
 
 `ai:develop`은 Codex 개발과 Claude 리뷰, `ai:develop:claude`는 Claude 개발과 Codex 리뷰를 승인합니다. 둘 다 있으면 Codex가 개발합니다. `ai:stop`은 작업을 중단합니다. `ai:sequential`은 하위 이슈 순서를 확인하며 각 하위 이슈는 별도 개발 승인이 필요합니다.
 
