@@ -14,7 +14,7 @@ RELEASE_SCRIPT = ".github/scripts/store-release.py"
 RELEASE_DOC = "docs/release.md"
 HEADER = ["종류", "값", "정의하는 곳", "참조하는 곳", "확인"]
 KINDS = {
-    "workflow-name", "workflow-run-target", "required-check", "workflow-path",
+    "workflow-name", "required-check", "workflow-path",
     "repository-id", "workflow-id", "ruleset-id", "bot-user-id", "check-app-id",
     "label", "environment", "deployment-environment", "secret", "variable",
     "branch-prefix", "artifact-prefix", "artifact-name", "zip-prefix", "pr-body-marker",
@@ -224,7 +224,6 @@ class IdentifierListTests(unittest.TestCase):
         for path, workflow in self.workflows.items():
             for target in workflow["targets"]:
                 actual.setdefault(target, set()).add(path)
-        self.assertTrue(actual)
         self.assertEqual(self.references("workflow-run-target"), actual)
         names = {row["value"]: row["defined"] for row in self.of("workflow-name")}
         for row in self.of("workflow-run-target"):
@@ -267,9 +266,7 @@ class IdentifierListTests(unittest.TestCase):
         row = self.only("workflow-id")
         self.assertEqual(str(self.ai["CI_WORKFLOW_ID"]), row["value"])
         self.assertEqual(row["referenced"], [AI_SCRIPT])
-        targets = [target["defined"] for target in self.of("workflow-run-target")]
-        self.assertIn(row["defined"], targets,
-                      "CI_WORKFLOW_ID는 workflow_run 대상 워크플로의 ID여야 합니다.")
+        self.assertEqual(row["defined"], [".github/workflows/cloud-sync-checks.yml"])
         actual = {}
         for script in (AI_SCRIPT, RELEASE_SCRIPT):
             source = read(script)
@@ -337,10 +334,10 @@ class IdentifierListTests(unittest.TestCase):
     def test_prefixes_and_markers(self):
         release = read(RELEASE_SCRIPT)
         build = self.workflow_text[".github/workflows/dev-build.yml"]
-        completion = self.workflow_text[".github/workflows/ai-completion.yml"]
+        preview = self.workflow_text[".github/workflows/cloud-sync-checks.yml"]
         branch = self.only("branch-prefix")["value"]
         self.assertIn(f'f"{branch}{{issue}}"', read(AI_SCRIPT))
-        self.assertIn(f"head_branch, '{branch}')", completion)
+        self.assertIn(f"github.head_ref, '{branch}')", preview)
         artifact = self.only("artifact-prefix")["value"]
         self.assertIn(f"name: {artifact}${{{{", build)
         self.assertIn(f'r"{artifact}(', release)

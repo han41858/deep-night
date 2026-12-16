@@ -339,8 +339,6 @@ class PilotTests(unittest.TestCase):
                     patch.object(pilot, "record_agentopia_failure") as record:
                 pilot.record_failure()
                 record.assert_called_once_with(reason_code=reason_code)
-        workflow = (Path(pilot.__file__).parents[1] / "workflows" / "ai-development.yml").read_text(encoding="utf-8")
-        self.assertIn("AI_JOB_STATUS: ${{ job.status }}", workflow)
 
     def test_agentopia_updates_one_comment_per_attempt_using_actions_token(self):
         state = {"issue": "43", "request": {"developer": "claude"}}

@@ -1,186 +1,86 @@
-name: "AI 개발 & 리뷰"
-run-name: >-
-  ${{ (github.event.issue.number || inputs.issue) && format('AI 자동 개발 · 이슈 #{0}', github.event.issue.number || inputs.issue) || 'AI 순차 개발 · 다음 작업 확인' }}
+name: AI 자동 개발
+run-name: 'AI 자동 개발 · 이슈 #${{ github.event.issue.number || inputs.issue }}'
 
 on:
   issues:
-    types: [labeled]
-  push:
-    branches: [main, dev]
+    types: [labeled, unlabeled]
   workflow_dispatch:
     inputs:
       issue:
-        description: 실행 대상 Issue 또는 순차 상위 Issue 번호
-        required: true
+        description: 이슈 번호
         type: number
-      paths:
-        description: 수정 경로 제한 (선택, 없으면 모델이 탐색)
-        type: string
-      confirm_plan:
-        description: 순차 상위 Issue의 변경된 계획을 재확인
-        type: boolean
-        default: false
-      approve_extra_attempt:
-        description: 누적 상한 도달 시 지정 구현 Issue의 개발 실행 1회 추가 승인
+        required: true
+      resume:
+        description: 사람 확인 후 수동 재개
         type: boolean
         default: false
 
-permissions:
-  actions: read
-  contents: read
-  issues: read
-  pull-requests: read
-
-env:
-  AI_BASE_BRANCH: ${{ github.event.repository.default_branch }}
+permissions: {}
+concurrency:
+  group: ai-issue-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: false
 
 jobs:
-  route:
-    name: 실행 대상과 조율 범위 확인
-    if: |
-      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.repository_id == '1483678334' &&
+  develop:
+    name: 개발 및 독립 리뷰
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'issues' && contains(fromJSON('["ai:develop","ai:develop:claude","ai:sequential"]'), github.event.label.name)) ||
-       (github.event_name == 'push' && !github.event.deleted))
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      run: ${{ steps.route.outputs.run }}
-      issue: ${{ steps.route.outputs.issue }}
-      parent: ${{ steps.route.outputs.parent }}
-      key: ${{ steps.route.outputs.key }}
-    steps:
-      - name: 기본 브랜치 체크아웃
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          ref: refs/heads/${{ github.event.repository.default_branch }}
-          persist-credentials: false
-      - name: 승인 및 게시 경계 테스트
-        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
-      - name: 이슈 관계 확인
-        id: route
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ inputs.issue || github.event.issue.number }}
-        run: python3 .github/scripts/ai-development.py route
-
-  pilot:
-    name: 이슈 구현 및 독립 리뷰
-    needs: route
-    if: needs.route.outputs.run == 'true'
-    concurrency:
-      group: ai-development-${{ needs.route.outputs.key }}
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 52
+       (github.event.action == 'labeled' && (github.event.label.name == 'ai:develop' || github.event.label.name == 'ai:develop:claude')) ||
+       (github.event.action == 'unlabeled' &&
+        (github.event.label.name == 'preview' || github.event.label.name == 'ai:manual-merge') &&
+        (contains(github.event.issue.labels.*.name, 'ai:develop') || contains(github.event.issue.labels.*.name, 'ai:develop:claude'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     environment: ai-development
     permissions:
-      actions: read
       contents: read
       issues: write
       pull-requests: read
-    env:
-      AI_NODE_IMAGE: node:20.20.2-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+      actions: read
+      deployments: read
+    outputs:
+      ready: ${{ steps.develop.outputs.ready }}
     steps:
-      - name: 기준 코드 체크아웃
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: 승인된 이슈 개발
+        id: develop
+        uses: han41858/ai-dev-workflows@0fced607b31a3f23cb35ab7cec3e6e8ee7da5a988c10fcb8cad6d0110d041c20
         with:
-          ref: refs/heads/${{ github.event.repository.default_branch }}
-          persist-credentials: false
-      - name: Issue 승인 및 게시 자격 확인
-        id: prepare
+          stage: develop
         env:
-          # A sequential run also updates its coordinator record during prepare.
-          GH_TOKEN: ${{ needs.route.outputs.parent != '' && secrets.AI_GITHUB_TOKEN || github.token }}
-          AI_PREPARE_PUBLISH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
-          ISSUE_NUMBER: ${{ needs.route.outputs.issue }}
-          PARENT_NUMBER: ${{ needs.route.outputs.parent }}
-          APPROVED_PATHS: ${{ inputs.paths }}
-          CONFIRM_PLAN: ${{ inputs.confirm_plan }}
-        run: python3 .github/scripts/ai-development.py prepare
-      - name: 개발 및 리뷰 모델 설정 확인
-        if: steps.prepare.outputs.ready == 'true'
-        env:
-          AI_OPENAI_API_KEY: ${{ secrets.AI_OPENAI_API_KEY }}
-          AI_OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
-          AI_ANTHROPIC_API_KEY: ${{ secrets.AI_ANTHROPIC_API_KEY }}
-          AI_ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
-        run: python3 .github/scripts/ai-development.py check-model-settings
-      - name: Node.js 설정
-        if: steps.prepare.outputs.ready == 'true'
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+          GH_TOKEN: ${{ github.token }}
+          AI_STATE_KEY: ${{ secrets.AI_STATE_KEY }}
+          AI_GITHUB_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
+          AI_CODEX_MODEL: ${{ vars.AI_CODEX_MODEL }}
+          AI_CLAUDE_MODEL: ${{ vars.AI_CLAUDE_MODEL }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  complete:
+    name: 기준 확인 및 머지
+    needs: develop
+    if: needs.develop.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: ai-development
+    concurrency:
+      group: ai-merge-${{ github.event.repository.default_branch }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: read
+      deployments: read
+    steps:
+      - name: 현재 HEAD의 검증과 승인 재확인
+        uses: han41858/ai-dev-workflows@0fced607b31a3f23cb35ab7cec3e6e8ee7da5a988c10fcb8cad6d0110d041c20
         with:
-          node-version: '20'
-      - name: 검증 의존성 준비
-        if: steps.prepare.outputs.ready == 'true'
-        run: |
-          npm ci --ignore-scripts
-          docker pull "$AI_NODE_IMAGE"
-      - name: 승인된 모델로 수정안 생성
-        if: steps.prepare.outputs.ready == 'true'
-        timeout-minutes: 20
-        env:
-          AI_BUDGET_TOKEN: ${{ github.token }}
-          APPROVE_EXTRA_ATTEMPT: ${{ inputs.approve_extra_attempt }}
-          REQUESTED_ISSUE: ${{ inputs.issue }}
-          GH_TOKEN: ${{ github.token }}
-          AI_STATUS_TOKEN: ${{ github.token }}
-          OPENAI_API_KEY: ${{ steps.prepare.outputs.developer == 'codex' && secrets.AI_OPENAI_API_KEY || '' }}
-          OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
-          ANTHROPIC_API_KEY: ${{ steps.prepare.outputs.developer == 'claude' && secrets.AI_ANTHROPIC_API_KEY || '' }}
-          ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
-        run: python3 .github/scripts/ai-development.py develop
-      - name: 자격 증명과 네트워크를 분리한 검증
-        if: steps.prepare.outputs.ready == 'true'
-        run: python3 .github/scripts/ai-development.py validate
-      - name: 별도 모델로 독립 리뷰
-        id: review
-        if: steps.prepare.outputs.ready == 'true'
-        timeout-minutes: 8
-        env:
-          AI_ALLOW_REVIEW_REPAIR: "true"
-          GH_TOKEN: ${{ github.token }}
-          AI_STATUS_TOKEN: ${{ github.token }}
-          OPENAI_API_KEY: ${{ steps.prepare.outputs.developer == 'claude' && secrets.AI_OPENAI_API_KEY || '' }}
-          OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
-          ANTHROPIC_API_KEY: ${{ steps.prepare.outputs.developer == 'codex' && secrets.AI_ANTHROPIC_API_KEY || '' }}
-          ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
-        run: python3 .github/scripts/ai-development.py review
-      - name: 독립 리뷰 지적 한 번 보완
-        if: steps.review.outputs.repair == 'true'
-        timeout-minutes: 8
+          stage: complete
         env:
           GH_TOKEN: ${{ github.token }}
-          AI_STATUS_TOKEN: ${{ github.token }}
-          OPENAI_API_KEY: ${{ steps.prepare.outputs.developer == 'codex' && secrets.AI_OPENAI_API_KEY || '' }}
-          OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
-          ANTHROPIC_API_KEY: ${{ steps.prepare.outputs.developer == 'claude' && secrets.AI_ANTHROPIC_API_KEY || '' }}
-          ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
-        run: python3 .github/scripts/ai-development.py repair-review
-      - name: 보완한 후보 격리 검증
-        if: steps.review.outputs.repair == 'true'
-        run: python3 .github/scripts/ai-development.py validate
-      - name: 보완한 후보 독립 재리뷰
-        if: steps.review.outputs.repair == 'true'
-        timeout-minutes: 8
-        env:
-          GH_TOKEN: ${{ github.token }}
-          AI_STATUS_TOKEN: ${{ github.token }}
-          OPENAI_API_KEY: ${{ steps.prepare.outputs.developer == 'claude' && secrets.AI_OPENAI_API_KEY || '' }}
-          OPENAI_MODEL: ${{ vars.AI_OPENAI_MODEL }}
-          ANTHROPIC_API_KEY: ${{ steps.prepare.outputs.developer == 'codex' && secrets.AI_ANTHROPIC_API_KEY || '' }}
-          ANTHROPIC_MODEL: ${{ vars.AI_ANTHROPIC_MODEL }}
-        run: python3 .github/scripts/ai-development.py review
-      - name: 승인과 기준을 다시 확인하고 PR 게시
-        if: steps.prepare.outputs.ready == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
-          AI_STATUS_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/ai-development.py publish
-      - name: 중단된 순차 실행 상태 기록
-        if: failure() || cancelled()
-        env:
-          GH_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
-          AI_STATUS_TOKEN: ${{ github.token }}
-          AI_JOB_STATUS: ${{ job.status }}
-        run: python3 .github/scripts/ai-development.py record-failure
+          AI_STATE_KEY: ${{ secrets.AI_STATE_KEY }}
+          AI_GITHUB_TOKEN: ${{ secrets.AI_GITHUB_TOKEN }}
+          AI_CODEX_MODEL: ${{ vars.AI_CODEX_MODEL }}
+          AI_CLAUDE_MODEL: ${{ vars.AI_CLAUDE_MODEL }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
