@@ -1,6 +1,6 @@
 # 공통 엔진 v2 전환
 
-정책은 `.github/ai-development.json`에 있고 이미지 빌드 정의는 `.github/ai-v2/Dockerfile`에 있습니다. 세 호출부는 [공통 엔진 v2](https://github.com/han41858/ai-dev-workflows/tree/e39ed67592e6cd819fac58235056436839c944230fe523e0cf31f8a9a0c5bbcc)의 같은 커밋으로 고정합니다. PR CI에서 HEAD 기준 `deepNight-preview.zip`을 게시합니다.
+정책은 `.github/ai-development.json`에 있고 이미지 빌드 정의는 `.github/ai-v2/Dockerfile`에 있습니다. 세 호출부는 [공통 엔진 v2](https://github.com/han41858/ai-dev-workflows/tree/5ff1637d0bfa7eca0dfda61307e04c9cb6c0ee818ea9ad194ba967ceffeea772)의 같은 커밋으로 고정합니다. PR CI에서 HEAD 기준 `deepNight-preview.zip`을 게시합니다.
 
 ## 활성화 전 검증
 
