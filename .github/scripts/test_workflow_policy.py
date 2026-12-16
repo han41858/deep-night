@@ -36,7 +36,11 @@ class WorkflowPolicyTests(unittest.TestCase):
                 checked += 1
                 limit = re.search(r"^    timeout-minutes: ([1-9][0-9]*)$", block, re.M)
                 self.assertIsNotNone(limit, f"{workflow.name}: {job}")
-                self.assertLessEqual(int(limit[1]), 60, f"{workflow.name}: {job}")
+                pinned_engine = (workflow.name == "ai-development.yml"
+                                 and job in {"develop", "complete"}
+                                 and re.search(r"uses: han41858/ai-dev-workflows@[a-f0-9]{64}\b", block))
+                maximum = 90 if pinned_engine else 60
+                self.assertLessEqual(int(limit[1]), maximum, f"{workflow.name}: {job}")
         self.assertGreater(checked, 0)
 
     def test_pull_request_checks_replace_the_previous_run_of_the_same_pr(self):
@@ -56,13 +60,11 @@ class WorkflowPolicyTests(unittest.TestCase):
                   for name in ("cloud-sync-checks.yml", "release-candidate.yml")]
         self.assertEqual(len(set(groups)), 2)
 
-    def test_a_cancelled_check_does_not_start_completion(self):
-        text = re.sub(r"\s+#.*$", "", workflow_text("ai-completion.yml"), flags=re.M)
-        self.assertIn("workflows: [Cloud Sync 검증]", text)
-        condition = jobs(text)["complete"].split("    runs-on:", 1)[0]
-        branch = condition.split("github.event_name == 'workflow_run'", 1)[1]
-        self.assertIn("github.event.workflow_run.conclusion == 'success'", branch)
-        self.assertNotIn("||", branch)
+    def test_ai_completion_requires_development_success(self):
+        text = workflow_text("ai-development.yml")
+        complete = jobs(text)["complete"]
+        self.assertIn("    needs: develop", complete)
+        self.assertIn("    if: needs.develop.outputs.ready == 'true'", complete)
 
 
 if __name__ == "__main__":

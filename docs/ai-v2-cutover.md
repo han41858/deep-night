@@ -1,6 +1,6 @@
 # 공통 엔진 v2 전환
 
-전환 작업은 [설정 확인](https://github.com/han41858/deep-night/issues/169)과 [PR 설치 ZIP 검증](https://github.com/han41858/deep-night/issues/170) 이후 진행합니다. `.github/ai-v2/`에는 검토용 정책, 이미지 빌드 정의와 공통 엔진 호출부를 둡니다. 호출부 세 파일은 [ai-dev-workflows v2](https://github.com/han41858/ai-dev-workflows/tree/46c266ea2d6ab3bc1511c9e19bf09ddd3c46f2c8590befa7a80b7f3470ae26c5)의 같은 커밋을 사용합니다. 프로젝트 정책의 CI 이름과 ZIP 아티팩트는 #170의 연동과 일치해야 합니다.
+정책은 `.github/ai-development.json`에 있고 이미지 빌드 정의는 `.github/ai-v2/Dockerfile`에 있습니다. 세 호출부는 [공통 엔진 v2](https://github.com/han41858/ai-dev-workflows/tree/0fced607b31a3f23cb35ab7cec3e6e8ee7da5a988c10fcb8cad6d0110d041c20)의 같은 커밋으로 고정합니다. PR CI에서 HEAD 기준 `deepNight-preview.zip`을 게시합니다.
 
 ## 활성화 전 검증
 
@@ -17,7 +17,7 @@
 - [운영 문서](ai-development.md)의 이름 대응표대로 환경에 v2 자격 증명을 먼저 등록합니다. 복구 가능 기간에는 기존 설정을 유지하고 전환이 안정화된 뒤 레거시 설정을 정리합니다. `docs/automation-identifiers.md`에는 신규 비밀·변수 및 호출부에 맞는 이름을 기록합니다.
 - 검토용 정책을 `.github/ai-development.json`으로 옮기고 실제 이미지 digest를 지정합니다.
 - 검증한 호출부를 `.github/workflows/`에 반영해 기존 `ai-development.yml`을 교체합니다. 기존 `ai-completion.yml`과 `close-completed-parent.yml`을 함께 비활성화합니다. 전환 모의 검증에서 실패한 기존 검사 7건을 같은 변경에서 처리합니다.
-  - `test_workflow_policy` 1건: 기존 Job 상한은 60분이고 v2 개발·완료 호출부는 90분입니다. 호환성 검사가 원본 템플릿과 일치를 강제하므로 현행 상한을 유지하려면 공통 엔진에서 더 짧은 템플릿을 지원해야 합니다. 예외가 승인되면 해당 Job 두 개에만 적용합니다.
+  - `test_workflow_policy` 1건: 기존 Job 상한은 60분이고 v2 개발·완료 호출부는 90분입니다. 호환성 검사가 원본 템플릿과 일치를 강제하므로 현행 상한을 유지하려면 공통 엔진에서 더 짧은 템플릿을 지원해야 합니다. 고정된 공통 엔진의 개발·완료 Job 두 개에만 90분을 적용합니다. 엔진 정책의 실행 한도는 52분입니다.
   - `test_ai_development` 1건: 기존 `AI_JOB_STATUS` 취소 전달 검사는 레거시 호출부 제거 시 정리하고, v2의 취소·대조 회귀 검증을 연결합니다.
   - `test_identifiers` 5건: 기존 워크플로 이름, 라벨, 환경, 저장소 ID의 참조를 실제 호출부와 식별자 목록에 맞춰 갱신합니다.
 - 공통 엔진 호환성 검사를 실행해 워크플로·정책·필수 검사를 확인합니다. 첫 신규 작업은 수동 머지 보류로 진행해 ZIP과 상태 전이를 확인합니다. `dev`에서 `main`으로의 후보 승격 및 웹스토어 수동 배포는 기존 릴리스 절차를 따릅니다.

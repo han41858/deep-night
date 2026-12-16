@@ -1,4 +1,17 @@
-# deepNight AI 개발 & 리뷰
+# deepNight AI 자동 개발
+
+현재 실행기는 [공통 엔진 v2](https://github.com/han41858/ai-dev-workflows/tree/0fced607b31a3f23cb35ab7cec3e6e8ee7da5a988c10fcb8cad6d0110d041c20)입니다. 기본 브랜치 `dev`의 `.github/ai-development.json`이 검증 이미지, 편집 경로, CI 및 ZIP을 지정합니다. `ai-development` 환경에는 `AI_GITHUB_TOKEN`과 `AI_STATE_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_CODEX_MODEL`, `AI_CLAUDE_MODEL`을 설정합니다.
+
+`ai:develop`은 Codex 개발과 Claude 리뷰, `ai:develop:claude`는 Claude 개발과 Codex 리뷰를 승인합니다. 둘 다 있으면 Codex가 개발합니다. `ai:stop`은 작업을 중단합니다. `ai:sequential`은 하위 이슈 순서를 확인하며 각 하위 이슈는 별도 개발 승인이 필요합니다.
+
+**AI 자동 개발**은 검증된 PR을 게시하고 최신 HEAD의 CI와 승인 상태를 확인합니다. 이슈의 `preview`는 현재 HEAD의 설치 ZIP을 사람이 확인할 때까지 머지를 막습니다. `ai:manual-merge`를 유지하면 프리뷰를 확인한 뒤에도 수동 머지를 기다립니다. **AI 후속 작업 대조**는 서명된 상태를 기준으로 재개와 종료를 처리합니다.
+
+[전환과 복구](ai-v2-cutover.md)를 참고하세요.
+
+# 이전 Python 실행기 운영 기록
+
+아래 절은 복구와 이력 조회를 위한 이전 실행기 문서입니다.
+
 
 [ai-native 지침](https://github.com/han41858/ai-native/blob/d9d2c7c77c9a03f5ae0b57bf3fc65f9e3d5656af/docs/ai-automation.md)을 공통 기준으로 참고합니다. deepNight에서는 승인된 Issue를 구현하고 격리 검증과 독립 리뷰를 마친 뒤 일반 PR을 엽니다. 작업 기준과 PR 대상은 저장소의 기본 브랜치입니다. 릴리스 흐름 전환 후에는 `dev`를 사용합니다. GitHub 저장소 ID로 실행 대상을 확인하고 API와 PR 게시에는 실행 시점의 저장소 이름을 사용합니다. 수동 머지는 사용자가 명시적으로 요청할 때 진행합니다. 개발 라벨은 검증된 PR의 `dev` 자동 머지와 이슈 완료까지 승인합니다. 배포에는 기존 승인 절차가 적용됩니다. 상위 Issue의 자동 종료는 아래의 하위 Issue 완료 조건을 따릅니다.
 
