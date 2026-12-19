@@ -1,10 +1,10 @@
 # deepNight AI 자동 개발
 
-현재 실행기는 [공통 엔진 v2](https://github.com/han41858/ai-dev-workflows/tree/5ff1637d0bfa7eca0dfda61307e04c9cb6c0ee818ea9ad194ba967ceffeea772)입니다. 기본 브랜치 `dev`의 `.github/ai-development.json`이 검증 이미지, 편집 경로, CI 및 ZIP을 지정합니다. `ai-development` 환경에는 `AI_GITHUB_TOKEN`과 `AI_STATE_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_CODEX_MODEL`, `AI_CLAUDE_MODEL`을 설정합니다.
+현재 실행기는 [공통 엔진 v2](https://github.com/han41858/ai-dev-workflows/tree/9397517118c2a782c440b1800d04b3b60359573f9a2b9f4b4ec23c6b4ba069a5)입니다. 기본 브랜치 `dev`의 `.github/ai-development.json`이 검증 이미지, 편집 경로, CI 및 ZIP을 지정합니다. `ai-development` 환경에는 `AI_GITHUB_TOKEN`과 `AI_STATE_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_CODEX_MODEL`, `AI_CLAUDE_MODEL`을 설정합니다.
 
 `ai:develop`은 Codex 개발과 Claude 리뷰, `ai:develop:claude`는 Claude 개발과 Codex 리뷰를 승인합니다. 둘 다 있으면 Codex가 개발합니다. `ai:stop`은 작업을 중단합니다. `ai:sequential`은 하위 이슈 순서를 확인하며 각 하위 이슈는 별도 개발 승인이 필요합니다.
 
-**AI 자동 개발**은 검증된 PR을 게시하고 최신 HEAD의 CI와 승인 상태를 확인합니다. 이슈의 `preview`는 현재 HEAD의 설치 ZIP을 사람이 확인할 때까지 머지를 막습니다. `ai:manual-merge`를 유지하면 프리뷰를 확인한 뒤에도 수동 머지를 기다립니다. **AI 후속 작업 대조**는 서명된 상태를 기준으로 재개와 종료를 처리합니다.
+**AI 자동 개발**은 검증된 PR을 게시하고 최신 HEAD의 CI와 승인 상태를 확인합니다. 이슈의 `preview`는 현재 HEAD의 설치 ZIP을 사람이 확인할 때까지 머지를 막습니다. `ai:manual-merge`를 유지하면 프리뷰를 확인한 뒤에도 수동 머지를 기다립니다. **AI 후속 작업 대조**는 서명된 상태를 기준으로 재개와 종료를 처리합니다. 같은 저장소의 AI PR에서 필수 CI 실행이 종료되면 해당 작업을 다시 대조합니다. 사람이 확인해야 할 상태는 이슈의 상태 댓글과 실행 요약에서 확인합니다.
 
 독립 리뷰는 `test/cloudSyncStorageBench.mjs`를 읽어 측정표 검사 동작을 확인할 수 있습니다. 정책의 편집 보호는 계속 적용합니다.
 

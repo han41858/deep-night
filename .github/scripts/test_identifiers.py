@@ -14,7 +14,7 @@ RELEASE_SCRIPT = ".github/scripts/store-release.py"
 RELEASE_DOC = "docs/release.md"
 HEADER = ["종류", "값", "정의하는 곳", "참조하는 곳", "확인"]
 KINDS = {
-    "workflow-name", "required-check", "workflow-path",
+    "workflow-name", "workflow-run-target", "required-check", "workflow-path",
     "repository-id", "workflow-id", "ruleset-id", "bot-user-id", "check-app-id",
     "label", "environment", "deployment-environment", "secret", "variable",
     "branch-prefix", "artifact-prefix", "artifact-name", "zip-prefix", "pr-body-marker",
