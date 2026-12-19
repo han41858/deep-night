@@ -69,7 +69,7 @@ export const ToolbarControl = function() {
       text: message.get('toolbarSetting'),
       srOnly: true,
       iconName: 'settings',
-      classList: ['toolbar-item'],
+      classList: ['toolbar-item', 'toolbar-setting'],
       style: ['line'],
       func: () => {
         menu.toggle();
@@ -144,6 +144,38 @@ export const ToolbarControl = function() {
   };
 
   this.update = {};
+
+  const settingsButton = this.control.button.setting.button;
+  const settingsIcon = settingsButton.querySelector('.icon');
+  const settingsTitle = settingsButton.title;
+
+  const clearSyncSettling = () => {
+    settingsButton.classList.remove('is-sync-settling');
+    settingsIcon.style.removeProperty('--sync-icon-from');
+  };
+  const finishSyncSettling = event => {
+    if (event.target === settingsIcon && event.animationName === 'toolbar-sync-settle') clearSyncSettling();
+  };
+  settingsIcon.addEventListener('animationend', finishSyncSettling);
+  settingsIcon.addEventListener('animationcancel', finishSyncSettling);
+
+  this.update.sync = active => {
+    settingsButton.title = active
+      ? settingsTitle + ' · ' + message.get('toolbarSyncActive')
+      : settingsTitle;
+    const spinning = active && !document.hidden;
+    const wasSpinning = settingsButton.classList.contains('is-sync-spinning');
+    if (document.hidden) clearSyncSettling();
+    if (spinning === wasSpinning) return;
+
+    const from = wasSpinning && !document.hidden ? getComputedStyle(settingsIcon).transform : 'none';
+    clearSyncSettling();
+    settingsButton.classList.toggle('is-sync-spinning', spinning);
+    if (from !== 'none') {
+      settingsIcon.style.setProperty('--sync-icon-from', from);
+      settingsButton.classList.add('is-sync-settling');
+    }
+  };
 
   this.update.style = () => {
 
