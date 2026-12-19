@@ -20,6 +20,7 @@ export function createCloudSync({
   let status = { code: 'off' };
   let timer;
   let inFlight = false;
+  let active = false;
   let rerun = false;
   let retryAfter = 0;
   const events = new EventTarget();
@@ -33,7 +34,14 @@ export function createCloudSync({
   }
 
   function report(code, detail) {
+    if (code === 'off') active = false;
     status = { code, detail };
+    events.dispatchEvent(new Event('status'));
+  }
+
+  function setActive(value) {
+    if (active === value) return;
+    active = value;
     events.dispatchEvent(new Event('status'));
   }
 
@@ -290,7 +298,15 @@ export function createCloudSync({
     }
     inFlight = true;
     try {
-      await locks.request(metaKey, reconcile);
+      await locks.request(metaKey, async () => {
+        if (!meta().enabled) return;
+        setActive(online());
+        try {
+          await reconcile();
+        } finally {
+          setActive(false);
+        }
+      });
       retryAfter = 0;
     } catch (error) {
       if (meta().enabled) {
@@ -358,7 +374,10 @@ export function createCloudSync({
       schedule(0);
     },
     conflict: key => local.getItem(key),
-    status: () => ({ ...status, enabled: Boolean(meta().enabled) }),
+    status: () => {
+      const enabled = Boolean(meta().enabled);
+      return { ...status, enabled, active: enabled && active && online() };
+    },
     events
   };
 }

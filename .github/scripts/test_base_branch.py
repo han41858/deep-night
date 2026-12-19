@@ -72,7 +72,7 @@ class BaseBranchTests(unittest.TestCase):
                 self.assertTrue(passed, f"{workflow.name}: {step.splitlines()[0]}")
             # A file that mentions the engine but yields no step means the layout assumption broke.
             self.assertGreater(callers, 0, workflow.name)
-        self.assertGreater(files, 0)
+        self.assertEqual(files, 0, "Python 엔진은 복구에만 사용합니다.")
 
 
 if __name__ == "__main__":

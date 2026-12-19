@@ -1,4 +1,19 @@
-# deepNight AI 개발 & 리뷰
+# deepNight AI 자동 개발
+
+현재 실행기는 [공통 엔진 v2](https://github.com/han41858/ai-dev-workflows/tree/9397517118c2a782c440b1800d04b3b60359573f9a2b9f4b4ec23c6b4ba069a5)입니다. 기본 브랜치 `dev`의 `.github/ai-development.json`이 검증 이미지, 편집 경로, CI 및 ZIP을 지정합니다. `ai-development` 환경에는 `AI_GITHUB_TOKEN`과 `AI_STATE_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_CODEX_MODEL`, `AI_CLAUDE_MODEL`을 설정합니다.
+
+`ai:develop`은 Codex 개발과 Claude 리뷰, `ai:develop:claude`는 Claude 개발과 Codex 리뷰를 승인합니다. 둘 다 있으면 Codex가 개발합니다. `ai:stop`은 작업을 중단합니다. `ai:sequential`은 하위 이슈 순서를 확인하며 각 하위 이슈는 별도 개발 승인이 필요합니다.
+
+**AI 자동 개발**은 검증된 PR을 게시하고 최신 HEAD의 CI와 승인 상태를 확인합니다. 이슈의 `preview`는 현재 HEAD의 설치 ZIP을 사람이 확인할 때까지 머지를 막습니다. `ai:manual-merge`를 유지하면 프리뷰를 확인한 뒤에도 수동 머지를 기다립니다. **AI 후속 작업 대조**는 서명된 상태를 기준으로 재개와 종료를 처리합니다. 같은 저장소의 AI PR에서 필수 CI 실행이 종료되면 해당 작업을 다시 대조합니다. 사람이 확인해야 할 상태는 이슈의 상태 댓글과 실행 요약에서 확인합니다.
+
+독립 리뷰는 `test/cloudSyncStorageBench.mjs`를 읽어 측정표 검사 동작을 확인할 수 있습니다. 정책의 편집 보호는 계속 적용합니다.
+
+[전환과 복구](ai-v2-cutover.md)를 참고하세요.
+
+# 이전 Python 실행기 운영 기록
+
+아래 절은 복구와 이력 조회를 위한 이전 실행기 문서입니다.
+
 
 [ai-native 지침](https://github.com/han41858/ai-native/blob/d9d2c7c77c9a03f5ae0b57bf3fc65f9e3d5656af/docs/ai-automation.md)을 공통 기준으로 참고합니다. deepNight에서는 승인된 Issue를 구현하고 격리 검증과 독립 리뷰를 마친 뒤 일반 PR을 엽니다. 작업 기준과 PR 대상은 저장소의 기본 브랜치입니다. 릴리스 흐름 전환 후에는 `dev`를 사용합니다. GitHub 저장소 ID로 실행 대상을 확인하고 API와 PR 게시에는 실행 시점의 저장소 이름을 사용합니다. 수동 머지는 사용자가 명시적으로 요청할 때 진행합니다. 개발 라벨은 검증된 PR의 `dev` 자동 머지와 이슈 완료까지 승인합니다. 배포에는 기존 승인 절차가 적용됩니다. 상위 Issue의 자동 종료는 아래의 하위 Issue 완료 조건을 따릅니다.
 
@@ -168,3 +183,27 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 - 모델 결제·할당량 오류는 해당 요청에서 자동 재시도하지 않습니다. 다른 이슈의 독립 실행이나 다른 공급자 자격 증명은 이 예약과 공유하지 않습니다. 공급자 계정 전체의 자동 차단·재개 기능은 도입하지 않습니다.
 
 로컬 검증은 `python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'`로 실행합니다. 환경 보호, 토큰 권한, 모델 호출, PR 이후 PR CI와 순차 재개는 환경 설정 후 작은 승인 작업에서 종단간 확인합니다.
+
+## 공통 엔진 v2 전환 전 확인
+
+이 절은 차기 v2 전환 준비를 다룹니다. 위의 공통 엔진 적용 범위는 현재 운영 중인 자체 실행기 기준입니다.
+
+2026-12-16 KST 기준으로 기본 브랜치는 `dev`입니다. 활성 Ruleset `28919192`는 필수 검사 `동기화 테스트 및 빌드`와 최신 기준 브랜치 반영을 강제하고 squash를 허용합니다. 우회 주체는 빈 목록입니다. `ai-development` 환경의 배포 브랜치는 `dev` 한 개입니다. 다음 여섯 라벨이 등록되어 있습니다.
+
+- `ai:develop`, `ai:develop:claude`, `ai:sequential`
+- `preview`, `ai:manual-merge`, `ai:stop`
+
+전환 전에 관리자가 `ai-development` 환경에 v2용 설정을 등록합니다. 복구 가능 기간 동안 기존 설정도 유지합니다.
+
+| 용도 | 기존 실행기 | v2 신규 등록 |
+| --- | --- | --- |
+| 게시·머지 | `AI_GITHUB_TOKEN` | 기존 `AI_GITHUB_TOKEN` 사용 |
+| 상태 서명 | 해당 없음 | `AI_STATE_KEY` |
+| OpenAI 비밀·모델 | `AI_OPENAI_API_KEY`, `AI_OPENAI_MODEL` | `OPENAI_API_KEY`, `AI_CODEX_MODEL` |
+| Anthropic 비밀·모델 | `AI_ANTHROPIC_API_KEY`, `AI_ANTHROPIC_MODEL` | `ANTHROPIC_API_KEY`, `AI_CLAUDE_MODEL` |
+
+서명 키는 저장소 전용으로 생성합니다. 게시와 자동 머지는 기존 `AI_GITHUB_TOKEN`을 공유합니다. 토큰은 대상 저장소의 Contents 및 Pull requests 읽기·쓰기 권한을 사용합니다. 브랜치 보호 우회 권한은 부여하지 않습니다.
+
+환경 비밀·변수의 실제 등록 여부는 GitHub API에서 403이 반환되어 미확인입니다. 관리자는 등록 상태와 외부 Action 실행 허용 여부를 확인합니다.
+
+[공통 엔진 v2 권한 및 설정](https://github.com/han41858/ai-dev-workflows/blob/46c266ea2d6ab3bc1511c9e19bf09ddd3c46f2c8590befa7a80b7f3470ae26c5/docs/adoption.md)

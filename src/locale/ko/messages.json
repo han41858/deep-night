@@ -2081,6 +2081,9 @@
   "toolbarEdit": {
     "message": "그룹 및 바로가기 편집"
   },
+  "toolbarSyncActive": {
+    "message": "클라우드 동기화 진행 중"
+  },
   "toolbarSetting": {
     "message": "설정 메뉴 열기"
   },

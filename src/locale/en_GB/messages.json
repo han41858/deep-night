@@ -2742,6 +2742,9 @@
     "message": "Edit groups and bookmarks",
     "description": "Button for toolbar to toggle edit mode."
   },
+  "toolbarSyncActive": {
+    "message": "Cloud Sync in progress"
+  },
   "toolbarSetting": {
     "message": "Open settings menu",
     "description": "Button for toolbar to open settings menu."

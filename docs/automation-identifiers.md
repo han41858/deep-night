@@ -21,14 +21,13 @@
 
 | 종류 | 값 | 정의하는 곳 | 참조하는 곳 | 확인 |
 | --- | --- | --- | --- | --- |
-| `workflow-name` | `Cloud Sync 검증` | `.github/workflows/cloud-sync-checks.yml` | `.github/workflows/ai-completion.yml`, `docs/ai-development.md` | 코드, API |
-| `workflow-name` | `AI 개발 & 리뷰` | `.github/workflows/ai-development.yml` | `AGENTS.md`, `docs/ai-development.md` | 코드, API |
-| `workflow-name` | `AI 개발 머지 및 이슈 완료` | `.github/workflows/ai-completion.yml` | `docs/ai-development.md` | 코드, API |
+| `workflow-name` | `Cloud Sync 검증` | `.github/workflows/cloud-sync-checks.yml` | `.github/workflows/ai-reconcile.yml`, `docs/ai-development.md` | 코드, API |
+| `workflow-name` | `AI 자동 개발` | `.github/workflows/ai-development.yml` | `AGENTS.md`, `docs/ai-development.md` | 코드, API |
+| `workflow-name` | `AI 후속 작업 대조` | `.github/workflows/ai-reconcile.yml` | `docs/ai-development.md` | 코드, API |
 | `workflow-name` | `개발 설치 ZIP` | `.github/workflows/dev-build.yml` | `docs/release.md` | 코드, API |
 | `workflow-name` | `Chrome 웹스토어 게시 완료 기록` | `.github/workflows/record-store-publication.yml` | `docs/release.md` | 코드, API |
-| `workflow-name` | `상위 이슈 완료 처리` | `.github/workflows/close-completed-parent.yml` | `docs/ai-development.md` | 코드 |
 | `workflow-name` | `릴리스 후보 검증` | `.github/workflows/release-candidate.yml` | `docs/ai-development.md` | 코드 |
-| `workflow-run-target` | `Cloud Sync 검증` | `.github/workflows/cloud-sync-checks.yml` | `.github/workflows/ai-completion.yml` | 코드 |
+| `workflow-run-target` | `Cloud Sync 검증` | `.github/workflows/cloud-sync-checks.yml` | `.github/workflows/ai-reconcile.yml` | 코드 |
 
 ## 필수 검사 이름
 
@@ -54,7 +53,7 @@ Ruleset의 필수 상태 검사는 Job `name`과 같은 문자열을 `context`�
 
 | 종류 | 값 | 정의하는 곳 | 참조하는 곳 | 확인 |
 | --- | --- | --- | --- | --- |
-| `repository-id` | `1483678334` | GitHub 발급 (han41858/deep-night 저장소 ID) | `.github/scripts/ai-development.py`, `.github/workflows/ai-completion.yml`, `.github/workflows/ai-development.yml`, `.github/workflows/close-completed-parent.yml`, `.github/workflows/dev-build.yml`, `.github/workflows/record-store-publication.yml`, `.github/workflows/release-candidate.yml`, `.github/workflows/store-release.yml` | 코드, API |
+| `repository-id` | `1483678334` | GitHub 발급 (han41858/deep-night 저장소 ID) | `.github/scripts/ai-development.py`, `.github/workflows/dev-build.yml`, `.github/workflows/record-store-publication.yml`, `.github/workflows/release-candidate.yml`, `.github/workflows/store-release.yml`, `.github/workflows/check-ai-v2-environment.yml` | 코드, API |
 | `workflow-id` | `441101019` | GitHub 발급 (`.github/workflows/cloud-sync-checks.yml`의 워크플로 ID) | `.github/scripts/ai-development.py` | 코드, API |
 | `ruleset-id` | `28919187` | GitHub 발급 (`.github/rulesets/main.json`을 적용한 룰셋 ID) | `docs/release.md` | 코드, API |
 | `ruleset-id` | `28919192` | GitHub 발급 (`.github/rulesets/dev.json`을 적용한 룰셋 ID) | `docs/release.md` | 코드, API |
@@ -74,17 +73,18 @@ GitHub 저장소 설정에 같은 이름으로 있어야 합니다. 의미와 �
 | --- | --- | --- | --- | --- |
 | `label` | `ai:develop` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드, API |
 | `label` | `ai:develop:claude` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드, API |
-| `label` | `ai:sequential` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드, API |
+| `label` | `ai:sequential` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `docs/ai-development.md` | 코드, API |
 | `label` | `ai:stop` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `docs/ai-development.md` | 코드, API |
-| `label` | `ai:manual-merge` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `docs/ai-development.md` | 코드, API |
-| `label` | `preview` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `.github/workflows/ai-completion.yml`, `docs/ai-development.md` | 코드, API |
-| `environment` | `ai-development` | GitHub 저장소 환경 | `.github/workflows/ai-completion.yml`, `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드 |
+| `label` | `ai:manual-merge` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드, API |
+| `label` | `preview` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드, API |
+| `environment` | `ai-development` | GitHub 저장소 환경 | `.github/workflows/ai-development.yml`, `.github/workflows/ai-reconcile.yml`, `docs/ai-development.md`, `.github/workflows/check-ai-v2-environment.yml` | 코드 |
 | `deployment-environment` | `production` | `.github/scripts/store-release.py` | `docs/release.md` | 코드 |
-| `secret` | `AI_GITHUB_TOKEN` | `ai-development` 환경 시크릿 | `.github/workflows/ai-completion.yml`, `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드 |
-| `secret` | `AI_OPENAI_API_KEY` | `ai-development` 환경 시크릿 | `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드 |
-| `secret` | `AI_ANTHROPIC_API_KEY` | `ai-development` 환경 시크릿 | `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드 |
-| `variable` | `AI_OPENAI_MODEL` | `ai-development` 환경 변수 | `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드 |
-| `variable` | `AI_ANTHROPIC_MODEL` | `ai-development` 환경 변수 | `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드 |
+| `secret` | `AI_GITHUB_TOKEN` | `ai-development` 환경 시크릿 | `.github/workflows/ai-development.yml`, `.github/workflows/check-ai-v2-environment.yml`, `docs/ai-development.md` | 코드 |
+| `secret` | `AI_STATE_KEY` | `ai-development` 환경 설정 | `.github/workflows/ai-development.yml`, `.github/workflows/check-ai-v2-environment.yml`, `.github/workflows/ai-reconcile.yml`, `docs/ai-development.md` | 코드 |
+| `secret` | `OPENAI_API_KEY` | `ai-development` 환경 설정 | `.github/workflows/ai-development.yml`, `.github/workflows/check-ai-v2-environment.yml`, `docs/ai-development.md` | 코드 |
+| `secret` | `ANTHROPIC_API_KEY` | `ai-development` 환경 설정 | `.github/workflows/ai-development.yml`, `.github/workflows/check-ai-v2-environment.yml`, `docs/ai-development.md` | 코드 |
+| `variable` | `AI_CODEX_MODEL` | `ai-development` 환경 설정 | `.github/workflows/ai-development.yml`, `.github/workflows/check-ai-v2-environment.yml`, `docs/ai-development.md` | 코드 |
+| `variable` | `AI_CLAUDE_MODEL` | `ai-development` 환경 설정 | `.github/workflows/ai-development.yml`, `.github/workflows/check-ai-v2-environment.yml`, `docs/ai-development.md` | 코드 |
 
 ## 브랜치, 아티팩트, PR 본문 형식
 
@@ -92,8 +92,9 @@ GitHub 저장소 설정에 같은 이름으로 있어야 합니다. 의미와 �
 
 | 종류 | 값 | 정의하는 곳 | 참조하는 곳 | 확인 |
 | --- | --- | --- | --- | --- |
-| `branch-prefix` | `ai/issue-` | `.github/scripts/ai-development.py` | `.github/workflows/ai-completion.yml` | 코드 |
+| `branch-prefix` | `ai/issue-` | `.github/scripts/ai-development.py` | `.github/workflows/cloud-sync-checks.yml` | 코드 |
 | `artifact-prefix` | `release-bundle-` | `.github/workflows/dev-build.yml` | `.github/scripts/store-release.py` | 코드 |
+| `artifact-name` | `deepNight-preview.zip` | `.github/workflows/cloud-sync-checks.yml` | `docs/release.md` | 코드, API |
 | `zip-prefix` | `deepNight_` | `.github/scripts/store-release.py` | `.github/workflows/dev-build.yml` | 코드 |
 | `pr-body-marker` | `Build artifact:` | `.github/workflows/dev-build.yml` | `.github/scripts/store-release.py`, `docs/release.md` | 코드 |
 

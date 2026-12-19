@@ -732,7 +732,10 @@ test('a fresh empty bookmark list pulls an existing cloud list without publishin
   assert.deepEqual(await unpack(storage, { version: emptyDefaults.version }), { [deviceA]: incoming });
 });
 
-function mockStartup({ defaults, snapshot = structuredClone(defaults), autoEnable, metadata, online, get = async () => ({}) }) {
+function mockStartup({
+  defaults, snapshot = structuredClone(defaults), autoEnable, metadata, online,
+  get = async () => ({}), locks = { request: async (_, action) => action() }
+}) {
   const metaKey = 'nightTab.cloudSync.v1';
   const journal = new Map();
   if (metadata !== undefined) journal.set(metaKey, JSON.stringify(metadata));
@@ -751,7 +754,7 @@ function mockStartup({ defaults, snapshot = structuredClone(defaults), autoEnabl
       set: async () => { cloudWrites++; }
     },
     changes: { addListener() {} },
-    locks: { request: async (_, action) => action() },
+    locks,
     read: () => snapshot,
     write: next => { snapshot = next; },
     busy: () => false,
@@ -768,6 +771,79 @@ function mockStartup({ defaults, snapshot = structuredClone(defaults), autoEnabl
     run: () => scheduled()
   };
 }
+
+test('sync activity starts inside the lock and clears when the read fails or sync is disabled', async () => {
+  let enterLock;
+  let finishRead;
+  let failRead;
+  const app = mockStartup({
+    defaults,
+    autoEnable: true,
+    locks: { request: (_, action) => new Promise(resolve => {
+      enterLock = () => resolve(action());
+    }) },
+    get: () => new Promise((resolve, reject) => {
+      finishRead = resolve;
+      failRead = reject;
+    })
+  });
+  const activity = [];
+  app.sync.events.addEventListener('status', () => activity.push(app.sync.status().active));
+
+  assert.equal(app.sync.status().active, false);
+  const failed = app.run();
+  assert.equal(app.sync.status().active, false);
+  enterLock();
+  assert.equal(app.sync.status().active, true);
+  failRead(new Error('Read failed'));
+  await failed;
+  assert.equal(app.sync.status().code, 'error');
+  assert.equal(app.hasScheduled(), true);
+  assert.equal(app.sync.status().active, false);
+
+  const disabled = app.run();
+  enterLock();
+  assert.equal(app.sync.status().active, true);
+  app.sync.enable(false);
+  assert.equal(app.sync.status().active, false);
+  finishRead({});
+  await disabled;
+  assert.equal(app.sync.status().code, 'off');
+  assert.equal(app.sync.status().active, false);
+  assert.deepEqual(activity, [true, false, false, true, false]);
+});
+
+test('sync activity clears when setup waits for a choice and stays off during an offline read', async () => {
+  const initial = copy();
+  initial.state.layout.title = 'Local title';
+  const remote = copy();
+  remote.state.layout.title = 'Cloud title';
+  const storage = await pack(deviceA, writer(project(defaults, defaults), project(remote, defaults)), {}, defaults.version);
+  let online = true;
+  let finishRead;
+  const app = mockStartup({
+    defaults,
+    snapshot: initial,
+    autoEnable: true,
+    online: () => online,
+    get: () => new Promise(resolve => { finishRead = resolve; })
+  });
+  const choosing = app.run();
+  assert.equal(app.sync.status().active, true);
+  finishRead(storage);
+  await choosing;
+  assert.equal(app.sync.status().code, 'choose');
+  assert.equal(app.sync.status().active, false);
+
+  online = false;
+  app.sync.refresh();
+  const offline = app.run();
+  assert.equal(app.sync.status().active, false);
+  finishRead({});
+  await offline;
+  assert.equal(app.sync.status().active, false);
+  assert.equal(app.hasScheduled(), true);
+});
 
 test('fresh installs auto-enable and wait for the cloud when the first sync cache is offline', async () => {
   const initial = { ...copy(), bookmark: [] };
