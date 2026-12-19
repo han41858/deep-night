@@ -349,3 +349,8 @@
 .is-theme-background-type-video .theme-background-type-video {
   opacity: 1;
 }
+
+/* Reserve the header's layout while its display font is being resolved. */
+.is-display-font-loading .header :is(.clock, .date) {
+  visibility: hidden;
+}
