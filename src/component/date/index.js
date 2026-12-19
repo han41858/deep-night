@@ -6,8 +6,7 @@ import { ordinalWord } from '../../utility/ordinalWord';
 import { wordNumber } from '../../utility/wordNumber';
 import { trimString } from '../../utility/trimString';
 import { isValidString } from '../../utility/isValidString';
-import { complexNode } from '../../utility/complexNode';
-import { clearChildNode } from '../../utility/clearChildNode';
+import { renderParts } from './renderParts.mjs';
 
 import moment from 'moment';
 
@@ -15,18 +14,7 @@ import './index.css';
 
 export const Date = function () {
 
-  this.now;
-
-  const timer = window.setInterval(() => this.update(), 1000);
-  this.dispose = () => window.clearInterval(timer);
-
-  this.element = {
-    date: node('div|class:date'),
-    day: node('span|class:date-item date-day'),
-    dateOfMonth: node('span|class:date-item date-date'),
-    month: node('span|class:date-item date-month'),
-    year: node('span|class:date-item date-year')
-  };
+  const element = node('div|class:date');
 
   this.string = {};
 
@@ -153,148 +141,43 @@ export const Date = function () {
 
   };
 
-  this.assemble = () => {
-
-    clearChildNode(this.element.date);
-
-    if (state.get.current().header.date.day.show) {
-      this.element.date.appendChild(this.element.day);
-    }
-
-    if (state.get.current().header.date.date.show && state.get.current().header.date.month.show) {
-
-      switch (state.get.current().header.date.format) {
-
-        case 'date-month':
-
-          if (state.get.current().header.date.date.show) {
-            this.element.date.appendChild(this.element.dateOfMonth);
-          }
-
-          if (state.get.current().header.date.month.show) {
-            this.element.date.appendChild(this.element.month);
-          }
-
-          break;
-
-        case 'month-date':
-
-          if (state.get.current().header.date.month.show) {
-            this.element.date.appendChild(this.element.month);
-          }
-
-          if (state.get.current().header.date.date.show) {
-            this.element.date.appendChild(this.element.dateOfMonth);
-          }
-
-          break;
-
-      }
-
-    } else {
-
-      if (state.get.current().header.date.date.show) {
-        this.element.date.appendChild(this.element.dateOfMonth);
-      }
-
-      if (state.get.current().header.date.month.show) {
-        this.element.date.appendChild(this.element.month);
-      }
-
-    }
-
-    if (state.get.current().header.date.year.show) {
-      this.element.date.appendChild(this.element.year);
-    }
-
-    if (state.get.current().header.date.separator.show) {
-
-      let separatorCharacter;
-
-      if (isValidString(state.get.current().header.date.separator.text)) {
-        separatorCharacter = trimString(state.get.current().header.date.separator.text);
-      } else {
-        separatorCharacter = '/';
-      }
-
-      const parts = this.element.date.querySelectorAll('span');
-
-      if (parts.length > 1) {
-
-        parts.forEach((item, i) => {
-          if (i > 0) {
-
-            const separator = complexNode({
-              tag: 'span',
-              text: separatorCharacter,
-              attr: [{
-                key: 'class',
-                value: 'date-item date-separator'
-              }]
-            });
-
-            this.element.date.insertBefore(separator, item);
-
-          }
-        });
-
-      }
-
-    }
-
-  };
+  let localeLine;
 
   this.update = () => {
-
     this.now = moment();
     const { date: settings, clock } = state.get.current().header;
 
     if (settings.localization.mode === 'locale') {
-      clearChildNode(this.element.date);
-      const line = document.createElement('span');
-      line.className = 'date-locale';
-      line.dir = 'auto';
-      for (const part of localeDateParts(this.now.toDate(), settings, undefined, clock)) {
-        if (isDateSeparator(part)) {
-          const literal = document.createElement('span');
-          literal.className = 'date-locale-literal';
-          literal.textContent = part.value;
-          line.appendChild(literal);
-        } else {
-          line.appendChild(document.createTextNode(part.value));
-        }
+      const parts = localeDateParts(this.now.toDate(), settings, undefined, clock).map(part =>
+        [isDateSeparator(part) ? 'date-locale-literal' : '', part.value]);
+      if (!localeLine) {
+        localeLine = document.createElement('span');
+        localeLine.className = 'date-locale';
+        localeLine.dir = 'auto';
       }
-      if (line.hasChildNodes()) this.element.date.appendChild(line);
+      renderParts(localeLine, parts);
+      if (parts.length && localeLine.parentNode !== element) element.replaceChildren(localeLine);
+      if (!parts.length && element.hasChildNodes()) element.replaceChildren();
       return;
     }
 
-    this.assemble();
-
-    if (state.get.current().header.date.day.show) {
-      this.element.day.innerHTML = this.string.day();
+    const dateAndMonth = settings.format === 'month-date'
+      ? [['month', 'month', settings.month.show], ['date', 'dateOfMonth', settings.date.show]]
+      : [['date', 'dateOfMonth', settings.date.show], ['month', 'month', settings.month.show]];
+    const fields = [['day', 'day', settings.day.show], ...dateAndMonth, ['year', 'year', settings.year.show]];
+    const separator = isValidString(settings.separator.text) ? trimString(settings.separator.text) : '/';
+    const parts = [];
+    for (const [name, method, show] of fields) {
+      if (!show) continue;
+      if (settings.separator.show && parts.length) parts.push(['date-item date-separator', separator]);
+      parts.push([`date-item date-${name}`, String(this.string[method]())]);
     }
-
-    if (state.get.current().header.date.date.show) {
-      this.element.dateOfMonth.innerHTML = this.string.dateOfMonth();
-    }
-
-    if (state.get.current().header.date.month.show) {
-      this.element.month.innerHTML = this.string.month();
-    }
-
-    if (state.get.current().header.date.year.show) {
-      this.element.year.innerHTML = this.string.year();
-    }
-
+    renderParts(element, parts);
   };
-
-  this.assemble();
 
   this.update();
-
-
-  this.date = () => {
-    return this.element.date;
-  };
+  const timer = window.setInterval(this.update, 1000);
+  this.dispose = () => window.clearInterval(timer);
+  this.date = () => element;
 
 };

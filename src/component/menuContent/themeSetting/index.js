@@ -759,6 +759,7 @@ themeSetting.font = (parent) => {
       max: state.get.minMax().theme.font.display.weight.max,
       action: () => {
         applyCSSVar('theme.font.display.weight');
+        theme.font.display.delay();
         data.save();
       }
     }),
@@ -768,6 +769,7 @@ themeSetting.font = (parent) => {
       func: () => {
         state.get.current().theme.font.display.weight = fontWeight.light;
         applyCSSVar('theme.font.display.weight');
+        theme.font.display.delay();
         themeSetting.control.font.display.weight.update();
         data.save();
       }
@@ -778,6 +780,7 @@ themeSetting.font = (parent) => {
       func: () => {
         state.get.current().theme.font.display.weight = fontWeight.regular;
         applyCSSVar('theme.font.display.weight');
+        theme.font.display.delay();
         themeSetting.control.font.display.weight.update();
         data.save();
       }
@@ -788,6 +791,7 @@ themeSetting.font = (parent) => {
       func: () => {
         state.get.current().theme.font.display.weight = fontWeight.bold;
         applyCSSVar('theme.font.display.weight');
+        theme.font.display.delay();
         themeSetting.control.font.display.weight.update();
         data.save();
       }
@@ -807,6 +811,7 @@ themeSetting.font = (parent) => {
       inputButtonStyle: ['line'],
       action: () => {
         applyCSSVar('theme.font.display.style');
+        theme.font.display.delay();
         data.save();
       }
     })
@@ -847,6 +852,7 @@ themeSetting.font = (parent) => {
       max: state.get.minMax().theme.font.ui.weight.max,
       action: () => {
         applyCSSVar('theme.font.ui.weight');
+        theme.font.ui.delay();
         data.save();
       }
     }),
@@ -856,6 +862,7 @@ themeSetting.font = (parent) => {
       func: () => {
         state.get.current().theme.font.ui.weight = fontWeight.light;
         applyCSSVar('theme.font.ui.weight');
+        theme.font.ui.delay();
         themeSetting.control.font.ui.weight.update();
         data.save();
       }
@@ -866,6 +873,7 @@ themeSetting.font = (parent) => {
       func: () => {
         state.get.current().theme.font.ui.weight = fontWeight.regular;
         applyCSSVar('theme.font.ui.weight');
+        theme.font.ui.delay();
         themeSetting.control.font.ui.weight.update();
         data.save();
       }
@@ -876,6 +884,7 @@ themeSetting.font = (parent) => {
       func: () => {
         state.get.current().theme.font.ui.weight = fontWeight.bold;
         applyCSSVar('theme.font.ui.weight');
+        theme.font.ui.delay();
         themeSetting.control.font.ui.weight.update();
         data.save();
       }
@@ -895,6 +904,7 @@ themeSetting.font = (parent) => {
       inputButtonStyle: ['line'],
       action: () => {
         applyCSSVar('theme.font.ui.style');
+        theme.font.ui.delay();
         data.save();
       }
     })

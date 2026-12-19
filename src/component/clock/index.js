@@ -4,8 +4,7 @@ import { node } from '../../utility/node';
 import { wordNumber } from '../../utility/wordNumber';
 import { trimString } from '../../utility/trimString';
 import { isValidString } from '../../utility/isValidString';
-import { complexNode } from '../../utility/complexNode';
-import { clearChildNode } from '../../utility/clearChildNode';
+import { renderParts } from '../date/renderParts.mjs';
 
 import moment from 'moment';
 
@@ -13,18 +12,7 @@ import './index.css';
 
 export const Clock = function () {
 
-  this.now;
-
-  const timer = window.setInterval(() => this.update(), 1000);
-  this.dispose = () => window.clearInterval(timer);
-
-  this.element = {
-    clock: node('div|class:clock'),
-    hour: node('span|class:clock-item clock-hour'),
-    minute: node('span|class:clock-item clock-minute'),
-    second: node('span|class:clock-item clock-second'),
-    meridiem: node('span|class:clock-item clock-meridiem')
-  };
+  const element = node('div|class:clock');
 
   this.string = {};
 
@@ -148,95 +136,26 @@ export const Clock = function () {
 
   };
 
-  this.assemble = () => {
-
-    clearChildNode(this.element.clock);
-
-    if (state.get.current().header.clock.hour.show) {
-      this.element.clock.appendChild(this.element.hour);
-    }
-
-    if (state.get.current().header.clock.minute.show) {
-      this.element.clock.appendChild(this.element.minute);
-    }
-
-    if (state.get.current().header.clock.second.show) {
-      this.element.clock.appendChild(this.element.second);
-    }
-
-    if (!state.get.current().header.clock.hour24.show && state.get.current().header.clock.meridiem.show) {
-      this.element.clock.appendChild(this.element.meridiem);
-    }
-
-    if (state.get.current().header.clock.separator.show) {
-
-      let separatorCharacter;
-
-      if (isValidString(state.get.current().header.clock.separator.text)) {
-        separatorCharacter = trimString(state.get.current().header.clock.separator.text);
-      } else {
-        separatorCharacter = ':';
-      }
-
-      const parts = this.element.clock.querySelectorAll('span');
-
-      if (parts.length > 1) {
-
-        parts.forEach((item, i) => {
-
-          if (i > 0 && item != this.element.meridiem) {
-
-            const separator = complexNode({
-              tag: 'span',
-              text: separatorCharacter,
-              attr: [{
-                key: 'class',
-                value: 'clock-item clock-separator'
-              }]
-            });
-
-            this.element.clock.insertBefore(separator, item);
-
-          }
-        });
-
-      }
-
-    }
-
-  };
-
   this.update = () => {
-
-    this.assemble();
-
     this.now = moment();
+    const settings = state.get.current().header.clock;
+    const separator = isValidString(settings.separator.text) ? trimString(settings.separator.text) : ':';
+    const parts = [];
 
-    if (state.get.current().header.clock.hour.show) {
-      this.element.hour.innerHTML = this.string.hour();
+    for (const name of ['hour', 'minute', 'second']) {
+      if (!settings[name].show) continue;
+      if (settings.separator.show && parts.length) parts.push(['clock-item clock-separator', separator]);
+      parts.push([`clock-item clock-${name}`, String(this.string[name]())]);
     }
-
-    if (state.get.current().header.clock.minute.show) {
-      this.element.minute.innerHTML = this.string.minute();
+    if (!settings.hour24.show && settings.meridiem.show) {
+      parts.push(['clock-item clock-meridiem', this.string.meridiem()]);
     }
-
-    if (state.get.current().header.clock.second.show) {
-      this.element.second.innerHTML = this.string.second();
-    }
-
-    if (!state.get.current().header.clock.hour24.show && state.get.current().header.clock.meridiem.show) {
-      this.element.meridiem.innerHTML = this.string.meridiem();
-    }
-
+    renderParts(element, parts);
   };
-
-  this.assemble();
 
   this.update();
-
-
-  this.clock = () => {
-    return this.element.clock;
-  };
+  const timer = window.setInterval(this.update, 1000);
+  this.dispose = () => window.clearInterval(timer);
+  this.clock = () => element;
 
 };

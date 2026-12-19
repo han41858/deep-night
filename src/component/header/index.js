@@ -188,9 +188,9 @@ header.item.render = () => {
   const order = visibleHeaderOrder(settings.order, combined);
   header.item.current = [];
 
-  header.element.clock = new Clock();
+  header.element.clock = !localeMode && showTime(settings.clock) ? new Clock() : false;
 
-  header.element.date = new Date();
+  header.element.date = (localeMode && showTime(settings.clock)) || showDate(settings.date) ? new Date() : false;
 
   header.element.search = new Search();
 

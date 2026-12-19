@@ -17,119 +17,38 @@ import { applyCSSVar } from '../../utility/applyCSSVar';
 import { applyCSSClass } from '../../utility/applyCSSClass';
 import { applyCSSState } from '../../utility/applyCSSState';
 
-import WebFont from 'webfontloader';
+import { themeFont } from './font';
 
 import './index.css';
 
 const theme = {};
 
-theme.font = {};
-
-theme.font.display = {
-  timer: false,
-  delay: () => {
-
-    clearTimeout(theme.font.display.timer);
-
-    theme.font.display.timer = setTimeout(theme.font.display.load, 600);
-
-  },
-  load: () => {
-
-    const displayFont = trimString(state.get.current().theme.font.display.name);
-
-    if (isValidString(displayFont)) {
-
-      WebFont.load({
-        // fontloading: (familyName, fvd) => { console.log('fontloading:', familyName); },
-        google: { families: [trimString(displayFont) + ':100,100i,200,200i,300,300i,400,400i,500,500i,600,600i,700,700i,800,800i,900,900i'] }
-      });
-
-    }
-
-    theme.font.display.render();
-
-  },
-  render: () => {
-
-    const html = document.querySelector('html');
-
-    if (isValidString(trimString(state.get.current().theme.font.display.name))) {
-
-      html.style.setProperty('--theme-font-display-name', '"' + trimString(state.get.current().theme.font.display.name) + '", "Fjalla One", sans-serif');
-
-    } else {
-
-      html.style.removeProperty('--theme-font-display-name');
-
-    }
-
-  }
-};
-
-theme.font.ui = {
-  timer: false,
-  delay: () => {
-
-    clearTimeout(theme.font.ui.timer);
-
-    theme.font.ui.timer = setTimeout(theme.font.ui.load, 600);
-
-  },
-  load: () => {
-
-    const uiFont = trimString(state.get.current().theme.font.ui.name);
-
-    if (isValidString(uiFont)) {
-
-      WebFont.load({
-        // fontloading: (familyName, fvd) => { console.log('fontloading:', familyName); },
-        google: { families: [trimString(uiFont) + ':100,100i,200,200i,300,300i,400,400i,500,500i,600,600i,700,700i,800,800i,900,900i'] }
-      });
-
-    }
-
-    theme.font.ui.render();
-
-  },
-  render: () => {
-
-    const html = document.querySelector('html');
-
-    if (isValidString(trimString(state.get.current().theme.font.ui.name))) {
-
-      html.style.setProperty('--theme-font-ui-name', '"' + trimString(state.get.current().theme.font.ui.name) + '", "Open Sans", sans-serif');
-
-    } else {
-
-      html.style.removeProperty('--theme-font-ui-name');
-
-    }
-
-  }
+theme.font = {
+  display: themeFont('display', 'Fjalla One'),
+  ui: themeFont('ui', 'Open Sans')
 };
 
 theme.color = {
   render: () => {
     const html = document.querySelector('html');
 
-    let shades = (state.get.current().theme.color.contrast.end - state.get.current().theme.color.contrast.start) / (state.get.current().theme.color.shades - 1);
+    const shades = (state.get.current().theme.color.contrast.end - state.get.current().theme.color.contrast.start) / (state.get.current().theme.color.shades - 1);
 
     for (var type in state.get.current().theme.color.range) {
 
       for (var i = 0; i < state.get.current().theme.color.shades; i++) {
 
-        let hsl = JSON.parse(JSON.stringify(state.get.current().theme.color.range[type]));
+        const hsl = JSON.parse(JSON.stringify(state.get.current().theme.color.range[type]));
 
         hsl.l = Math.round((shades * i) + state.get.current().theme.color.contrast.start);
 
-        let rgb = convertColor.hsl.rgb(hsl);
+        const rgb = convertColor.hsl.rgb(hsl);
 
-        for (let key in rgb) {
+        for (const key in rgb) {
           html.style.setProperty(`--theme-${type}-${i + 1}-${key}`, rgb[key]);
         }
 
-        for (let key in hsl) {
+        for (const key in hsl) {
           html.style.setProperty(`--theme-${type}-${i + 1}-${key}`, hsl[key]);
         }
 
