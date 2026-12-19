@@ -1,5 +1,5 @@
-import { state } from '../state';
-import { trimString } from '../../utility/trimString';
+import { state } from '../state/index.js';
+import { trimString } from '../../utility/trimString.js';
 
 const sheets = new Map();
 const DISPLAY_FONT_WAIT_LIMIT = 2000;
@@ -36,15 +36,17 @@ async function loadCustomFont(name, weight, style, sample, auxiliaryWeights) {
 
   // Probe the installed family without registering a regular face that could
   // mask the platform's own bold and italic variants.
-  const local = new FontFace(family, `local(${family})`);
+  const regularName = JSON.stringify(`${name} Regular`);
+  const local = new FontFace(family, `local(${family}), local(${regularName})`);
   if (await local.load().catch(() => null)) return family;
 
-  try {
-    await loadStylesheet(name, weight, style);
-  } catch (error) {
-    // Some families have only a regular face. Keep the browser's synthetic styling.
-    if (weight === 400 && style === 'normal') throw error;
-    await loadStylesheet(name, 400, 'normal');
+  const stylesheetReady = await loadStylesheet(name, weight, style).then(() => true, () => false);
+  if (!stylesheetReady) {
+    // A CSS family can resolve on the platform even when local() cannot find
+    // that name as an individual face. Preserve it if Google has no stylesheet.
+    if (weight === 400 && style === 'normal') return family;
+    const regularReady = await loadStylesheet(name, 400, 'normal').then(() => true, () => false);
+    if (!regularReady) return family;
   }
 
   const faces = await document.fonts.load(descriptor, sample);
