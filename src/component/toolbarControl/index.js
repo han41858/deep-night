@@ -69,7 +69,7 @@ export const ToolbarControl = function() {
       text: message.get('toolbarSetting'),
       srOnly: true,
       iconName: 'settings',
-      classList: ['toolbar-item'],
+      classList: ['toolbar-item', 'toolbar-setting'],
       style: ['line'],
       func: () => {
         menu.toggle();
@@ -144,6 +144,24 @@ export const ToolbarControl = function() {
   };
 
   this.update = {};
+
+  const settingsButton = this.control.button.setting.button;
+  const settingsIcon = settingsButton.querySelector('.icon');
+  const settingsTitle = settingsButton.title;
+
+  this.update.sync = active => {
+    settingsButton.title = active
+      ? settingsTitle + ' · ' + message.get('toolbarSyncActive')
+      : settingsTitle;
+    const spinning = active && !document.hidden;
+    const wasSpinning = settingsButton.classList.contains('is-sync-spinning');
+    if (spinning === wasSpinning) return;
+
+    const from = wasSpinning && !document.hidden ? getComputedStyle(settingsIcon).transform : 'none';
+    settingsIcon.style.setProperty('--sync-icon-from', from);
+    settingsButton.classList.toggle('is-sync-settling', wasSpinning && from !== 'none');
+    settingsButton.classList.toggle('is-sync-spinning', spinning);
+  };
 
   this.update.style = () => {
 

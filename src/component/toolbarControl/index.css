@@ -110,3 +110,22 @@
 .toolbar-item.form-input-button input[type="color"]:disabled:active+label {
   background-color: hsla(var(--button-background-disabled), calc(var(--theme-toolbar-opacity) / 100));
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .toolbar-setting.is-sync-spinning > .icon {
+    animation: toolbar-sync-spin 3s linear infinite;
+  }
+
+  .toolbar-setting.is-sync-settling > .icon {
+    animation: toolbar-sync-settle 200ms ease-out;
+  }
+}
+
+@keyframes toolbar-sync-spin {
+  to { transform: rotate(1turn); }
+}
+
+@keyframes toolbar-sync-settle {
+  from { transform: var(--sync-icon-from); }
+  to { transform: rotate(0turn); }
+}
