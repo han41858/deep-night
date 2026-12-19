@@ -2,6 +2,7 @@ import { state } from '../state';
 import { trimString } from '../../utility/trimString';
 
 const sheets = new Map();
+const DISPLAY_FONT_WAIT_LIMIT = 2000;
 
 function loadStylesheet(name, weight, style) {
   const variant = style === 'italic' ? `ital,wght@1,${weight}` : `wght@${weight}`;
@@ -24,7 +25,7 @@ function loadStylesheet(name, weight, style) {
   return sheets.get(family);
 }
 
-async function loadCustomFont(name, weight, style, sample) {
+async function loadCustomFont(name, weight, style, sample, auxiliaryWeights) {
   const family = JSON.stringify(name);
   // Reuse a face already registered by an earlier request for this variant.
   const descriptor = `${style} ${weight} 16px ${family}`;
@@ -33,15 +34,10 @@ async function loadCustomFont(name, weight, style, sample) {
     face.style === style && face.weight === String(weight));
   if (matchingFace && document.fonts.check(descriptor, sample)) return family;
 
-  // An installed regular face can be used before making a network request.
-  if (style === 'normal' && weight === 400) {
-    const local = new FontFace(family, `local(${family})`);
-    const installed = await local.load().catch(() => null);
-    if (installed) {
-      document.fonts.add(installed);
-      return family;
-    }
-  }
+  // Probe the installed family without registering a regular face that could
+  // mask the platform's own bold and italic variants.
+  const local = new FontFace(family, `local(${family})`);
+  if (await local.load().catch(() => null)) return family;
 
   try {
     await loadStylesheet(name, weight, style);
@@ -52,7 +48,12 @@ async function loadCustomFont(name, weight, style, sample) {
   }
 
   const faces = await document.fonts.load(descriptor, sample);
-  return faces.length ? family : '';
+  if (!faces.length) return '';
+
+  for (const auxiliaryWeight of auxiliaryWeights) {
+    if (auxiliaryWeight !== weight) loadStylesheet(name, auxiliaryWeight, style).catch(() => {});
+  }
+  return family;
 }
 
 export function themeFont(type, defaultName) {
@@ -67,12 +68,14 @@ export function themeFont(type, defaultName) {
     const html = document.documentElement;
     const { name: rawName, weight, style } = state.get.current().theme.font[type];
     const name = typeof rawName === 'string' ? trimString(rawName) : '';
-    const bundled = name.toLowerCase() === defaultName.toLowerCase() && weight === 400 && style === 'normal';
-    const custom = name && !bundled;
     const display = type === 'display';
-    const fallback = display
-      ? document.fonts.load(`400 16px ${defaultFamily}`).then(() => `${defaultFamily}, sans-serif`, () => 'sans-serif')
-      : `${defaultFamily}, sans-serif`;
+    const bundled = name.toLowerCase() === defaultName.toLowerCase() &&
+      (display || (weight === 400 && style === 'normal'));
+    const custom = name && !bundled;
+    let fallbackStack = display ? 'sans-serif' : `${defaultFamily}, sans-serif`;
+    const fallback = display && document.fonts.load(`400 16px ${defaultFamily}`).then(() => {
+      fallbackStack = `${defaultFamily}, sans-serif`;
+    }, () => {});
 
     if (display && (custom || !document.fonts.check(`400 16px ${defaultFamily}`))) {
       html.classList.add('is-display-font-loading');
@@ -84,8 +87,19 @@ export function themeFont(type, defaultName) {
       ? [...document.querySelectorAll('.header .date, .header .clock')]
         .map(element => element.textContent).join(' ') + ' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
       : undefined;
-    const family = custom ? await loadCustomFont(name, weight, style, sample).catch(() => '') : '';
-    const fallbackStack = await fallback;
+    const selected = custom ? loadCustomFont(name, weight, style, sample, display ? [] : [600, 700])
+      .catch(() => '') : '';
+    const ready = Promise.all([selected, fallback]).then(([family]) => family);
+    let deadline;
+    const family = display ? await Promise.race([
+      ready,
+      new Promise(resolve => {
+        // Cap the wait on an unresponsive request and keep this fallback until
+        // the next explicit font change or navigation.
+        deadline = setTimeout(() => resolve(''), DISPLAY_FONT_WAIT_LIMIT);
+      })
+    ]) : await ready;
+    clearTimeout(deadline);
 
     if (request !== revision) return;
     html.style.setProperty(variable, family ? `${family}, ${fallbackStack}` : fallbackStack);

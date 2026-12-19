@@ -12,7 +12,7 @@ import moment from 'moment';
 
 import './index.css';
 
-export const Date = function () {
+export const Date = function (live = true) {
 
   const element = node('div|class:date');
 
@@ -176,7 +176,7 @@ export const Date = function () {
   };
 
   this.update();
-  const timer = window.setInterval(this.update, 1000);
+  const timer = live ? window.setInterval(this.update, 1000) : null;
   this.dispose = () => window.clearInterval(timer);
   this.date = () => element;
 
