@@ -16,7 +16,8 @@
     "src/locale/ko/messages.json",
     "src/style/",
     "src/utility/",
-    "test/cloudSync.test.mjs"
+    "test/cloudSync.test.mjs",
+    "test/savedTabGroupModifierClick.test.mjs"
   ],
   "protect": [
     ".github/",
