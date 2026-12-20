@@ -95,10 +95,10 @@ function isValidSnapshot(snapshot) {
       && unit.every(tab => isWebUrl(tab?.url)));
 }
 
-function supportsRestore(browser, units, { newWindow, reuseCurrentTab }) {
+function supportsRestore(browser, units, { newWindow, reuseCurrentTab, activateFirst }) {
   const split = units.some(unit => unit.length === 2);
   if (newWindow) return canOpenChromeTabsInNewWindow(browser, { split });
-  if (reuseCurrentTab && typeof browser?.tabs?.update !== 'function') return false;
+  if ((reuseCurrentTab || activateFirst) && typeof browser?.tabs?.update !== 'function') return false;
   return split ? canOpenChromeSplit(browser) : canOpenChromeTabs(browser);
 }
 
@@ -106,12 +106,12 @@ export function canOpenSavedTabGroup(browser, snapshot, options = {}) {
   return isValidSnapshot(snapshot) && supportsRestore(browser, snapshot.units, options);
 }
 
-export async function openSavedTabGroup(browser, snapshot, { newWindow = false, reuseCurrentTab = false } = {}) {
+export async function openSavedTabGroup(browser, snapshot, { newWindow = false, reuseCurrentTab = false, activateFirst = false } = {}) {
   if (!isValidSnapshot(snapshot)) {
     throw new Error('Saved group is invalid.');
   }
   const { units } = snapshot;
-  if (!supportsRestore(browser, units, { newWindow, reuseCurrentTab })) {
+  if (!supportsRestore(browser, units, { newWindow, reuseCurrentTab, activateFirst })) {
     throw new Error('Cannot restore saved group in this browser.');
   }
 
@@ -119,6 +119,7 @@ export async function openSavedTabGroup(browser, snapshot, { newWindow = false, 
   await openChromeTabs(browser, units.map(unit => unit.map(tab => tab.url)), {
     grouped: false,
     newWindow,
-    reuseCurrentTab
+    reuseCurrentTab,
+    activateFirst
   });
 }
