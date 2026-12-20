@@ -14,6 +14,7 @@ import { StagedGroup } from '../stagedGroup';
 import { BookmarkForm } from '../bookmarkForm';
 import { createTabGroupEditor } from '../savedTabGroup/compose';
 import { renderFavicons } from './favicon.mjs';
+import { savedGroupClickOptions } from './savedGroupClick.mjs';
 import { canOpenSavedTabGroup, openSavedTabGroup } from '../savedTabGroup/model.mjs';
 import { bindBookmarkContextMenu } from '../groupArea/contextMenu.mjs';
 
@@ -67,7 +68,7 @@ const BookmarkTile = function({
 
   const savedGroupOpenOptions = options => ({
     ...options,
-    reuseCurrentTab: !options?.newWindow && !state.get.current().bookmark.newTab
+    reuseCurrentTab: options?.reuseCurrentTab ?? (!options?.newWindow && !state.get.current().bookmark.newTab)
   });
 
   let opening = false;
@@ -89,10 +90,16 @@ const BookmarkTile = function({
   };
 
   if (!preview && bookmarkData.link.savedTabGroup) {
-    this.element.content.link.addEventListener('click', event => {
+    const platform = navigator.userAgentData?.platform || navigator.platform;
+    const isMac = /^Mac/i.test(platform);
+    const handleGroupClick = event => {
+      const options = savedGroupClickOptions(event, isMac);
+      if (!options) return;
       event.preventDefault();
-      openGroup();
-    });
+      openGroup(options);
+    };
+    this.element.content.link.addEventListener('click', handleGroupClick);
+    this.element.content.link.addEventListener('auxclick', handleGroupClick);
   }
 
   const editBookmark = () => {

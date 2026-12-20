@@ -130,3 +130,30 @@ test('only the reuse path requires the tab update API', async () => {
   await assert.rejects(openSavedTabGroup(browser, saved, reuse), /Cannot restore saved group/);
   assert.deepEqual(calls, []);
 });
+
+test('foreground restore activates only the first new tab after the split', async () => {
+  const { browser, calls } = mockBrowser();
+  const saved = composeTabGroup('Saved', [[first, second], [third]]);
+  await openSavedTabGroup(browser, saved, { activateFirst: true });
+  assert.deepEqual(calls, [
+    create(first), create(second, 4), create(third, 5),
+    ['split', [20, 21]], ['update', 20, { active: true }]
+  ]);
+});
+
+test('foreground restore requires update support and cleans up on activation failure', async () => {
+  const saved = composeTabGroup('Saved', [[first, second]]);
+  const options = { activateFirst: true };
+  const unsupported = mockBrowser();
+  delete unsupported.browser.tabs.update;
+  assert.equal(canOpenSavedTabGroup(unsupported.browser, saved, options), false);
+  await assert.rejects(openSavedTabGroup(unsupported.browser, saved, options), /Cannot restore/);
+  assert.deepEqual(unsupported.calls, []);
+
+  const { browser, calls } = mockBrowser({ failUpdate: true });
+  await assert.rejects(openSavedTabGroup(browser, saved, options), /update failed/);
+  assert.deepEqual(calls, [
+    create(first), create(second, 4), ['split', [20, 21]],
+    ['update', 20, { active: true }], ['remove', 20], ['remove', 21]
+  ]);
+});

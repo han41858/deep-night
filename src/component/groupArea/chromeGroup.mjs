@@ -61,7 +61,7 @@ export async function openChromeSplit(browser, group, { grouped = false } = {}) 
   return openChromeTabs(browser, units, { grouped, title: group.name.text });
 }
 
-export async function openChromeTabs(browser, units, { grouped, title, newWindow = false, reuseCurrentTab = false }) {
+export async function openChromeTabs(browser, units, { grouped, title, newWindow = false, reuseCurrentTab = false, activateFirst = false }) {
   const { tabs, tabGroups, windows } = browser;
   let windowId;
   let reusedTabId;
@@ -116,6 +116,7 @@ export async function openChromeTabs(browser, units, { grouped, title, newWindow
     for (const pairIds of splits) await tabs.createSplit(pairIds);
     // Keep the current page intact until the rest of the layout is ready.
     if (reusedTabId !== undefined) await tabs.update(reusedTabId, { url: units[0][0] });
+    else if (activateFirst && !newWindow) await tabs.update(tabIds[0], { active: true });
   } catch (error) {
     if (newWindow) {
       if (Number.isInteger(windowId) && windowId >= 0) {
