@@ -22,12 +22,13 @@
 | 종류 | 값 | 정의하는 곳 | 참조하는 곳 | 확인 |
 | --- | --- | --- | --- | --- |
 | `workflow-name` | `Cloud Sync 검증` | `.github/workflows/cloud-sync-checks.yml` | `.github/workflows/ai-reconcile.yml`, `docs/ai-development.md` | 코드, API |
-| `workflow-name` | `AI 자동 개발` | `.github/workflows/ai-development.yml` | `AGENTS.md`, `docs/ai-development.md` | 코드, API |
+| `workflow-name` | `AI 자동 개발` | `.github/workflows/ai-development.yml` | `.github/workflows/ai-reconcile.yml`, `AGENTS.md`, `docs/ai-development.md` | 코드, API |
 | `workflow-name` | `AI 후속 작업 대조` | `.github/workflows/ai-reconcile.yml` | `docs/ai-development.md` | 코드, API |
 | `workflow-name` | `개발 설치 ZIP` | `.github/workflows/dev-build.yml` | `docs/release.md` | 코드, API |
 | `workflow-name` | `Chrome 웹스토어 게시 완료 기록` | `.github/workflows/record-store-publication.yml` | `docs/release.md` | 코드, API |
 | `workflow-name` | `릴리스 후보 검증` | `.github/workflows/release-candidate.yml` | `docs/ai-development.md` | 코드 |
 | `workflow-run-target` | `Cloud Sync 검증` | `.github/workflows/cloud-sync-checks.yml` | `.github/workflows/ai-reconcile.yml` | 코드 |
+| `workflow-run-target` | `AI 자동 개발` | `.github/workflows/ai-development.yml` | `.github/workflows/ai-reconcile.yml` | 코드 |
 
 ## 필수 검사 이름
 
