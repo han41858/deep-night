@@ -1,6 +1,6 @@
 # AGENTS.md
 
-deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome 새 탭 프로젝트입니다. 공통 작업 기준은 [ai-native](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/AGENTS.md)를 따르며, 아래 공통 지침 블록에 같은 커밋의 내용을 옮겨 둡니다. 이 문서의 프로젝트 기준과 명시적인 사용자 요청을 우선합니다.
+deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome 새 탭 프로젝트입니다. 공통 작업 기준은 [ai-native](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/AGENTS.md)를 따르며, 아래 공통 지침 블록에 같은 커밋의 내용을 옮겨 둡니다. 이 문서의 프로젝트 기준과 명시적인 사용자 요청을 우선합니다.
 
 ## 프로젝트 전용 지침
 
@@ -26,7 +26,7 @@ deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome �
 
 ## deepNight AI 개발 자동화
 
-- 공통 기준은 [ai-native 자동화 지침](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ai-automation-checklist.md)를 참고합니다. 이 저장소에서는 기존 PR에서 개발자와 독립 리뷰어가 교차 검토하고 GitHub Actions로 검증합니다.
+- 공통 기준은 [ai-native 자동화 지침](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ai-automation-checklist.md)를 참고합니다. 이 저장소에서는 기존 PR에서 개발자와 독립 리뷰어가 교차 검토하고 GitHub Actions로 검증합니다.
 - 리뷰는 대상 HEAD, 근거와 위치, 사용자 영향을 기록합니다. 완료 조건 위반, 재현된 회귀, 보안이나 데이터 유실 위험은 머지를 막는 지적으로 다룹니다. 개발자는 같은 PR에서 보완하고 재현 가능한 결함에는 회귀 테스트를 붙입니다.
 - 보완한 HEAD에서 린트·테스트·빌드와 독립 리뷰 결과를 다시 확인합니다. 이전 HEAD의 리뷰나 CI 성공은 현재 HEAD의 결과로 처리하지 않습니다. 확인하지 못한 항목은 PR에 남깁니다.
 - 같은 차단 지적이 반복되면 근거와 남은 판단을 사용자에게 전달합니다. 시범 자동개발은 개발과 독립 리뷰에 각각 제한된 탐색 예산을 사용합니다. 원문 교체 검증에 실패하면 같은 기준에서 전체 수정안을 한 번 교정할 수 있습니다.
@@ -40,7 +40,7 @@ deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome �
 - 업스트림 반영 PR의 머지 방식: 독자 기능과 일반 단기 작업 PR은 공통 지침대로 squash merge를 사용합니다. 원작 변경을 가져오는 PR은 원작 커밋 이력을 보존해야 하므로 위 호환성 지침에 따라 머지 커밋을 사용합니다.
 - 공통 지침 블록의 링크: ai-native 저장소 기준의 상대 경로를 이 저장소에서 열 수 있도록 기준 커밋의 고정 주소로 바꿨습니다. 그 밖의 문장은 원문과 같습니다.
 
-<!-- ai-native:begin bcb3ebc6a85bf89d3711658ea6ac612229f13725 -->
+<!-- ai-native:begin af70553d4e065e8401fc8749cf58259eed73bc88 -->
 
 ## 작업 원칙
 
@@ -66,15 +66,15 @@ deepNight는 zombieFox와 기여자의 nightTab을 계승하는 독립 Chrome �
 
 | 작업 | 참조 |
 | --- | --- |
-| 자동 개발 Issue 작성 | [범위·분할·선행 관계](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ai-automation-issues.md) |
-| 자동화 도입·수정·검토 | [공통 지침](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ai-automation-checklist.md)의 관련 절 |
-| 장애 수정 | [담당 저장소 판단](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ai-automation.md#11-지침-갱신-및-프로젝트-적용), [회귀 검증](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ai-automation-regression.md) |
-| 상태 기록·조회 | [공통 필드](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ai-automation-state.md) |
-| 모델 사용량·비용 | [집계 기준](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ai-automation-usage.md) |
+| 자동 개발 Issue 작성 | [범위·분할·선행 관계](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ai-automation-issues.md) |
+| 자동화 도입·수정·검토 | [공통 지침](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ai-automation.md)과 [체크리스트](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ai-automation-checklist.md)의 관련 절 |
+| 장애 수정 | [담당 저장소 판단](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ai-automation.md#11-지침-갱신-및-프로젝트-적용), [회귀 검증](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ai-automation-regression.md) |
+| 상태 기록·조회 | [공통 필드](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ai-automation-state.md) |
+| 모델 사용량·비용 | [집계 기준](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ai-automation-usage.md) |
 
 ## CI와 Release
 
-- CI 워크플로, GitHub Release, Tag, Deployment를 추가하거나 바꿀 때는 [CI·Release 기준](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ci-release.md)을 확인합니다.
+- CI 워크플로, GitHub Release, Tag, Deployment를 추가하거나 바꿀 때는 [CI·Release 기준](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ci-release.md)을 확인합니다.
 - 러너에서 실행되는 모든 Job에 `timeout-minutes`를 명시합니다. 재사용 워크플로를 호출하는 Job에는 지정할 수 없으므로 호출되는 워크플로의 Job에 둡니다.
 
 ## 검증과 보고
@@ -114,9 +114,9 @@ PR 리뷰는 **종합 판정** 하나와 근거로 시작합니다. 근거가 �
 - 🟡 **개선 권고** — 후속 작업에서 개선할 수 있습니다.
 - 🔵 **선택적 제안** — 필요성과 비용을 고려해 결정합니다.
 
-자동 리뷰는 [자동화 지침 §6](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ai-automation.md#6-pr-교차-리뷰-및-ci)의 차단 기준과 엔진의 응답 형식을 따릅니다. 운영 차단이 남으면 자동 머지를 승인하지 않고 머지 전 수정이나 사람 확인을 요청합니다.
+자동 리뷰는 [자동화 지침 §6](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ai-automation.md#6-pr-교차-리뷰-및-ci)의 차단 기준과 엔진의 응답 형식을 따릅니다. 운영 차단이 남으면 자동 머지를 승인하지 않고 머지 전 수정이나 사람 확인을 요청합니다.
 
-자동 리뷰가 ⚪ 판단 보류인 경우에는 [사람 확인 세부 사유](https://github.com/han41858/ai-native/blob/bcb3ebc6a85bf89d3711658ea6ac612229f13725/docs/ai-automation-state.md#사람-확인-세부-사유)에 따라 고정 문구와 지적 등급을 표시하고, 공개 가능한 위치만 검증해 안내합니다. 담당자는 해당 HEAD를 다시 검토합니다.
+자동 리뷰가 ⚪ 판단 보류인 경우에는 [사람 확인 세부 사유](https://github.com/han41858/ai-native/blob/af70553d4e065e8401fc8749cf58259eed73bc88/docs/ai-automation-state.md#사람-확인-세부-사유)에 따라 고정 문구와 지적 등급을 표시하고, 공개 가능한 위치만 검증해 안내합니다. 담당자는 해당 HEAD를 다시 검토합니다.
 
 **검증 범위와 한계**는 중요도와 별도로 적습니다. PR 검증과 모의시험에서 🟢 **검증 통과**(기대 결과 확인), 🟡 **부분 검증**(일부 조건만 확인), 🔴 **검증 실패**(문제 확인), ⚪ **미확인**(접근 제한·근거 부족)을 표시합니다. 미확인을 실패로 단정하거나 정적 검토만으로 실제 동작을 검증했다고 보고하지 않습니다.
 
@@ -143,7 +143,7 @@ PR 리뷰는 **종합 판정** 하나와 근거로 시작합니다. 근거가 �
 - 머지·배포는 해당 작업을 명시적으로 승인받아야 합니다. 수정·검토 요청, CI 통과, 다른 PR의 승인은 해당하지 않습니다. 강제 푸시·이력 재작성·브랜치 삭제는 사전 확인합니다.
 - 단기 브랜치는 squash merge로 최종 변경을 본문에 요약합니다. 여러 장기 브랜치 사이에서는 merge commit으로 이력을 보존합니다.
 - CI·배포는 결과 확인까지 요청받은 경우에만 완료를 기다립니다. 그 외에는 반복 조회 없이 요청 결과와 링크를 보고합니다.
-- 프로젝트 별도 형식이 없으면 커밋 첫 줄·squash 제목·PR 제목은 `GitMoji 영역: 내용 요약` 형식으로 실제 이모지를 써서 `✨ 로그인: 소셜 로그인 기능 추가`처럼 작성합니다.
+- 프로젝트 별도 형식이 없으면 새 Issue 제목·PR 제목·커밋 첫 줄·squash 제목은 `GitMoji 영역: 내용 요약` 형식으로 실제 이모지를 써서 `✨ 로그인: 소셜 로그인 기능 추가`처럼 작성합니다.
 - PR은 템플릿을 따르고 없으면 배경·변경·검증·미확인 사항을 적습니다. [리뷰 결과](#리뷰와-검증-결과-표시)는 발견 사항이 없어도 PR 댓글로 남기고 요약과 링크를 보고합니다.
 - AI가 작성한 커밋에는 아래 `Co-authored-by`를 중복 없이 추가하며, 모델명·버전은 적지 않습니다. 목록에 없는 도구는 생략합니다.
 
