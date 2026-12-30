@@ -37,7 +37,7 @@ class WorkflowPolicyTests(unittest.TestCase):
                 limit = re.search(r"^    timeout-minutes: ([1-9][0-9]*)$", block, re.M)
                 self.assertIsNotNone(limit, f"{workflow.name}: {job}")
                 pinned_engine = (workflow.name == "ai-development.yml"
-                                 and job in {"develop", "complete"}
+                                 and job in {"develop", "complete", "followup"}
                                  and re.search(r"uses: han41858/ai-dev-workflows@[a-f0-9]{64}\b", block))
                 maximum = 90 if pinned_engine else 60
                 self.assertLessEqual(int(limit[1]), maximum, f"{workflow.name}: {job}")
