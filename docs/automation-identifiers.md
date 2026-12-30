@@ -73,7 +73,7 @@ GitHub 저장소 설정에 같은 이름으로 있어야 합니다. 의미와 �
 | 종류 | 값 | 정의하는 곳 | 참조하는 곳 | 확인 |
 | --- | --- | --- | --- | --- |
 | `label` | `ai:develop` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드, API |
-| `label` | `ai:develop:claude` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드, API |
+| `label` | `ai:develop:claude` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `docs/ai-development.md` | 코드, API |
 | `label` | `ai:sequential` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `docs/ai-development.md` | 코드, API |
 | `label` | `ai:stop` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `.github/workflows/ai-reconcile.yml`, `docs/ai-development.md` | 코드, API |
 | `label` | `ai:manual-merge` | GitHub 저장소 라벨 | `.github/scripts/ai-development.py`, `.github/workflows/ai-development.yml`, `docs/ai-development.md` | 코드, API |

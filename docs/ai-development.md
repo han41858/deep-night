@@ -1,21 +1,22 @@
 # deepNight AI 자동 개발
 
-현재 실행기는 [공통 엔진 v2](https://github.com/han41858/ai-dev-workflows/tree/9397517118c2a782c440b1800d04b3b60359573f9a2b9f4b4ec23c6b4ba069a5)입니다. 기본 브랜치 `dev`의 `.github/ai-development.json`이 검증 이미지, 편집 경로, CI 및 ZIP을 지정합니다. `ai-development` 환경에는 `AI_GITHUB_TOKEN`과 `AI_STATE_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_CODEX_MODEL`, `AI_CLAUDE_MODEL`을 설정합니다.
+현재 호출부는 [공통 엔진 v3.0.0](https://github.com/han41858/ai-dev-workflows/releases/tag/v3.0.0)을 사용합니다. 기본 브랜치는 `dev`이며, 검증 이미지, 편집 허용·보호 경로, CI, ZIP과 운영 한도는 `.github/ai-development.json`에서 관리합니다.
 
-`ai:develop`은 Codex 개발과 Claude 리뷰, `ai:develop:claude`는 Claude 개발과 Codex 리뷰를 승인합니다. 둘 다 있으면 Codex가 개발합니다. `ai:stop`은 작업을 중단합니다. `ai:sequential`은 하위 이슈 순서를 확인하며 각 하위 이슈는 별도 개발 승인이 필요합니다.
+- 신규 개발 승인에는 `ai:develop`을 사용합니다. 모델 프로필을 생략하면 신규 승인은 `adaptive`로 기록되고 OpenAI 키를 사용합니다. 기존 기록 조회와 복귀에 필요한 `AI_STATE_KEY`, 두 공급자의 기존 키와 모델 변수, 게시·머지용 `AI_GITHUB_TOKEN`은 보존합니다. `ai:develop:claude`는 아래 과거 운영 기록에만 해당합니다.
+- 개발·독립 리뷰, 기준 확인·머지, 머지 결과 대조·기준 갱신을 순서대로 실행합니다. `preview`는 현재 HEAD의 설치 ZIP 확인을, `ai:manual-merge`는 수동 머지를 기다립니다. `ai:stop`은 중단에 사용하고, 순차 작업은 `ai:sequential`과 각 하위 이슈의 승인을 따릅니다.
+- **AI 후속 작업 대조**는 이슈 변경과 `ai:stop` 제거, 보호된 `dev` 갱신, 개발·필수 CI 완료, 저장소 신호 및 수동 실행을 처리합니다. 서명된 상태, 필수 CI, Ruleset과 유지보수자의 승인 조건을 확인합니다. 운영 사용법과 재개 입력은 [v3 운영 지침](https://github.com/han41858/ai-dev-workflows/blob/v3.0.0/docs/operations.md)과 [문제 해결](https://github.com/han41858/ai-dev-workflows/blob/v3.0.0/docs/troubleshooting.md)을 따릅니다.
+- 독립 리뷰는 `test/cloudSyncStorageBench.mjs`를 읽을 수 있습니다. 편집 보호, 동기화 검증과 확장 빌드, `dev` 검증과 `main` 배포 분리는 유지합니다.
 
-**AI 자동 개발**은 검증된 PR을 게시하고 최신 HEAD의 CI와 승인 상태를 확인합니다. 이슈의 `preview`는 현재 HEAD의 설치 ZIP을 사람이 확인할 때까지 머지를 막습니다. `ai:manual-merge`를 유지하면 프리뷰를 확인한 뒤에도 수동 머지를 기다립니다. **AI 후속 작업 대조**는 서명된 상태를 기준으로 재개와 종료를 처리합니다. 같은 저장소의 AI PR에서 필수 CI 실행이 종료되면 해당 작업을 다시 대조합니다. 사람이 확인해야 할 상태는 이슈의 상태 댓글과 실행 요약에서 확인합니다.
+### 적용과 복귀
 
-독립 리뷰는 `test/cloudSyncStorageBench.mjs`를 읽어 측정표 검사 동작을 확인할 수 있습니다. 정책의 편집 보호는 계속 적용합니다.
-
-[전환과 복구](ai-v2-cutover.md)를 참고하세요.
+반영 직전에 진행 중인 동작, 대기열, 열린 AI PR과 미게시 체크포인트를 확인합니다. 구형 승인 작업이 남아 있으면 기존 호출부에서 먼저 마무리합니다. 복귀가 필요하면 진행 중인 인계를 먼저 정리하고 전환 PR의 세 호출부와 엔진 SHA를 함께 복원합니다. 설정까지 함께 바꾼 후속 작업이 있다면 같은 시점으로 복원하고 해당 버전의 호환성 검사를 실행합니다. 환경의 기존 키와 모델 변수, 서명 기록은 유지합니다. [공통 엔진 전환·복귀 지침](https://github.com/han41858/ai-dev-workflows/blob/v3.0.0/docs/updates.md)
 
 # 이전 Python 실행기 운영 기록
 
 아래 절은 복구와 이력 조회를 위한 이전 실행기 문서입니다.
 
 
-[ai-native 지침](https://github.com/han41858/ai-native/blob/7f5fe53648a897ba7207975532bf85383467ff00/docs/ai-automation.md)을 공통 기준으로 참고합니다. deepNight에서는 승인된 Issue를 구현하고 격리 검증과 독립 리뷰를 마친 뒤 일반 PR을 엽니다. 작업 기준과 PR 대상은 저장소의 기본 브랜치입니다. 릴리스 흐름 전환 후에는 `dev`를 사용합니다. GitHub 저장소 ID로 실행 대상을 확인하고 API와 PR 게시에는 실행 시점의 저장소 이름을 사용합니다. 수동 머지는 사용자가 명시적으로 요청할 때 진행합니다. 개발 라벨은 검증된 PR의 `dev` 자동 머지와 이슈 완료까지 승인합니다. 배포에는 기존 승인 절차가 적용됩니다. 상위 Issue의 자동 종료는 아래의 하위 Issue 완료 조건을 따릅니다.
+[ai-native 지침](https://github.com/han41858/ai-native/blob/ec1fedf3ca9a09a5a31a56974bda0da777a1498b/docs/ai-automation.md)을 공통 기준으로 참고합니다. deepNight에서는 승인된 Issue를 구현하고 격리 검증과 독립 리뷰를 마친 뒤 일반 PR을 엽니다. 작업 기준과 PR 대상은 저장소의 기본 브랜치입니다. 릴리스 흐름 전환 후에는 `dev`를 사용합니다. GitHub 저장소 ID로 실행 대상을 확인하고 API와 PR 게시에는 실행 시점의 저장소 이름을 사용합니다. 수동 머지는 사용자가 명시적으로 요청할 때 진행합니다. 개발 라벨은 검증된 PR의 `dev` 자동 머지와 이슈 완료까지 승인합니다. 배포에는 기존 승인 절차가 적용됩니다. 상위 Issue의 자동 종료는 아래의 하위 Issue 완료 조건을 따릅니다.
 
 
 ## 공통 엔진 적용 범위
@@ -50,7 +51,7 @@ AI new paths: `src/component/data/backup.mjs,test/backup.test.mjs`
 AI context: `src/component/data/index.js:75-105`
 ```
 
-자동 개발 이슈의 완료 조건은 관찰 가능한 결과와 검증 방법으로 작성합니다. 기존 동작과 겹치는 변경은 새 규칙의 적용 대상과 유지할 진입점·모드를 각각 적습니다. 선행 변경이 필요하면 선행 이슈나 PR을 연결하고, 독립적으로 검증할 수 있는 하위 작업으로 나눴다면 상위 이슈에 전체 사용자 흐름의 완료 조건을 둡니다. [ai-native 이슈 작성 기준](https://github.com/han41858/ai-native/blob/7f5fe53648a897ba7207975532bf85383467ff00/docs/ai-automation-issues.md)
+자동 개발 이슈의 완료 조건은 관찰 가능한 결과와 검증 방법으로 작성합니다. 기존 동작과 겹치는 변경은 새 규칙의 적용 대상과 유지할 진입점·모드를 각각 적습니다. 선행 변경이 필요하면 선행 이슈나 PR을 연결하고, 독립적으로 검증할 수 있는 하위 작업으로 나눴다면 상위 이슈에 전체 사용자 흐름의 완료 조건을 둡니다. [ai-native 이슈 작성 기준](https://github.com/han41858/ai-native/blob/ec1fedf3ca9a09a5a31a56974bda0da777a1498b/docs/ai-automation-issues.md)
 
 개발 승인 전에 완료 조건마다 확인할 동작과 검증 방법을 짝짓습니다. 여러 진입점에 걸친 수정이면 호출부와 관련 테스트의 위치를 이슈에 적고, 모델이 첫 호출부터 읽어야 할 범위는 `AI context`로 지정합니다. 문맥 부족이나 출력 상한으로 중단되면 같은 입력을 반복 실행하기 전에 범위를 보완하거나 별도로 검증할 수 있는 하위 이슈로 나눕니다.
 
@@ -109,7 +110,7 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 
 ### 상태 기록 공통 필드
 
-마커의 기존 최상위 필드는 그대로 두고 누적 한도 집계에서 도입 이후 기록을 구분하는 `budgetVersion`(현재 `1`)을 더하며, [상태 기록 공통 필드](https://github.com/han41858/ai-native/blob/7f5fe53648a897ba7207975532bf85383467ff00/docs/ai-automation-state.md) 규격의 `common` 객체를 함께 기록합니다. `common`에는 `version`(현재 `1`), `issue`, `status`, `runId`, `attempt`, `updatedAt`(UTC, `YYYY-MM-DDTHH:MM:SSZ`)을 항상 넣습니다. 머지 완료 단계는 기존 최상위 필드로 게시 기록을 확인하므로 `common`이 없는 이전 마커와 새 마커를 모두 읽습니다.
+마커의 기존 최상위 필드는 그대로 두고 누적 한도 집계에서 도입 이후 기록을 구분하는 `budgetVersion`(현재 `1`)을 더하며, [상태 기록 공통 필드](https://github.com/han41858/ai-native/blob/ec1fedf3ca9a09a5a31a56974bda0da777a1498b/docs/ai-automation-state.md) 규격의 `common` 객체를 함께 기록합니다. `common`에는 `version`(현재 `1`), `issue`, `status`, `runId`, `attempt`, `updatedAt`(UTC, `YYYY-MM-DDTHH:MM:SSZ`)을 항상 넣습니다. 머지 완료 단계는 기존 최상위 필드로 게시 기록을 확인하므로 `common`이 없는 이전 마커와 새 마커를 모두 읽습니다.
 
 프로젝트 상태(최상위 `status`)는 다음과 같이 권장 상태(`common.status`)와 단계(`common.phase`)에 대응합니다.
 
@@ -168,7 +169,7 @@ Actions 오류 주석, Job Summary와 이슈의 상태 댓글에는 다음 코�
 
 개발과 독립 리뷰는 기본 세 번까지 호출합니다. 개발 단계에서 명시적으로 지정한 줄 범위를 먼저 읽고, 남은 예산으로 검색 결과의 줄 번호와 함께 주변 소스 구간을 최대 세 개 제공합니다. 나머지 일치의 소스가 필요하면 줄 범위를 지정해 읽습니다. 마지막 호출에서 구체적인 추가 조회를 요청하고 새 소스가 확인된 경우에만 최종 제출을 한 번 더 요청합니다. 개발 응답의 JSON 형식이 잘못된 경우에는 같은 근거로 형식을 한 번만 교정합니다. 출력 한도 초과 시에는 호출을 반복하지 않으며, 독립적으로 검증할 수 있는 하위 이슈로 범위를 나눈 뒤 실행하도록 안내합니다. 사람 확인 요청은 그대로 처리합니다. 원문 검증에 실패한 개발 결과는 이전 수정안 전체, 파일별 줄 수, 기존 조회 결과와 오류를 제공해 추가 탐색 없이 한 번 교정합니다. 리뷰는 48,000바이트 이내의 diff와 선택 조회한 후보·기준 테스트를 사용합니다. 모델 HTTP 요청의 소켓 타임아웃은 150초이며, Actions 단계 상한은 개발 20분과 리뷰 8분입니다. Claude는 Messages API의 역할별 JSON 출력 스키마를 사용합니다. Claude 리뷰의 출력 상한은 추론 토큰을 포함해 8,192토큰입니다. 응답 중단, 출력 한도 초과, JSON 오류, 조회 횟수 초과를 별도 코드로 표시합니다. Actions에는 정해진 종료 유형과 텍스트 블록 수만 표시하고 응답 원문은 공개하지 않습니다. 개발 모델은 승인 파일로 안전하게 구현할 수 없을 때만 `needs_human`과 정해진 사유 코드(`outside_approved_paths`, `protected_change`, `conflicting_requirements`, `insufficient_context`, `unsafe_change`)를 반환합니다. Issue의 수동·브라우저 확인은 PR 이후 사람이 수행하므로 이 사유에 해당하지 않습니다. 완료하지 못한 개발 결과는 허용된 상태와 사유 코드, 고정 설명만 로그와 Job Summary에 기록하며 모델이 작성한 문장은 게시하지 않습니다. 첫 독립 리뷰가 요구사항·회귀·검증 근거에 대해서만 변경을 요청하면, 같은 실행에서 개발 모델이 이미 변경한 후보 파일을 한 번 보완합니다. 이전 검증 증빙은 폐기하고, 보완된 후보로 격리 검증과 독립 리뷰를 다시 수행합니다. 보안·데이터 손실·테스트 약화 지적, 사람 확인 요청, 재리뷰 차단은 유지보수자에게 넘깁니다. 리뷰 사유 원문은 해당 실행의 내부 교정에만 사용합니다. 독립 리뷰 후 PR을 게시하고 별도 완료 워크플로가 CI와 기존 개발 승인을 다시 확인합니다. 제출 후 자동 보완과 기준 변경 후 재리뷰는 운영 범위에서 제외합니다. 기준이 바뀌면 완료 워크플로가 `dev`를 작업 브랜치에 반영하고, 새 HEAD의 독립 리뷰 기록이 생길 때까지 머지를 보류합니다. 수정안은 네트워크와 자격 증명이 없는 컨테이너에서 린트, 테스트, 저장 용량 측정표 및 빌드를 검증합니다. 테스트 변경 시 기준 테스트도 따로 실행합니다. 격리 검사 실패 시 검사명과 종료 코드, 출력에서 확인한 고정 진단만 기존 Actions 로그에 표시합니다. 독립 리뷰에서 통과한 동일한 후보만 `ai/issue-<번호>` 브랜치에 게시합니다.
 
-모델 사용량의 공통 집계 및 캐싱 적용 판단은 [ai-native 모델 사용량 집계 기준](https://github.com/han41858/ai-native/blob/7f5fe53648a897ba7207975532bf85383467ff00/docs/ai-automation-usage.md)을 참고하며, 구현·실측 보완은 #146에서 진행합니다.
+모델 사용량의 공통 집계 및 캐싱 적용 판단은 [ai-native 모델 사용량 집계 기준](https://github.com/han41858/ai-native/blob/ec1fedf3ca9a09a5a31a56974bda0da777a1498b/docs/ai-automation-usage.md)을 참고하며, 구현·실측 보완은 #146에서 진행합니다.
 
 모델 호출 회차, 출력 한도, 응답 시간, 사용량과 종료 상태는 Actions 로그와 Job Summary에 기록합니다. 사용량은 제공자가 응답에 담은 토큰 수만 기록합니다. Claude는 `input_tokens`, `output_tokens`와 캐시 쓰기·읽기(`cache_creation_input_tokens`, `cache_read_input_tokens`)를, Codex는 `input_tokens`, `output_tokens`, `total_tokens`와 `input_tokens_details` 안의 캐시 읽기·쓰기(`cached_tokens`, `cache_write_tokens`)를 기록합니다. Codex 응답에 캐시 값이 없으면 0으로 채우지 않고 `미확인`으로 표시합니다. 제공된 `output_tokens_details.reasoning_tokens`를 별도로 기록하며 출력 토큰에 중복 합산하지 않습니다. 응답 모델이 없으면 요청 모델임을 명시합니다. 탐색·최종 제출·형식 교정 요청 유형을 호출 직전에 표시합니다. 호출 실패 시 HTTP 상태, 연결 실패, 타임아웃, 응답 JSON 오류를 구분합니다. 개발을 시작하기 전에 두 제공자의 모델 변수와 API 키가 비어 있는지 확인합니다. 제공자 API 실패 시 Actions 오류 주석에 담당 모델 역할, HTTP 상태와 허용된 오류 분류만 남깁니다. 일시적 HTTP 오류(429 또는 일부 5xx)는 호출당 한 번 재시도하며, 숫자로 전달된 Retry-After는 20초 이내일 때 따릅니다. 할당량·결제 오류는 자동 재시도 대상에서 제외합니다. 소켓 타임아웃과 연결 실패는 수동 재실행이 가능한 상태로 표시합니다. Retry-After가 20초를 넘거나 숫자 초 형식이 아니면 자동 재시도를 생략하고 이유를 로그에 남깁니다. 독립 리뷰 API가 실패하면 후보를 게시하지 않습니다. 실패한 단계, 사유 코드와 재실행 판단은 Actions 오류 주석에도 남깁니다. 프롬프트, 응답 원문, 인증 헤더는 기록하지 않습니다. 모델 로그, Job Summary, 순차 개발 댓글의 갱신 시각과 자동 생성 PR의 게시 시각은 KST로 표시합니다.
 
