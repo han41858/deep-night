@@ -1,5 +1,6 @@
+import { displayRefresh } from '../header/refresh.mjs';
 import { state } from '../state';
-import { isDateSeparator, localeDateParts } from './locale.mjs';
+import { isDateSeparator, localeDateParts, showTime } from './locale.mjs';
 
 import { node } from '../../utility/node';
 import { ordinalWord } from '../../utility/ordinalWord';
@@ -143,7 +144,7 @@ export const Date = function (live = true) {
 
   let localeLine;
 
-  this.update = () => {
+  const render = () => {
     this.now = moment();
     const { date: settings, clock } = state.get.current().header;
 
@@ -175,9 +176,16 @@ export const Date = function (live = true) {
     renderParts(element, parts);
   };
 
+  const refresh = displayRefresh(render, () => {
+    const { date, clock } = state.get.current().header;
+    if (date.localization.mode !== 'locale' || !showTime(clock)) return 'day';
+    if (clock.second.show) return 'second';
+    if (['short', 'medium', 'long'].includes(date.localization.style)) return 'minute';
+    return clock.minute.show ? 'minute' : 'hour';
+  }, live);
+  this.update = refresh.refresh;
+  this.dispose = refresh.dispose;
   this.update();
-  const timer = live ? window.setInterval(this.update, 1000) : null;
-  this.dispose = () => window.clearInterval(timer);
   this.date = () => element;
 
 };

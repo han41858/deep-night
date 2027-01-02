@@ -1,3 +1,4 @@
+import { displayRefresh } from '../header/refresh.mjs';
 import { state } from '../state';
 
 import { node } from '../../utility/node';
@@ -136,7 +137,7 @@ export const Clock = function (live = true) {
 
   };
 
-  this.update = () => {
+  const render = () => {
     this.now = moment();
     const settings = state.get.current().header.clock;
     const separator = isValidString(settings.separator.text) ? trimString(settings.separator.text) : ':';
@@ -153,9 +154,14 @@ export const Clock = function (live = true) {
     renderParts(element, parts);
   };
 
+  const refresh = displayRefresh(render, () => {
+    const { clock } = state.get.current().header;
+    if (clock.second.show) return 'second';
+    return clock.minute.show ? 'minute' : 'hour';
+  }, live);
+  this.update = refresh.refresh;
+  this.dispose = refresh.dispose;
   this.update();
-  const timer = live ? window.setInterval(this.update, 1000) : null;
-  this.dispose = () => window.clearInterval(timer);
   this.clock = () => element;
 
 };
