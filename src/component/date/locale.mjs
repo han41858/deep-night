@@ -46,7 +46,7 @@ export function localeDateParts(date, settings, system, clock) {
   }
 
   const locale = resolveDateLocale(settings.localization.locale, system);
-  const key = JSON.stringify([locale, format]);
+  const key = JSON.stringify([locale, format, date.getTimezoneOffset()]);
   if (key !== previousKey) {
     formatter = new Intl.DateTimeFormat(locale, format);
     previousKey = key;
