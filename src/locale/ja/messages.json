@@ -127,14 +127,6 @@
     "message": "アラインメント",
     "description": "Label for the settings menu navigation."
   },
-  "menuNavHeaderSubNavGreeting": {
-    "message": "挨拶",
-    "description": "Label for the settings menu navigation."
-  },
-  "menuNavHeaderSubNavTransitional": {
-    "message": "過渡的な言葉",
-    "description": "Label for the settings menu navigation."
-  },
   "menuNavHeaderSubNavClock": {
     "message": "時計",
     "description": "Label for the settings menu navigation."
@@ -1106,106 +1098,6 @@
   "menuContentHeaderAlignmentHelperPara1": {
     "message": "検索ボックスのサイズが[自動]に設定されていて、使用可能なスペースを埋めるように大きくなると、効果が表示されない場合があります。",
     "description": "Helper text to justify header items."
-  },
-  "menuContentHeaderGreetingShow": {
-    "message": "あいさつを表示",
-    "description": "Checkbox to show header greeting."
-  },
-  "menuContentHeaderGreetingSize": {
-    "message": "サイズ",
-    "description": "Range for header greeting size."
-  },
-  "menuContentHeaderGreetingNewLineLabel": {
-    "message": "改行",
-    "description": "Checkbox to force header greeting onto a new line."
-  },
-  "menuContentHeaderGreetingNewLineDescription": {
-    "message": "新しい行に強制し、他のヘッダー項目から分離します。",
-    "description": "Description for forcing header greeting onto a new line."
-  },
-  "menuContentHeaderGreetingTypeLabel": {
-    "message": "言葉遣い",
-    "description": "Label for header greeting."
-  },
-  "menuContentHeaderGreetingTypeGood": {
-    "message": "\"Good morning...\"",
-    "description": "Radio for \"Good morning\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeHello": {
-    "message": "\"Hello...\"",
-    "description": "Radio for \"Hello\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeHi": {
-    "message": "\"Hi...\"",
-    "description": "Radio for \"Hi\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeNoneLabel": {
-    "message": "なし",
-    "description": "Radio for no header greeting."
-  },
-  "menuContentHeaderGreetingTypeNoneDescription": {
-    "message": "名前だけを表示するのに便利です。",
-    "description": "Description for no header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomLabel": {
-    "message": "カスタム",
-    "description": "Radio for custom header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomDescriptionPara1": {
-    "message": "あなた自身の挨拶を使用してください。",
-    "description": "Description for custom header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomDescriptionPara2": {
-    "message": "空白のままにすると、デフォルトで「Good morning...」になります。",
-    "description": "Description for custom header greeting."
-  },
-  "menuContentHeaderGreetingCustomLabel": {
-    "message": "カスタムグリーティングテキスト",
-    "description": "Label for custom header greeting."
-  },
-  "menuContentHeaderGreetingCustomPlaceholder": {
-    "message": "ハウディ",
-    "description": "Placeholder for custom header greeting."
-  },
-  "menuContentHeaderGreetingNameLabel": {
-    "message": "名前",
-    "description": "Input for header greeting name."
-  },
-  "menuContentHeaderGreetingNamePlaceholder": {
-    "message": "ニックネーム、エイリアス、またはスーパーヒーローの名前",
-    "description": "Placeholder for header greeting name."
-  },
-  "menuContentHeaderTransitionalShowLabel": {
-    "message": "過渡的な言葉を表示する",
-    "description": "Checkbox to show header transitional text."
-  },
-  "menuContentHeaderTransitionalShowHelperPara1": {
-    "message": "日付または時刻が表示されている場合にのみ使用できます。",
-    "description": "Helper text for header transitional text."
-  },
-  "menuContentHeaderTransitionalTypeLabel": {
-    "message": "言葉遣い",
-    "description": "Label for transitional text type."
-  },
-  "menuContentHeaderTransitionalTypeTimeAndDate": {
-    "message": "\"The time and date is\"",
-    "description": "Radio for \"The time and date is\" transitional text."
-  },
-  "menuContentHeaderTransitionalTypeIts": {
-    "message": "\"It's\"",
-    "description": "Radio for \"It's \" transitional text."
-  },
-  "menuContentHeaderTransitionalSize": {
-    "message": "サイズ",
-    "description": "Range for transitional text size."
-  },
-  "menuContentHeaderTransitionalNewLineLabel": {
-    "message": "改行",
-    "description": "Checkbox to force transitional text onto a new line."
-  },
-  "menuContentHeaderTransitionalNewLineDescription": {
-    "message": "新しい行に強制し、他のヘッダー項目から分離します。",
-    "description": "Description for forcing transitional text onto a new line."
   },
   "menuContentHeaderClockHourShow": {
     "message": "時間を表示",

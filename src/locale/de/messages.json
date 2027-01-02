@@ -127,14 +127,6 @@
     "message": "Ausrichtung",
     "description": "Label for the settings menu navigation."
   },
-  "menuNavHeaderSubNavGreeting": {
-    "message": "Gruß",
-    "description": "Label for the settings menu navigation."
-  },
-  "menuNavHeaderSubNavTransitional": {
-    "message": "Übergangswörter",
-    "description": "Label for the settings menu navigation."
-  },
   "menuNavHeaderSubNavClock": {
     "message": "Uhr",
     "description": "Label for the settings menu navigation."
@@ -1106,106 +1098,6 @@
   "menuContentHeaderAlignmentHelperPara1": {
     "message": "Effekte sind möglicherweise nicht sichtbar, wenn die Suchfeldgröße auf Auto eingestellt ist und wächst, um den verfügbaren Platz auszufüllen.",
     "description": "Helper text to justify header items."
-  },
-  "menuContentHeaderGreetingShow": {
-    "message": "Gruß anzeigen",
-    "description": "Checkbox to show header greeting."
-  },
-  "menuContentHeaderGreetingSize": {
-    "message": "Größe",
-    "description": "Range for header greeting size."
-  },
-  "menuContentHeaderGreetingNewLineLabel": {
-    "message": "Neue Zeile",
-    "description": "Checkbox to force header greeting onto a new line."
-  },
-  "menuContentHeaderGreetingNewLineDescription": {
-    "message": "Erzwingen Sie eine neue Zeile und trennen Sie sie von anderen Header-Elementen.",
-    "description": "Description for forcing header greeting onto a new line."
-  },
-  "menuContentHeaderGreetingTypeLabel": {
-    "message": "Wortlaut",
-    "description": "Label for header greeting."
-  },
-  "menuContentHeaderGreetingTypeGood": {
-    "message": "\"Good morning...\"",
-    "description": "Radio for \"Good morning\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeHello": {
-    "message": "\"Hello...\"",
-    "description": "Radio for \"Hello\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeHi": {
-    "message": "\"Hi...\"",
-    "description": "Radio for \"Hi\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeNoneLabel": {
-    "message": "Keiner",
-    "description": "Radio for no header greeting."
-  },
-  "menuContentHeaderGreetingTypeNoneDescription": {
-    "message": "Nützlich, um nur den Namen anzuzeigen.",
-    "description": "Description for no header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomLabel": {
-    "message": "Brauch",
-    "description": "Radio for custom header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomDescriptionPara1": {
-    "message": "Verwenden Sie Ihren eigenen Gruß.",
-    "description": "Description for custom header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomDescriptionPara2": {
-    "message": "Standardmäßig ist \"Good morning...\" leer, wenn es leer gelassen wird.",
-    "description": "Description for custom header greeting."
-  },
-  "menuContentHeaderGreetingCustomLabel": {
-    "message": "Benutzerdefinierter Grußtext",
-    "description": "Label for custom header greeting."
-  },
-  "menuContentHeaderGreetingCustomPlaceholder": {
-    "message": "Hallo",
-    "description": "Placeholder for custom header greeting."
-  },
-  "menuContentHeaderGreetingNameLabel": {
-    "message": "Name",
-    "description": "Input for header greeting name."
-  },
-  "menuContentHeaderGreetingNamePlaceholder": {
-    "message": "Spitzname, Alias oder Superheldenname",
-    "description": "Placeholder for header greeting name."
-  },
-  "menuContentHeaderTransitionalShowLabel": {
-    "message": "Übergangswörter anzeigen",
-    "description": "Checkbox to show header transitional text."
-  },
-  "menuContentHeaderTransitionalShowHelperPara1": {
-    "message": "Nur verfügbar, wenn Datum oder Uhrzeit angezeigt wird.",
-    "description": "Helper text for header transitional text."
-  },
-  "menuContentHeaderTransitionalTypeLabel": {
-    "message": "Wortlaut",
-    "description": "Label for transitional text type."
-  },
-  "menuContentHeaderTransitionalTypeTimeAndDate": {
-    "message": "\"The time and date is\"",
-    "description": "Radio for \"The time and date is\" transitional text."
-  },
-  "menuContentHeaderTransitionalTypeIts": {
-    "message": "\"It's\"",
-    "description": "Radio for \"It's \" transitional text."
-  },
-  "menuContentHeaderTransitionalSize": {
-    "message": "Größe",
-    "description": "Range for transitional text size."
-  },
-  "menuContentHeaderTransitionalNewLineLabel": {
-    "message": "Neue Zeile",
-    "description": "Checkbox to force transitional text onto a new line."
-  },
-  "menuContentHeaderTransitionalNewLineDescription": {
-    "message": "Erzwingen Sie eine neue Zeile und trennen Sie sie von anderen Header-Elementen.",
-    "description": "Description for forcing transitional text onto a new line."
   },
   "menuContentHeaderClockHourShow": {
     "message": "Öffnungszeiten anzeigen",
