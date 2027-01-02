@@ -18,7 +18,7 @@ deepNight is a customizable Chrome new tab extension for organizing shortcuts an
 
 ## Install
 
-Open the [latest GitHub release](https://github.com/han41858/deep-night/releases/latest) for release details and the Chrome Web Store listing. For a development build, download the installation ZIP from a successful [development build](https://github.com/han41858/deep-night/actions/workflows/dev-build.yml), extract it, and select **Load unpacked** in Developer mode at `chrome://extensions`.
+The [latest GitHub release](https://github.com/han41858/deep-night/releases/latest) records the Chrome Web Store publication and links to its verified build. To try a development build, download the installation ZIP from a successful [development build](https://github.com/han41858/deep-night/actions/workflows/dev-build.yml), extract it, and select **Load unpacked** in Developer mode at `chrome://extensions`.
 
 ## Privacy and credits
 
