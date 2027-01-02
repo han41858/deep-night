@@ -1,3 +1,4 @@
+import { setUserText } from '../../utility/setUserText.mjs';
 import { message } from '../message';
 
 import { state } from '../state';
@@ -478,7 +479,7 @@ export const CustomThemeTile = function({
 
     if (isValidString(customThemeData.theme.name)) {
 
-      this.element.name.innerHTML = customThemeData.theme.name;
+      setUserText(this.element.name, customThemeData.theme.name);
 
       this.element.custom.button.appendChild(this.element.name);
 

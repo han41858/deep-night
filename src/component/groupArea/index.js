@@ -1,3 +1,4 @@
+import { setUserText } from '../../utility/setUserText.mjs';
 import { message } from '../message';
 import { canOpenChromeGroup, canOpenChromeSplit, openChromeGroup, openChromeSplit } from './chromeGroup.mjs';
 import { validSplitPairs } from '../group/splitPairs.mjs';
@@ -323,7 +324,7 @@ export const GroupArea = function({
 
   this.assemble = () => {
 
-    this.element.name.text.innerHTML = groupData.group.name.text;
+    setUserText(this.element.name.text, groupData.group.name.text);
 
     this.element.name.name.appendChild(this.element.name.text);
 
