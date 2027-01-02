@@ -7,20 +7,21 @@
 
 <h1 align="center">deepNight</h1>
 
-<p align="center"><em>A new tab after dark.</em></p>
+deepNight is a customizable Chrome new tab extension for organizing shortcuts and opening saved sets of tabs.
 
-An independent Chrome new tab project based on [nightTab 7.6.0](https://github.com/zombieFox/nightTab) by **zombieFox and contributors**.
+## Features
 
-## What's new in deepNight
+- Sync shortcuts, groups, themes, and layout between Chrome installations using the same account. Manage sync and recovery backups under **Data → Cloud Sync**.
+- Create individual link shortcuts or compose a saved tab group shortcut directly in deepNight. You can edit the saved tabs and their order before reopening them.
+- Open a deepNight group as a Chrome tab group, or open split pairs on Chrome versions that support tab splitting.
+- Customize themes, layout, search, and locale-aware date and time.
 
-- **Chrome Cloud Sync** — Sync bookmarks, groups, themes, and layout across devices.
-- **First sync choice** — Bring in your cloud settings or upload changes from this device.
-- **Sync recovery** — Download a JSON backup of previous settings or conflicting edits from **Data → Cloud Sync**.
-- **Chrome tab groups and split view** — Enable tab opening controls for a deepNight group to open its bookmarks as a Chrome tab group, as split tabs, or both. Split options appear on supported Chrome versions when the group has a split pair.
-- **Saved Chrome tab groups** — Use **Add → Save Chrome tab group** to keep the selected group’s tab order and left/right split pairs in one shortcut. Requires Chrome tab split API support.
-- **App language** — Follow the browser language or choose English (UK) or Korean in **Language**. Date formatting has a separate locale setting.
-- **Locale date and time** — Display the date and time together in the browser’s locale order. Choose a standard length or customise individual fields under **Header → Date**.
+## Install
 
-On new installations in supported versions of Chrome, Cloud Sync starts on and the theme follows the system. Updates preserve existing Cloud Sync choices. Turn it off under **Data → Cloud Sync**. Local images and file links stay on the device.
+Open the [latest GitHub release](https://github.com/han41858/deep-night/releases/latest) for release details and the Chrome Web Store listing. For a development build, download the installation ZIP from a successful [development build](https://github.com/han41858/deep-night/actions/workflows/dev-build.yml), extract it, and select **Load unpacked** in Developer mode at `chrome://extensions`.
 
-[Privacy policy](PRIVACY.md) · [GPL-3.0 license](license)
+## Privacy and credits
+
+Read the [privacy policy](PRIVACY.md) for information about storage, permissions, and external requests.
+
+deepNight is based on [nightTab 7.6.0](https://github.com/zombieFox/nightTab) by zombieFox and contributors and is distributed under the [GPL-3.0 license](license).
