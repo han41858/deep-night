@@ -1,3 +1,4 @@
+import { withoutSearchState } from './searchState.mjs';
 import { equal } from '../cloudSync/model.mjs';
 
 const format = 'deepNight-backup';
@@ -91,6 +92,7 @@ async function readBounded(stream, limit) {
 }
 
 export async function createBackup(snapshot, defaults, date = new Date(), compress = globalThis.CompressionStream) {
+  snapshot = withoutSearchState(snapshot);
   const { createdAt, stem } = timestamp(date);
   const bytes = encoder.encode(JSON.stringify({
     format, formatVersion: 1, dataVersion: snapshot.version, createdAt,
