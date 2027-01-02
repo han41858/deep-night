@@ -127,14 +127,6 @@
     "message": "প্রান্তিককরণ",
     "description": "Label for the settings menu navigation."
   },
-  "menuNavHeaderSubNavGreeting": {
-    "message": "শুভেচ্ছা",
-    "description": "Label for the settings menu navigation."
-  },
-  "menuNavHeaderSubNavTransitional": {
-    "message": "ট্রানজিশনাল শব্দ",
-    "description": "Label for the settings menu navigation."
-  },
   "menuNavHeaderSubNavClock": {
     "message": "ঘড়ি",
     "description": "Label for the settings menu navigation."
@@ -1106,106 +1098,6 @@
   "menuContentHeaderAlignmentHelperPara1": {
     "message": "সার্চ বাক্সের আকার স্বয়ংক্রিয় সেট করা থাকলে এবং উপলব্ধ স্থান পূরণ করতে বৃদ্ধি পেলে প্রভাবগুলি দৃশ্যমান নাও হতে পারে৷",
     "description": "Helper text to justify header items."
-  },
-  "menuContentHeaderGreetingShow": {
-    "message": "অভিবাদন দেখান",
-    "description": "Checkbox to show header greeting."
-  },
-  "menuContentHeaderGreetingSize": {
-    "message": "আকার",
-    "description": "Range for header greeting size."
-  },
-  "menuContentHeaderGreetingNewLineLabel": {
-    "message": "নতুন লাইন",
-    "description": "Checkbox to force header greeting onto a new line."
-  },
-  "menuContentHeaderGreetingNewLineDescription": {
-    "message": "একটি নতুন লাইনে জোর করুন এবং অন্যান্য হেডার আইটেম থেকে আলাদা করুন।",
-    "description": "Description for forcing header greeting onto a new line."
-  },
-  "menuContentHeaderGreetingTypeLabel": {
-    "message": "শব্দচয়ন",
-    "description": "Label for header greeting."
-  },
-  "menuContentHeaderGreetingTypeGood": {
-    "message": "\"Good morning...\"",
-    "description": "Radio for \"Good morning\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeHello": {
-    "message": "\"Hello...\"",
-    "description": "Radio for \"Hello\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeHi": {
-    "message": "\"Hi...\"",
-    "description": "Radio for \"Hi\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeNoneLabel": {
-    "message": "কোনোটিই নয়",
-    "description": "Radio for no header greeting."
-  },
-  "menuContentHeaderGreetingTypeNoneDescription": {
-    "message": "শুধু নাম প্রদর্শনের জন্য দরকারী.",
-    "description": "Description for no header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomLabel": {
-    "message": "কাস্টম",
-    "description": "Radio for custom header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomDescriptionPara1": {
-    "message": "আপনার নিজের অভিবাদন ব্যবহার করুন.",
-    "description": "Description for custom header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomDescriptionPara2": {
-    "message": "ডিফল্ট হিসেবে \"Good morning...\" খালি থাকলে।",
-    "description": "Description for custom header greeting."
-  },
-  "menuContentHeaderGreetingCustomLabel": {
-    "message": "কাস্টম অভিবাদন পাঠ্য",
-    "description": "Label for custom header greeting."
-  },
-  "menuContentHeaderGreetingCustomPlaceholder": {
-    "message": "হাউডি",
-    "description": "Placeholder for custom header greeting."
-  },
-  "menuContentHeaderGreetingNameLabel": {
-    "message": "নাম",
-    "description": "Input for header greeting name."
-  },
-  "menuContentHeaderGreetingNamePlaceholder": {
-    "message": "ডাক নাম, উপনাম বা সুপারহিরো নাম",
-    "description": "Placeholder for header greeting name."
-  },
-  "menuContentHeaderTransitionalShowLabel": {
-    "message": "ট্রানজিশনাল শব্দ দেখান",
-    "description": "Checkbox to show header transitional text."
-  },
-  "menuContentHeaderTransitionalShowHelperPara1": {
-    "message": "শুধুমাত্র তারিখ বা সময় দেখানো হলেই উপলব্ধ।",
-    "description": "Helper text for header transitional text."
-  },
-  "menuContentHeaderTransitionalTypeLabel": {
-    "message": "শব্দচয়ন",
-    "description": "Label for transitional text type."
-  },
-  "menuContentHeaderTransitionalTypeTimeAndDate": {
-    "message": "\"The time and date is\"",
-    "description": "Radio for \"The time and date is\" transitional text."
-  },
-  "menuContentHeaderTransitionalTypeIts": {
-    "message": "\"It's\"",
-    "description": "Radio for \"It's \" transitional text."
-  },
-  "menuContentHeaderTransitionalSize": {
-    "message": "আকার",
-    "description": "Range for transitional text size."
-  },
-  "menuContentHeaderTransitionalNewLineLabel": {
-    "message": "নতুন লাইন",
-    "description": "Checkbox to force transitional text onto a new line."
-  },
-  "menuContentHeaderTransitionalNewLineDescription": {
-    "message": "একটি নতুন লাইনে জোর করুন এবং অন্যান্য হেডার আইটেম থেকে আলাদা করুন।",
-    "description": "Description for forcing transitional text onto a new line."
   },
   "menuContentHeaderClockHourShow": {
     "message": "ঘন্টা দেখান",

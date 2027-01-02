@@ -127,14 +127,6 @@
     "message": "Вирівнювання",
     "description": "Label for the settings menu navigation."
   },
-  "menuNavHeaderSubNavGreeting": {
-    "message": "Привітання",
-    "description": "Label for the settings menu navigation."
-  },
-  "menuNavHeaderSubNavTransitional": {
-    "message": "Перехідні слова",
-    "description": "Label for the settings menu navigation."
-  },
   "menuNavHeaderSubNavClock": {
     "message": "Годинник",
     "description": "Label for the settings menu navigation."
@@ -1106,106 +1098,6 @@
   "menuContentHeaderAlignmentHelperPara1": {
     "message": "Ефекти можуть бути невидимими, якщо розмір вікна пошуку встановлено на Авто і збільшується, щоб заповнити доступний простір.",
     "description": "Helper text to justify header items."
-  },
-  "menuContentHeaderGreetingShow": {
-    "message": "Показати привітання",
-    "description": "Checkbox to show header greeting."
-  },
-  "menuContentHeaderGreetingSize": {
-    "message": "Розмір",
-    "description": "Range for header greeting size."
-  },
-  "menuContentHeaderGreetingNewLineLabel": {
-    "message": "Нова лінія",
-    "description": "Checkbox to force header greeting onto a new line."
-  },
-  "menuContentHeaderGreetingNewLineDescription": {
-    "message": "Примусово перейти до нового рядка та відокремитися від інших елементів заголовка.",
-    "description": "Description for forcing header greeting onto a new line."
-  },
-  "menuContentHeaderGreetingTypeLabel": {
-    "message": "Формулювання",
-    "description": "Label for header greeting."
-  },
-  "menuContentHeaderGreetingTypeGood": {
-    "message": "\"Good morning...\"",
-    "description": "Radio for \"Good morning\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeHello": {
-    "message": "\"Hello...\"",
-    "description": "Radio for \"Hello\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeHi": {
-    "message": "\"Hi...\"",
-    "description": "Radio for \"Hi\" header greeting."
-  },
-  "menuContentHeaderGreetingTypeNoneLabel": {
-    "message": "Жодного",
-    "description": "Radio for no header greeting."
-  },
-  "menuContentHeaderGreetingTypeNoneDescription": {
-    "message": "Корисно для відображення лише імені.",
-    "description": "Description for no header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomLabel": {
-    "message": "На замовлення",
-    "description": "Radio for custom header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomDescriptionPara1": {
-    "message": "Використовуйте власне привітання.",
-    "description": "Description for custom header greeting."
-  },
-  "menuContentHeaderGreetingTypeCustomDescriptionPara2": {
-    "message": "За замовчуванням значення \"Good morning...\", якщо не заповнено.",
-    "description": "Description for custom header greeting."
-  },
-  "menuContentHeaderGreetingCustomLabel": {
-    "message": "Персональний текст привітання",
-    "description": "Label for custom header greeting."
-  },
-  "menuContentHeaderGreetingCustomPlaceholder": {
-    "message": "Привіт",
-    "description": "Placeholder for custom header greeting."
-  },
-  "menuContentHeaderGreetingNameLabel": {
-    "message": "Ім'я",
-    "description": "Input for header greeting name."
-  },
-  "menuContentHeaderGreetingNamePlaceholder": {
-    "message": "Псевдонім, псевдонім або ім’я супергероя",
-    "description": "Placeholder for header greeting name."
-  },
-  "menuContentHeaderTransitionalShowLabel": {
-    "message": "Показати перехідні слова",
-    "description": "Checkbox to show header transitional text."
-  },
-  "menuContentHeaderTransitionalShowHelperPara1": {
-    "message": "Доступно лише тоді, коли відображається дата або час.",
-    "description": "Helper text for header transitional text."
-  },
-  "menuContentHeaderTransitionalTypeLabel": {
-    "message": "Формулювання",
-    "description": "Label for transitional text type."
-  },
-  "menuContentHeaderTransitionalTypeTimeAndDate": {
-    "message": "\"The time and date is\"",
-    "description": "Radio for \"The time and date is\" transitional text."
-  },
-  "menuContentHeaderTransitionalTypeIts": {
-    "message": "\"It's\"",
-    "description": "Radio for \"It's \" transitional text."
-  },
-  "menuContentHeaderTransitionalSize": {
-    "message": "Розмір",
-    "description": "Range for transitional text size."
-  },
-  "menuContentHeaderTransitionalNewLineLabel": {
-    "message": "Нова лінія",
-    "description": "Checkbox to force transitional text onto a new line."
-  },
-  "menuContentHeaderTransitionalNewLineDescription": {
-    "message": "Примусово перейти до нового рядка та відокремитися від інших елементів заголовка.",
-    "description": "Description for forcing transitional text onto a new line."
   },
   "menuContentHeaderClockHourShow": {
     "message": "Показати години",
