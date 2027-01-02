@@ -1,3 +1,4 @@
+import { localSnapshotWriter } from './localSnapshot.mjs';
 import { withoutSearchState } from './searchState.mjs';
 import { message } from '../message';
 import { cloudSync, initCloudSync } from '../cloudSync';
@@ -97,9 +98,7 @@ data.import = {
           if (original.version !== dataToCheck.version) data.backup(original);
           data.restore(structuredClone(dataToCheck));
 
-          data.save();
-
-          data.reload.render();
+          replaceSnapshot(currentSnapshot()).then(data.reload.render);
         }
 
         data.import.reset();
@@ -255,17 +254,30 @@ const defaultSnapshot = () => ({
   bookmark: []
 });
 
-const saveSnapshot = snapshot => {
-  const persistent = withoutSearchState(snapshot);
-  data.set(APP_NAME, JSON.stringify(cloudSync ? cloudSync.save(persistent) : persistent));
-};
+let localWriter;
+const generationKey = APP_NAME + '.localSnapshotGeneration';
+
+const currentSnapshot = () => withoutSearchState({
+  [APP_NAME]: true,
+  version: version.number,
+  state: state.get.current(),
+  bookmark: bookmark.all
+});
+
+const writeSnapshot = snapshot => data.set(APP_NAME, JSON.stringify(withoutSearchState(snapshot)));
+
+const replaceSnapshot = snapshot => localWriter.replace(() => {
+  writeSnapshot(cloudSync ? cloudSync.save(snapshot) : snapshot);
+});
 
 data.save = () => {
-  saveSnapshot({
-    [APP_NAME]: true,
-    version: version.number,
-    state: state.get.current(),
-    bookmark: bookmark.all
+  const snapshot = structuredClone(currentSnapshot());
+  return localWriter.save(snapshot, candidate => {
+    if (!cloudSync) return;
+    if (cloudSync.status().enabled) return cloudSync.save(candidate);
+    cloudSync.save(candidate);
+  }).catch(error => {
+    console.error('Local settings could not be saved', error.name);
   });
 };
 
@@ -286,25 +298,15 @@ data.load = () => {
 };
 
 data.wipe = {
-  all: () => {
+  all: () => localWriter.replace(() => {
     cloudSync?.reset();
     data.remove(APP_NAME);
-
-    data.reload.render();
-  },
-  partial: () => {
+  }).then(data.reload.render),
+  partial: () => localWriter.replace(() => {
     cloudSync?.reset();
     bookmark.reset();
-
-    data.set(APP_NAME, JSON.stringify({
-      [APP_NAME]: true,
-      version: version.number,
-      state: state.get.default(),
-      bookmark: bookmark.all
-    }));
-
-    data.reload.render();
-  }
+    writeSnapshot({ ...defaultSnapshot(), bookmark: bookmark.all });
+  }).then(data.reload.render)
 };
 
 data.reload = {
@@ -424,6 +426,20 @@ data.init = () => {
   current.bookmark.edit = false;
   current.group.edit = false;
   current.header.edit = false;
+
+  localWriter = localSnapshotWriter({
+    read: () => data.load() || defaultSnapshot(),
+    write: writeSnapshot,
+    generation: () => data.get(generationKey),
+    advanceGeneration: () => {
+      const next = Array.from(globalThis.crypto.getRandomValues(new Uint32Array(4))).join("-");
+      data.set(generationKey, next);
+      return next;
+    },
+    locks: navigator.locks,
+    name: APP_NAME + '.localSnapshotWrite',
+    initial: structuredClone(currentSnapshot())
+  });
 
   initCloudSync({
     autoEnable,

@@ -17,8 +17,9 @@ export const languageSetting = {
       selected,
       action: () => {
         current.language = languages[control.selected()];
-        data.save();
-        data.reload.render();
+        data.save().then(saved => {
+          if (saved) data.reload.render();
+        });
       }
     });
 
