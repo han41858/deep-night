@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { backupClipboard, createBackup, readBackup } from '../src/component/data/backup.mjs';
+import { backupClipboard, createBackup, readBackup, validateRestorableBackup } from '../src/component/data/backup.mjs';
 import { apply, diff, hydrate, project, resolve } from '../src/component/cloudSync/model.mjs';
 import { state } from '../src/component/state/index.js';
 import { groupDefault } from '../src/component/groupDefault/index.js';
@@ -92,4 +92,30 @@ test('an imported snapshot supersedes an observed older Cloud Sync setting', asy
     [restoring]: { clock: 2, fields: Object.fromEntries(fields) }
   });
   assert.equal(hydrate(empty, apply(old, winners)).state.language, 'ko');
+});
+
+test('incomplete groups and wrong scalar types fail before restoration', async () => {
+  const current = {
+    format: 'deepNight-backup', formatVersion: 1, dataVersion: empty.version,
+    createdAt: '2026-12-07T23:59:59+09:00', state: {}, bookmark: []
+  };
+  for (const item of [{}, { url: true }, { url: 'https://example.com', display: { name: { text: 4 } } }]) {
+    const bad = { ...current, bookmark: [{ ...groupDefault, items: [item] }] };
+    await assert.rejects(readBackup(JSON.stringify(bad), defaults, empty.version), { code: 'backupInvalid' });
+  }
+  await assert.rejects(readBackup(JSON.stringify({ ...empty, version: '99.1.0' }), defaults, empty.version),
+    { code: 'backupVersion' });
+  await assert.rejects(readBackup(JSON.stringify({ ...current, state: { header: { search: { show: 'yes' } } } }), defaults, empty.version),
+    { code: 'backupInvalid' });
+});
+
+test('preparing a restore fills missing render defaults without modifying the source', () => {
+  const snapshot = { ...empty, bookmark: [{ items: [{ url: 'file:///local' }] }] };
+  const restored = validateRestorableBackup(snapshot, defaults, empty.version);
+  assert.equal(restored.bookmark[0].name.text, '');
+  assert.equal(restored.bookmark[0].items[0].display.visual.type, 'favicon');
+  assert.equal(restored.bookmark[0].items[0].url, 'file:///local');
+  assert.deepEqual(snapshot.bookmark, [{ items: [{ url: 'file:///local' }] }]);
+  assert.throws(() => validateRestorableBackup({ ...empty, bookmark: [{ items: [{}] }] }, defaults, empty.version),
+    { code: 'backupInvalid' });
 });

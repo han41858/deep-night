@@ -1,3 +1,6 @@
+import { bookmarkDefault } from '../bookmarkDefault/index.js';
+import { groupDefault } from '../groupDefault/index.js';
+import { composeTabGroup } from '../savedTabGroup/model.mjs';
 import { withoutSearchState } from './searchState.mjs';
 import { equal } from '../cloudSync/model.mjs';
 
@@ -49,13 +52,62 @@ function expand(defaults, partial) {
       if (!object(value)) throw new BackupError('backupInvalid');
       full[key] = expand(full[key], value);
     } else {
-      if ((Array.isArray(full[key]) && !Array.isArray(value))
-        || (Object.hasOwn(defaults, key) && full[key] != null && !Array.isArray(full[key])
-          && (object(value) || Array.isArray(value)))) throw new BackupError('backupInvalid');
+      const expected = full[key];
+      if ((Array.isArray(expected) && !Array.isArray(value))
+        || (Object.hasOwn(defaults, key) && expected != null && !Array.isArray(expected)
+          && typeof value !== typeof expected)) throw new BackupError('backupInvalid');
       full[key] = value;
     }
   }
   return full;
+}
+
+function validatedBookmarks(bookmarks) {
+  if (!Array.isArray(bookmarks)) throw new BackupError('backupInvalid');
+  return bookmarks.map(group => {
+    if (!object(group) || !Array.isArray(group.items)) throw new BackupError('backupInvalid');
+    const normalized = expand(groupDefault, group);
+    normalized.items = group.items.map(item => {
+      if (!object(item)) throw new BackupError('backupInvalid');
+      const saved = item.savedTabGroup;
+      if (saved != null && saved !== false) {
+        if (!object(saved) || typeof saved.title !== 'string' || !Array.isArray(saved.units)
+          || !saved.units.every(unit => Array.isArray(unit)
+            && unit.every(tab => object(tab) && typeof tab.url === 'string'))
+          || !composeTabGroup(saved.title, saved.units.map(unit => unit.map(tab => tab.url)))) {
+          throw new BackupError('backupInvalid');
+        }
+      } else if (typeof item.url !== 'string' || !item.url.trim()) {
+        throw new BackupError('backupInvalid');
+      }
+      const result = expand(bookmarkDefault, item);
+      if (result.timestamp != null && !Number.isFinite(result.timestamp)) throw new BackupError('backupInvalid');
+      return result;
+    });
+    return normalized;
+  });
+}
+
+export function validateRestorableBackup(snapshot, defaults, dataVersion) {
+  if (snapshot?.version !== dataVersion) throw new BackupError('backupVersion');
+  if (!object(snapshot.state)) throw new BackupError('backupInvalid');
+  validateTree(snapshot);
+  return {
+    ...snapshot,
+    state: expand(defaults, snapshot.state),
+    bookmark: validatedBookmarks(snapshot.bookmark)
+  };
+}
+
+function supportedLegacyVersion(value, current) {
+  if (typeof value !== 'string' || !/^\d+\.\d+\.\d+$/.test(value)) return false;
+  const supported = current.split('.').map(Number);
+  for (const [index, part] of value.split('.').entries()) {
+    const number = Number(part);
+    if (!Number.isSafeInteger(number)) return false;
+    if (number !== supported[index]) return number < supported[index];
+  }
+  return true;
 }
 
 function timestamp(date) {
@@ -126,9 +178,14 @@ function readSnapshot(text, defaults, dataVersion, gzip) {
           || group.items.some(item => !object(item)))
         || typeof value.createdAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00$/.test(value.createdAt)
         || !Number.isFinite(Date.parse(value.createdAt))) throw new BackupError('backupInvalid');
+    validatedBookmarks(value.bookmark);
     return { nightTab: true, version: value.dataVersion, state: expand(versionOneDefaults(defaults), value.state), bookmark: value.bookmark };
   }
-  if (!gzip && (value.nightTab || value.nighttab) && typeof value.version === 'string') return value;
+  if (!gzip && (value.nightTab || value.nighttab)) {
+    if (!supportedLegacyVersion(value.version, dataVersion)) throw new BackupError('backupVersion');
+    if (value.version === dataVersion) validateRestorableBackup(value, defaults, dataVersion);
+    return value;
+  }
   throw new BackupError('backupInvalid');
 }
 

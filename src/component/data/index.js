@@ -15,7 +15,7 @@ import { ImportForm } from '../importForm';
 
 import { node } from '../../utility/node';
 import { complexNode } from '../../utility/complexNode';
-import { BackupError, backupClipboard, createBackup, readBackup } from './backup.mjs';
+import { BackupError, backupClipboard, createBackup, readBackup, validateRestorableBackup } from './backup.mjs';
 import { clearChildNode } from '../../utility/clearChildNode';
 
 const data = {};
@@ -119,11 +119,8 @@ async function importBackup(source, filename, feedback) {
   data.feedback.clear.render(feedback);
   try {
     const snapshot = await readBackup(await source(), state.get.default(), version.number);
-    const checked = snapshot.version === version.number ? snapshot : data.update(structuredClone(snapshot));
-    if (!checked?.state?.header || !Array.isArray(checked.bookmark)
-      || checked.bookmark.some(group => !Array.isArray(group?.items))) {
-      throw new BackupError('backupInvalid');
-    }
+    const migrated = snapshot.version === version.number ? snapshot : data.update(structuredClone(snapshot));
+    const checked = validateRestorableBackup(migrated, state.get.default(), version.number);
     if (activeImports.get(feedback) !== request) return;
     data.feedback.clear.render(feedback);
     data.feedback.success.render(feedback, filename, () => {
