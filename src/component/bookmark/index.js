@@ -5,7 +5,6 @@ import { data } from '../data';
 import { layout } from '../layout';
 import { group } from '../group';
 import { pruneSplitPairs, setSplitPartner } from '../group/splitPairs.mjs';
-import { header } from '../header';
 import { groupAndBookmark } from '../groupAndBookmark';
 
 import { BookmarkTile } from '../bookmarkTile';
@@ -161,7 +160,7 @@ bookmark.item = {
       }
     }
   },
-  render: () => {
+  render: (results) => {
 
     const addBookmarkToGroup = (bookmarkData, groupIndex, bookmarkIndex) => {
 
@@ -199,13 +198,13 @@ bookmark.item = {
 
       // searching
 
-      if (header.element.search.resultCount().total > 0) {
+      if (results.total > 0) {
 
         bookmark.all.forEach((item, i) => {
 
           const groupIndex = i;
 
-          if (header.element.search.resultCount().group[groupIndex].searchMatch > 0) {
+          if (results.group[groupIndex].searchMatch > 0) {
 
             item.items.forEach((item, i) => {
 

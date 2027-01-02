@@ -1,3 +1,4 @@
+import { collectSearchResults } from './results.mjs';
 import { state } from '../state';
 import { bookmark } from '../bookmark';
 import { groupAndBookmark } from '../groupAndBookmark';
@@ -139,44 +140,25 @@ export const Search = function () {
     this.element.input.addEventListener();
   };
 
+  let wasSearching = false;
+
   this.performSearch = () => {
-
     const html = document.querySelector('html');
-
-    if (state.get.current().search) {
-
-      html.classList.add('is-search');
-
-      const searchString = trimString(this.element.input.text.value).toLowerCase();
-
-      bookmark.all.forEach((item) => {
-
-        item.items.forEach((item) => {
-
-          item.searchMatch = false;
-
-          const matchUrl = isValidString(item.url) && item.url.toLowerCase().includes(searchString);
-
-          const matchName = isValidString(item.display.name.text) && trimString(item.display.name.text).toLowerCase().includes(searchString);
-
-          if (matchUrl || matchName) {
-            item.searchMatch = true;
-          }
-
-        });
-
+    const searching = state.get.current().search;
+    html.classList.toggle('is-search', searching);
+    if (searching) {
+      const query = trimString(this.element.input.text.value).toLowerCase();
+      const results = collectSearchResults(bookmark.all, item => {
+        const url = isValidString(item.url) && item.url.toLowerCase().includes(query);
+        const name = item.display.name.text;
+        return url || (isValidString(name) && trimString(name).toLowerCase().includes(query));
       });
-
+      if (!wasSearching || results.changed) groupAndBookmark.render(results);
     } else {
-
-      html.classList.remove('is-search');
-
       this.clearSearch();
-
+      if (wasSearching) groupAndBookmark.render();
     }
-
-    groupAndBookmark.render();
-
+    wasSearching = searching;
   };
 
   this.clearSearch = () => {
@@ -211,33 +193,6 @@ export const Search = function () {
   this.search = () => {
 
     return this.element.search;
-
-  };
-
-  this.resultCount = () => {
-
-    const count = { total: 0, group: [] };
-
-    bookmark.all.forEach((item, i) => {
-
-      count.group.push({
-        bookmarkCount: item.items.length,
-        searchMatch: 0
-      });
-
-      const groupIndex = i;
-
-      item.items.forEach((item) => {
-
-        if (item.searchMatch) { count.group[groupIndex].searchMatch++; }
-
-      });
-
-      count.total = count.total + count.group[groupIndex].searchMatch;
-
-    });
-
-    return count;
 
   };
 
