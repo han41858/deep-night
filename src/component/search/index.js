@@ -1,4 +1,3 @@
-import { data } from '../data';
 import { state } from '../state';
 import { bookmark } from '../bookmark';
 import { groupAndBookmark } from '../groupAndBookmark';
@@ -21,8 +20,6 @@ export const Search = function () {
     form: node('form|class:search-form,action,method:get'),
     submit: node('input|type:submit,value:Search,class:is-hidden'),
     input: new Control_text({
-      object: state.get.current(),
-      path: 'header.search.string',
       id: 'header-search-string',
       value: '',
       placeholder: 'Search Bookmarks or',
@@ -61,7 +58,6 @@ export const Search = function () {
 
     }
 
-    data.save();
 
   };
 
@@ -159,9 +155,9 @@ export const Search = function () {
 
           item.searchMatch = false;
 
-          let matchUrl = isValidString(item.url) && item.url.toLowerCase().includes(searchString);
+          const matchUrl = isValidString(item.url) && item.url.toLowerCase().includes(searchString);
 
-          let matchName = isValidString(item.display.name.text) && trimString(item.display.name.text).toLowerCase().includes(searchString);
+          const matchName = isValidString(item.display.name.text) && trimString(item.display.name.text).toLowerCase().includes(searchString);
 
           if (matchUrl || matchName) {
             item.searchMatch = true;
@@ -195,7 +191,6 @@ export const Search = function () {
 
     });
 
-    data.save();
 
   };
 

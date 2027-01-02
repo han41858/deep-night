@@ -1,3 +1,4 @@
+import { withoutSearchState } from './searchState.mjs';
 import { message } from '../message';
 import { cloudSync, initCloudSync } from '../cloudSync';
 
@@ -255,7 +256,8 @@ const defaultSnapshot = () => ({
 });
 
 const saveSnapshot = snapshot => {
-  data.set(APP_NAME, JSON.stringify(cloudSync ? cloudSync.save(snapshot) : snapshot));
+  const persistent = withoutSearchState(snapshot);
+  data.set(APP_NAME, JSON.stringify(cloudSync ? cloudSync.save(persistent) : persistent));
 };
 
 data.save = () => {
@@ -277,7 +279,7 @@ data.load = () => {
       dataToLoad = data.update(dataToLoad);
     }
 
-    return dataToLoad;
+    return withoutSearchState(dataToLoad);
   } else {
     return false;
   }
@@ -427,7 +429,7 @@ data.init = () => {
     autoEnable,
     defaults: defaultSnapshot(),
     read: () => data.load() || defaultSnapshot(),
-    write: snapshot => data.set(APP_NAME, JSON.stringify(snapshot)),
+    write: snapshot => data.set(APP_NAME, JSON.stringify(withoutSearchState(snapshot))),
     busy: () => state.get.current().modal || state.get.current().menu || state.get.current().search,
     reload: data.reload.render
   });

@@ -1,3 +1,4 @@
+import { withoutSearchFields, withoutSearchState } from '../data/searchState.mjs';
 import { apply, diff, equal, hydrate, project, resolve } from './model.mjs';
 import { pack, prefix, unpack } from './storage.mjs';
 
@@ -51,15 +52,15 @@ export function createCloudSync({
   }
 
   function capture(settings, before, seen, current = meta()) {
-    const edits = diff(before, settings);
+    const edits = diff(withoutSearchState(before), settings);
     if (!current.enabled || current.joining || edits.length === 0) return false;
-    const record = current.record ?? { clock: 0, fields: {} };
+    const record = withoutSearchFields(current.record) ?? { clock: 0, fields: {} };
     // Use a Lamport clock for deterministic ordering, with the observed
     // vector retained separately to detect genuinely concurrent edits.
     record.clock = Math.max(record.clock, ...Object.values(seen)) + 1;
     for (const [path, edit] of edits) record.fields[path] = { ...edit, clock: record.clock, seen };
     current.record = record;
-    current.baseline = apply(current.baseline ?? before, edits);
+    current.baseline = apply(withoutSearchState(current.baseline ?? before), edits);
     persist(current);
     report('pending');
     schedule();
@@ -255,7 +256,7 @@ export function createCloudSync({
         waitingToWrite = true;
         schedule(wait);
       } else {
-        const items = await pack(journal.writer, journal.record, storage, defaults.version);
+        const items = await pack(journal.writer, withoutSearchFields(journal.record), storage, defaults.version);
         const latest = meta();
         if (!latest.enabled || latest.writer !== journal.writer) return;
         latest.lastWrite = Date.now();

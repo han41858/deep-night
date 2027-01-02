@@ -1,3 +1,4 @@
+import { withoutSearchState } from '../data/searchState.mjs';
 import { mergeLists } from './mergeLists.mjs';
 import { hasOverlappingSplitPairs, pruneSplitPairs } from '../group/splitPairs.mjs';
 
@@ -31,7 +32,7 @@ function projectValue(value, path) {
 
 export function project(snapshot, defaults) {
   const setup = Object.fromEntries(setupKeys.map(key => [key, snapshot.state[key] ?? defaults.state[key]]));
-  const projected = projectValue({ state: setup, bookmark: snapshot.bookmark }, []);
+  const projected = projectValue(withoutSearchState({ state: setup, bookmark: snapshot.bookmark }), []);
   // The default header order is populated during rendering. The bookmark
   // CSS lookup also adds an empty item object in older upstream snapshots.
   projected.bookmark.forEach(pruneSplitPairs);
