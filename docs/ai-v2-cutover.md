@@ -1,4 +1,6 @@
-# 공통 엔진 v2 전환
+# 공통 엔진 v2 전환 기록
+
+과거 전환과 복구를 위한 기록입니다. 신규 작업은 [현행 v3 운영 지침](ai-development.md)을 따릅니다.
 
 정책은 `.github/ai-development.json`에 있고 이미지 빌드 정의는 `.github/ai-v2/Dockerfile`에 있습니다. 세 호출부는 [공통 엔진 v2](https://github.com/han41858/ai-dev-workflows/tree/9397517118c2a782c440b1800d04b3b60359573f9a2b9f4b4ec23c6b4ba069a5)의 같은 커밋으로 고정합니다. PR CI에서 HEAD 기준 `deepNight-preview.zip`을 게시합니다.
 
