@@ -4,7 +4,6 @@ import { state } from '../state';
 import { data } from '../data';
 import { layout } from '../layout';
 import { bookmark } from '../bookmark';
-import { header } from '../header';
 import { groupAndBookmark } from '../groupAndBookmark';
 
 import { GroupArea } from '../groupArea';
@@ -47,7 +46,7 @@ group.item = {
       bookmark.all.splice(groupData.position.origin, 1);
     }
   },
-  render: () => {
+  render: (results) => {
 
     const addGroup = (groupData, groupIndex) => {
 
@@ -61,18 +60,8 @@ group.item = {
 
       group.area.current.push(groupArea);
 
-      if (state.get.current().search) {
-
-        if (header.element.search.resultCount().group[groupIndex].searchMatch > 0) {
-
-          bookmark.element.group.appendChild(groupArea.group());
-
-        }
-
-      } else {
-
+      if (!results || results.group[groupIndex].searchMatch > 0) {
         bookmark.element.group.appendChild(groupArea.group());
-
       }
 
     };
@@ -99,7 +88,7 @@ group.item = {
 
         // searching
 
-        if (header.element.search.resultCount().total > 0) {
+        if (results.total > 0) {
 
           bookmark.all.forEach((item, i) => {
 
