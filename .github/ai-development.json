@@ -17,7 +17,16 @@
     "src/style/",
     "src/utility/",
     "test/cloudSync.test.mjs",
-    "test/savedTabGroupModifierClick.test.mjs"
+    "test/savedTabGroupModifierClick.test.mjs",
+    "test/backup.test.mjs",
+    "test/chromeGroup.test.mjs",
+    "test/dateClockRendering.test.mjs",
+    "test/searchState.test.mjs",
+    "test/localSnapshot.test.mjs",
+    "test/userTextRendering.test.mjs",
+    "test/searchRendering.test.mjs",
+    "test/reclaimedComponents.test.mjs",
+    "test/headerRefresh.test.mjs"
   ],
   "protect": [
     ".github/",
@@ -62,6 +71,9 @@
     "jobs": [
       "동기화 테스트 및 빌드"
     ]
+  },
+  "dependencies": {
+    "githubCompletion": true
   },
   "sequential": true,
   "closeParent": true,
