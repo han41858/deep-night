@@ -1,3 +1,4 @@
+import { setUserText } from '../../utility/setUserText.mjs';
 import { state } from '../state';
 import { pageLock } from '../pageLock';
 
@@ -276,7 +277,7 @@ export const Modal = function ({
         headingString = trimString(headingString.substring(0, maxHeadingLength)) + '...';
       }
 
-      this.element.heading.text.innerHTML = headingString;
+      setUserText(this.element.heading.text, headingString);
 
       this.element.heading.heading.appendChild(this.element.heading.text);
 
