@@ -1,5 +1,4 @@
 import {
-  canOpenChromeGroup,
   canOpenChromeSplit,
   canOpenChromeTabs,
   canOpenChromeTabsInNewWindow,
@@ -30,62 +29,6 @@ export function composeTabGroupPreview(title, units) {
     .map(url => ({ url })))
     .filter(unit => unit.length > 0);
   return { title: title.trim(), units: previewUnits };
-}
-
-export function canSaveTabGroup(browser) {
-  return canOpenChromeGroup(browser)
-    && canOpenChromeSplit(browser)
-    && typeof browser.tabs.query === 'function'
-    && typeof browser.tabGroups.query === 'function'
-    && typeof browser.permissions?.request === 'function'
-    && typeof browser.permissions.remove === 'function';
-}
-
-export function snapshotTabGroup(title, tabs) {
-  const ordered = tabs.map(tab => ({ index: tab.index, splitViewId: tab.splitViewId, url: tab.url || tab.pendingUrl }))
-    .sort((left, right) => left.index - right.index);
-  if (!ordered.length || ordered.some(tab => !isWebUrl(tab.url))) {
-    throw new Error('Group contains a tab with no available web address.');
-  }
-  if (ordered.some((tab, index) => !Number.isInteger(tab.splitViewId) || tab.splitViewId < -1
-    || !Number.isInteger(tab.index) || tab.index < 0
-    || (index > 0 && ordered[index - 1].index + 1 !== tab.index))) {
-    throw new Error('Group tab order or split layout is unavailable.');
-  }
-
-  const units = [];
-  const seenSplits = new Set();
-  for (let index = 0; index < ordered.length; index++) {
-    const tab = ordered[index];
-    const unit = [{ url: tab.url }];
-    if (tab.splitViewId >= 0) {
-      const next = ordered[index + 1];
-      if (seenSplits.has(tab.splitViewId)
-        || next?.splitViewId !== tab.splitViewId
-        || next.index !== tab.index + 1) {
-        throw new Error('Group contains an incomplete split pair.');
-      }
-      seenSplits.add(tab.splitViewId);
-      unit.push({ url: next.url });
-      index++;
-    }
-    units.push(unit);
-  }
-
-  return { title, units };
-}
-
-export async function captureTabGroup(browser, group) {
-  const permission = { permissions: ['tabs'] };
-  if (!await browser.permissions.request(permission)) return null;
-
-  try {
-    const { id: groupId, windowId, title } = group;
-    const tabs = await browser.tabs.query({ windowId, groupId });
-    return snapshotTabGroup(title ?? '', tabs);
-  } finally {
-    await browser.permissions.remove(permission);
-  }
 }
 
 function isValidSnapshot(snapshot) {

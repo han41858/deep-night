@@ -89,12 +89,6 @@
   "menuNavHeaderSubNavAlignment": {
     "message": "정렬"
   },
-  "menuNavHeaderSubNavGreeting": {
-    "message": "인사말"
-  },
-  "menuNavHeaderSubNavTransitional": {
-    "message": "연결 문구"
-  },
   "menuNavHeaderSubNavClock": {
     "message": "시계"
   },
@@ -886,81 +880,6 @@
   },
   "menuContentHeaderAlignmentHelperPara1": {
     "message": "검색창 너비가 자동으로 설정되어 빈 공간을 채우면 차이가 보이지 않을 수 있습니다."
-  },
-  "menuContentHeaderGreetingShow": {
-    "message": "인사말 표시"
-  },
-  "menuContentHeaderGreetingSize": {
-    "message": "크기"
-  },
-  "menuContentHeaderGreetingNewLineLabel": {
-    "message": "새 줄"
-  },
-  "menuContentHeaderGreetingNewLineDescription": {
-    "message": "다른 헤더 항목과 분리해 새 줄에 표시합니다."
-  },
-  "menuContentHeaderGreetingTypeLabel": {
-    "message": "문구"
-  },
-  "menuContentHeaderGreetingTypeGood": {
-    "message": "“좋은 아침이에요…”"
-  },
-  "menuContentHeaderGreetingTypeHello": {
-    "message": "“안녕하세요…”"
-  },
-  "menuContentHeaderGreetingTypeHi": {
-    "message": "“반가워요…”"
-  },
-  "menuContentHeaderGreetingTypeNoneLabel": {
-    "message": "없음"
-  },
-  "menuContentHeaderGreetingTypeNoneDescription": {
-    "message": "이름만 표시할 때 사용할 수 있습니다."
-  },
-  "menuContentHeaderGreetingTypeCustomLabel": {
-    "message": "사용자 지정"
-  },
-  "menuContentHeaderGreetingTypeCustomDescriptionPara1": {
-    "message": "직접 인사말을 입력합니다."
-  },
-  "menuContentHeaderGreetingTypeCustomDescriptionPara2": {
-    "message": "비워 두면 “좋은 아침이에요…”가 표시됩니다."
-  },
-  "menuContentHeaderGreetingCustomLabel": {
-    "message": "사용자 지정 인사말"
-  },
-  "menuContentHeaderGreetingCustomPlaceholder": {
-    "message": "반가워요"
-  },
-  "menuContentHeaderGreetingNameLabel": {
-    "message": "이름"
-  },
-  "menuContentHeaderGreetingNamePlaceholder": {
-    "message": "별명이나 닉네임"
-  },
-  "menuContentHeaderTransitionalShowLabel": {
-    "message": "연결 문구 표시"
-  },
-  "menuContentHeaderTransitionalShowHelperPara1": {
-    "message": "날짜나 시간이 표시될 때만 사용할 수 있습니다."
-  },
-  "menuContentHeaderTransitionalTypeLabel": {
-    "message": "문구"
-  },
-  "menuContentHeaderTransitionalTypeTimeAndDate": {
-    "message": "“현재 날짜와 시간은”"
-  },
-  "menuContentHeaderTransitionalTypeIts": {
-    "message": "“지금은”"
-  },
-  "menuContentHeaderTransitionalSize": {
-    "message": "크기"
-  },
-  "menuContentHeaderTransitionalNewLineLabel": {
-    "message": "새 줄"
-  },
-  "menuContentHeaderTransitionalNewLineDescription": {
-    "message": "다른 헤더 항목과 분리해 새 줄에 표시합니다."
   },
   "menuContentHeaderClockHourShow": {
     "message": "시 표시"
@@ -2192,23 +2111,8 @@
   "controlColorMixerSliderB": {
     "message": "파랑"
   },
-  "savedTabGroupAdd": {
-    "message": "Chrome 탭 그룹 저장"
-  },
-  "savedTabGroupSelect": {
-    "message": "현재 창의 Chrome 탭 그룹"
-  },
-  "savedTabGroupPermission": {
-    "message": "선택한 그룹의 탭 주소를 저장하려면 Chrome 탭 접근을 허용하세요."
-  },
-  "savedTabGroupNone": {
-    "message": "이 창에 Chrome 탭 그룹이 없습니다."
-  },
   "savedTabGroupUntitled": {
     "message": "이름 없는 탭 그룹"
-  },
-  "savedTabGroupCaptureError": {
-    "message": "이 그룹을 저장하지 못했습니다. 모든 탭에 웹 주소가 로드됐고 각 분할 쌍이 그룹 안에 있는지 확인하세요."
   },
   "savedTabGroupOpen": {
     "message": "저장한 탭 그룹 열기"
